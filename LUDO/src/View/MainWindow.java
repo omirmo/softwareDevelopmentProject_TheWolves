@@ -1,0 +1,102 @@
+package View;
+
+import javax.swing.JFrame;
+import javax.swing.JOptionPane;
+import javax.swing.JPanel;
+import java.awt.CardLayout;
+import java.awt.Dimension;
+
+/**
+ * The one window of the application.
+ *
+ * The window holds every screen and switches between them with a CardLayout, which shows
+ * one panel at a time like a deck of cards. Controllers call the show methods below to
+ * move between screens, so the screens never need to know about each other.
+ */
+public class MainWindow extends JFrame {
+
+    // CardLayout finds each screen by a name, so we keep the names in one place
+    private static final String MAIN_MENU_SCREEN = "mainMenu";
+    private static final String GAME_HISTORY_SCREEN = "gameHistory";
+    private static final String QUESTION_MANAGEMENT_SCREEN = "questionManagement";
+
+    private final CardLayout screenLayout = new CardLayout();
+    private final JPanel screenContainer = new JPanel(screenLayout);
+    private final MainMenuPanel mainMenuPanel = new MainMenuPanel();
+    private final PlaceholderPanel gameHistoryPanel = new PlaceholderPanel("Game history",
+            "The list of saved games is planned for iteration 3.");
+    private final PlaceholderPanel questionManagementPanel = new PlaceholderPanel("Question management",
+            "The administrator login and the question bank screens are planned for iteration 3.");
+
+    public MainWindow(String windowTitle) {
+        super(windowTitle);
+        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+
+        screenContainer.add(mainMenuPanel, MAIN_MENU_SCREEN);
+        screenContainer.add(gameHistoryPanel, GAME_HISTORY_SCREEN);
+        screenContainer.add(questionManagementPanel, QUESTION_MANAGEMENT_SCREEN);
+        setContentPane(screenContainer);
+
+        // The SRS asks that everything fits on a 1280 by 720 screen, so the window starts a bit
+        // smaller than that to leave room for the taskbar. The screens grow if the window grows.
+        setSize(new Dimension(1200, 680));
+        setMinimumSize(new Dimension(900, 600));
+        // Passing null puts the window in the middle of the screen
+        setLocationRelativeTo(null);
+        showMainMenuScreen();
+    }
+
+    public MainMenuPanel getMainMenuPanel() {
+        return mainMenuPanel;
+    }
+
+    public PlaceholderPanel getGameHistoryPanel() {
+        return gameHistoryPanel;
+    }
+
+    public PlaceholderPanel getQuestionManagementPanel() {
+        return questionManagementPanel;
+    }
+
+    public void showMainMenuScreen() {
+        screenLayout.show(screenContainer, MAIN_MENU_SCREEN);
+    }
+
+    public void showGameHistoryScreen() {
+        screenLayout.show(screenContainer, GAME_HISTORY_SCREEN);
+    }
+
+    public void showQuestionManagementScreen() {
+        screenLayout.show(screenContainer, QUESTION_MANAGEMENT_SCREEN);
+    }
+
+    /**
+     * Shows a small popup that explains why the user cannot continue, for example
+     * when two players picked the same color.
+     */
+    public void showErrorMessage(String message) {
+        JOptionPane.showMessageDialog(this, message, "Cannot continue", JOptionPane.WARNING_MESSAGE);
+    }
+
+    /**
+     * Shows a small popup with good news or a short explanation.
+     */
+    public void showInformationMessage(String message) {
+        JOptionPane.showMessageDialog(this, message, "Ludo", JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    /**
+     * Asks a yes or no question and returns true when the user chose Yes.
+     */
+    public boolean askForConfirmation(String title, String question) {
+        int answer = JOptionPane.showConfirmDialog(this, question, title, JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+        return answer == JOptionPane.YES_OPTION;
+    }
+
+    /**
+     * Closes the window. Since it is the only window, the application ends with it.
+     */
+    public void closeWindow() {
+        dispose();
+    }
+}
