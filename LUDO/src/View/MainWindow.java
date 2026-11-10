@@ -17,12 +17,14 @@ public class MainWindow extends JFrame {
 
     // CardLayout finds each screen by a name, so we keep the names in one place
     private static final String MAIN_MENU_SCREEN = "mainMenu";
+    private static final String GAME_SETUP_SCREEN = "gameSetup";
     private static final String GAME_HISTORY_SCREEN = "gameHistory";
     private static final String QUESTION_MANAGEMENT_SCREEN = "questionManagement";
 
     private final CardLayout screenLayout = new CardLayout();
     private final JPanel screenContainer = new JPanel(screenLayout);
     private final MainMenuPanel mainMenuPanel = new MainMenuPanel();
+    private final GameSetupPanel gameSetupPanel = new GameSetupPanel();
     private final PlaceholderPanel gameHistoryPanel = new PlaceholderPanel("Game history",
             "The list of saved games is planned for iteration 3.");
     private final PlaceholderPanel questionManagementPanel = new PlaceholderPanel("Question management",
@@ -33,6 +35,7 @@ public class MainWindow extends JFrame {
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
 
         screenContainer.add(mainMenuPanel, MAIN_MENU_SCREEN);
+        screenContainer.add(gameSetupPanel, GAME_SETUP_SCREEN);
         screenContainer.add(gameHistoryPanel, GAME_HISTORY_SCREEN);
         screenContainer.add(questionManagementPanel, QUESTION_MANAGEMENT_SCREEN);
         setContentPane(screenContainer);
@@ -50,6 +53,10 @@ public class MainWindow extends JFrame {
         return mainMenuPanel;
     }
 
+    public GameSetupPanel getGameSetupPanel() {
+        return gameSetupPanel;
+    }
+
     public PlaceholderPanel getGameHistoryPanel() {
         return gameHistoryPanel;
     }
@@ -60,6 +67,10 @@ public class MainWindow extends JFrame {
 
     public void showMainMenuScreen() {
         screenLayout.show(screenContainer, MAIN_MENU_SCREEN);
+    }
+
+    public void showGameSetupScreen() {
+        screenLayout.show(screenContainer, GAME_SETUP_SCREEN);
     }
 
     public void showGameHistoryScreen() {
