@@ -21,8 +21,10 @@ public enum DifficultyLevel {
     // Every level has one start square per color, so there are always four of them
     public static final int START_TILE_COUNT = 4;
 
-    // The spec gives each color an end path of 6 squares. On our board these are the
-    // five colored squares after the arrow and then the finish in the middle.
+    /**
+     * Each color has six final movement positions:
+     * five colored home path squares and the central finish.
+     */
     public static final int HOME_PATH_TILES_PER_COLOR = 6;
 
     // Question squares come in three question difficulties, easy, medium and hard,
