@@ -54,13 +54,19 @@ public enum DifficultyLevel {
     }
 
     /**
-     * The size of every track on this level, starting with the regular track of 52 squares
-     * and then each extra ring from the inside out. The list is read only.
+     * Returns the number of squares in each track, starting from the inner track.
+     * Easy has [52], Medium has [52, 64] and Hard has [52, 64, 72].
+     * The returned list cannot be modified.
      */
     public List<Integer> getTrackTileCounts() {
         return trackTileCounts;
     }
 
+    /**
+     * Calculates the total number of squares on all tracks for this level.
+     * For example, Medium has 52 + 64 = 116 squares.
+     * This does not include home path or castle
+     */
     public int getTotalTrackTileCount() {
         int totalTiles = 0;
         for (int trackTiles : trackTileCounts) {
@@ -81,6 +87,11 @@ public enum DifficultyLevel {
         return questionTileCount;
     }
 
+    /**
+     * Calculates how many question squares belong to each question difficulty.
+     * The squares are divided equally between easy, medium and hard questions.
+     * For example, Medium has 6 question squares, so each difficulty gets 2.
+     */
     public int getQuestionTilesPerQuestionDifficulty() {
         return questionTileCount / QUESTION_DIFFICULTY_COUNT;
     }
@@ -89,19 +100,23 @@ public enum DifficultyLevel {
         return surpriseTileCount;
     }
 
+    /**
+     * Checks if this level uses an extra multiplier die.
+     * Easy does not use one, while Medium and Hard do.
+     */
     public boolean usesMultiplierDice() {
         return multiplierDiceType != null;
     }
 
     /**
-     * The Boost or UltraBoost die that this level rolls together with the step die.
-     * On the Easy level the Optional is empty.
+     * Returns the multiplier die used by this difficulty level.
+     * Easy returns an empty Optional because it has no multiplier die.
+     * This lets other classes check for a die without dealing with null.
      */
     public Optional<DiceType> getMultiplierDiceType() {
         return Optional.ofNullable(multiplierDiceType);
     }
 
-    // Swing combo boxes call toString to show their items, so we return the friendly name
     @Override
     public String toString() {
         return displayName;
