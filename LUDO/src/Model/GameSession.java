@@ -91,8 +91,6 @@ public class GameSession {
     }
 
     
-    //region getters:
-    
     public DifficultyLevel getDifficultyLevel() {
         return difficultyLevel;
     }
@@ -115,7 +113,6 @@ public class GameSession {
     public String getElapsedTimeText() {
         return GameClock.formatAsClock(gameClock.getElapsedSeconds(System.currentTimeMillis()));
     }
-
     public Player getCurrentPlayer() {
         return turnOrder.getCurrentPlayer();
     }
@@ -140,9 +137,7 @@ public class GameSession {
     public List<GamePiece> getLegalPieces() {
         return legalPieces;
     }
-    
-    //endregion
-    
+
     /**
      * The current player rolls the dice of this level. If no piece can use the roll, the
      * turn passes to the next player at once. Otherwise the player has to choose a piece.
