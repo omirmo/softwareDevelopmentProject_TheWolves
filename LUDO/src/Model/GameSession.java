@@ -12,6 +12,10 @@ import java.util.Set;
  * When it is created it checks the setup rules, so an invalid game can never exist. Then
  * it prepares the starting state. All pieces are in their castles, the board is built,
  * a random player is chosen to start and the game clock starts running.
+ *
+ * During the game it runs the turns. The current player rolls the dice, the game finds
+ * the pieces that can use the roll. If no piece can move, the turn passes at once. Only the current player can act, because every action
+ * here works on the current player only.
  */
 public class GameSession {
 
@@ -24,9 +28,17 @@ public class GameSession {
     private final Player firstPlayer;
     private final GameClock gameClock;
 
+    private final DiceRoller diceRoller;
+    private final TurnOrder turnOrder;
+    private final MoveRules moveRules = new MoveRules();
+    private TurnPhase turnPhase = TurnPhase.WAITING_FOR_ROLL;
+    // Stays null until the first roll of the game
+    private DiceRollResult lastRoll;
+    // The pieces the current player may click after the roll. Empty while waiting for a roll.
+    private List<GamePiece> legalPieces = List.of();
+
     /**
-     * Creates a new game. The random source is used to choose the first player, and tests
-     * can pass a fake one to control it.
+     * Creates a new game. The random Type is used to choose the first player and to roll the dice
      */
     public GameSession(DifficultyLevel difficultyLevel, List<Player> players, Random random) {
         if (difficultyLevel == null) {
@@ -41,10 +53,16 @@ public class GameSession {
         this.players = List.copyOf(players);
         this.board = new Board(difficultyLevel);
         // The SRS says the first player is chosen at random and then the order stays fixed
-        this.firstPlayer = this.players.get(random.nextInt(this.players.size()));
+        this.firstPlayer = this.players.get(random.nextInt(this.players.size())); // this will later be sent into Model/TurnOrder to set it as the randomly chosen first to play
         this.gameClock = new GameClock(System.currentTimeMillis());
+
+        this.diceRoller = new DiceRoller(random);
+        this.turnOrder = new TurnOrder(this.players, firstPlayer);
     }
 
+    /**
+     * checks that the list isnt null, that it contains 2 to 4 players, and checks their colors and names
+     */
     private static void checkPlayersAreValid(List<Player> players) {
         if (players == null) {
             throw new IllegalArgumentException("A game needs a list of players.");
@@ -72,25 +90,21 @@ public class GameSession {
         }
     }
 
+    
+    //region getters:
+    
     public DifficultyLevel getDifficultyLevel() {
         return difficultyLevel;
     }
-
-    /**
-     * Returns the players in the order they were entered. The list is read only.
-     */
     public List<Player> getPlayers() {
         return players;
     }
-
     public int getPlayerCount() {
         return players.size();
     }
-
     public Board getBoard() {
         return board;
     }
-
     public Player getFirstPlayer() {
         return firstPlayer;
     }
@@ -101,4 +115,58 @@ public class GameSession {
     public String getElapsedTimeText() {
         return GameClock.formatAsClock(gameClock.getElapsedSeconds(System.currentTimeMillis()));
     }
+
+    public Player getCurrentPlayer() {
+        return turnOrder.getCurrentPlayer();
+    }
+    public Player getNextPlayer() {
+        return turnOrder.getNextPlayer();
+    }
+    public TurnPhase getTurnPhase() {
+        return turnPhase;
+    }
+
+    /**
+     * The most recent roll of the game, or null before the first roll.
+     */
+    public DiceRollResult getLastRoll() {
+        return lastRoll;
+    }
+
+    /**
+     * The pieces the current player may choose now. The list is read only.
+     * If it is empty right after a roll, that roll had no legal move and the turn already passed.
+     */
+    public List<GamePiece> getLegalPieces() {
+        return legalPieces;
+    }
+    
+    //endregion
+    
+    /**
+     * The current player rolls the dice of this level. If no piece can use the roll, the
+     * turn passes to the next player at once. Otherwise the player has to choose a piece.
+     */
+    public DiceRollResult rollDice() {
+        if (turnPhase != TurnPhase.WAITING_FOR_ROLL) {
+            throw new IllegalStateException("Please choose one of the highlighted pieces before rolling again.");
+        }
+        lastRoll = rollDiceForThisLevel();
+        legalPieces = moveRules.findLegalPieces(getCurrentPlayer(), lastRoll);
+        if (legalPieces.isEmpty()) {
+            turnOrder.moveToNextPlayer();
+        } else {
+            turnPhase = TurnPhase.WAITING_FOR_PIECE_CHOICE;
+        }
+        return lastRoll;
+    }
+
+    // Easy rolls only the step die, Medium adds the Boost die and Hard adds the UltraBoost die
+    private DiceRollResult rollDiceForThisLevel() {
+        if (difficultyLevel.usesMultiplierDice()) {
+            return diceRoller.rollStepDiceWithMultiplier(difficultyLevel.getMultiplierDiceType().orElseThrow());
+        }
+        return diceRoller.rollStepDiceOnly();
+    }
 }
+
