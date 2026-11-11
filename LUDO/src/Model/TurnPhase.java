@@ -1,0 +1,15 @@
+package Model;
+
+/**
+ * The two steps of a turn.
+ *
+ * identifies if the turn is waiting for a roll or for a user choice
+ */
+public enum TurnPhase {
+
+    // The current player has to roll the dice
+    WAITING_FOR_ROLL,
+
+    // The current player rolled and has to click one of the pieces that can move
+    WAITING_FOR_PIECE_CHOICE
+}
