@@ -16,16 +16,16 @@ import java.util.Random;
  * the form, and the model throws an exception with a clear message if something is wrong,
  * for example a missing nickname or a repeated color. That keeps every game rule inside
  * the model, where we can test it without opening a window.
- *
- * The game screen comes in a later commit. Until then a valid setup only shows a short
- * message that says the game is ready and who plays first.
  */
 public class GameSetupController {
+
     private final MainWindow mainWindow;
+    private final GameController gameController;
     private final Random random;
 
-    public GameSetupController(MainWindow mainWindow, Random random) {
+    public GameSetupController(MainWindow mainWindow, GameController gameController, Random random) {
         this.mainWindow = mainWindow;
+        this.gameController = gameController;
         this.random = random;
 
         mainWindow.getGameSetupPanel().addStartGameListener(event -> startNewGameFromSetupForm());
@@ -34,15 +34,12 @@ public class GameSetupController {
     private void startNewGameFromSetupForm() {
         GameSetupPanel setupForm = mainWindow.getGameSetupPanel();
         try {
-            List<Player> players = new ArrayList<>(); //an empty players list
+            List<Player> players = new ArrayList<>();
             for (int playerIndex = 0; playerIndex < setupForm.getSelectedPlayerCount(); playerIndex++) {
-                players.add(new Player(setupForm.getNicknameForPlayer(playerIndex), setupForm.getColorForPlayer(playerIndex))); /**Adding each player 
-                to the list (ordered by their index) with their chosen nickname and color**/
+                players.add(new Player(setupForm.getNicknameForPlayer(playerIndex), setupForm.getColorForPlayer(playerIndex)));
             }
-            //create the new game session and display which player was randomly selected to start
             GameSession newGame = new GameSession(setupForm.getSelectedDifficultyLevel(), players, random);
-            mainWindow.showInformationMessage("The game is ready. " + newGame.getFirstPlayer().getNickname()
-                    + " was chosen at random to play first.");
+            gameController.startGame(newGame);
         } catch (IllegalArgumentException invalidSetup) {
             // The model messages are written for the user, so we can show them as they are
             mainWindow.showErrorMessage(invalidSetup.getMessage());
