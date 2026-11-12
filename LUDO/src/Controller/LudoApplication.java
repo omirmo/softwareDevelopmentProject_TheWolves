@@ -33,7 +33,9 @@ public final class LudoApplication {
         Random random = new Random();
         MainWindow mainWindow = new MainWindow("Ludo by Team Wolf");
 
-        new GameSetupController(mainWindow, random);
+        // The game controller is created first because the setup controller hands new games to it
+        GameController gameController = new GameController(mainWindow);
+        new GameSetupController(mainWindow, gameController, random);
         new MainMenuController(mainWindow);
 
         mainWindow.setVisible(true);
