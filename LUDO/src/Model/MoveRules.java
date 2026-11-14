@@ -15,7 +15,7 @@ import java.util.List;
  */
 public class MoveRules {
     public boolean canMove(GamePiece piece, DiceRollResult roll) {
-        // if given information is bad - throw exception
+    	// if given information is bad - throw exception
     	if (piece == null || roll == null) {
             throw new IllegalArgumentException("Checking a move needs a piece and a roll.");
         }
@@ -46,5 +46,26 @@ public class MoveRules {
             }
         }
         return List.copyOf(legalPieces);
+    }
+
+    /**
+     * Moves the piece with a given roll. 
+     * A piece in the castle goes to its start square, and a
+     * piece on the board walks forward. Landing exactly on the finish position finishes it.
+     */
+    public void applyMove(GamePiece piece, DiceRollResult roll) {
+        if (!canMove(piece, roll)) {
+            throw new IllegalArgumentException(piece + " cannot move with a roll of " + roll.getStepsForPieceOnBoard() + ".");
+        }
+        if (piece.isInCastle()) {
+            piece.moveFromCastleToStartTile();
+            return;
+        }
+        int steps = roll.getStepsForPieceOnBoard();
+        if (piece.getRoutePosition() + steps == Board.FINISH_POSITION) {
+            piece.moveIntoFinalHome();
+        } else {
+            piece.moveForwardOnRoute(steps);
+        }
     }
 }

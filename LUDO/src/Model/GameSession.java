@@ -163,5 +163,31 @@ public class GameSession {
         }
         return diceRoller.rollStepDiceOnly();
     }
+    
+    /**
+     * The current player moves the chosen piece with the last roll, and then the turn
+     * passes to the next player. A wrong choice throws an exception and changes nothing.
+     */
+    public void movePiece(GamePiece piece) {
+        if (turnPhase != TurnPhase.WAITING_FOR_PIECE_CHOICE) {
+            throw new IllegalStateException("Please roll the dice first.");
+        }
+        if (piece == null) {
+            throw new IllegalArgumentException("Please choose a piece to move.");
+        }
+        Player currentPlayer = getCurrentPlayer();
+        if (piece.getOwnerColor() != currentPlayer.getColor()) {
+            throw new IllegalArgumentException("It is the turn of " + currentPlayer.getNickname()
+                    + ". Please choose one of the " + currentPlayer.getColor().getDisplayName() + " pieces.");
+        }
+        if (!legalPieces.contains(piece)) {
+            throw new IllegalArgumentException("This piece cannot move with a roll of " + lastRoll.getStepsForPieceOnBoard()
+                    + ". Please choose one of the highlighted pieces.");
+        }
+        moveRules.applyMove(piece, lastRoll);
+        legalPieces = List.of();
+        turnPhase = TurnPhase.WAITING_FOR_ROLL;
+        turnOrder.moveToNextPlayer();
+    }
 }
 

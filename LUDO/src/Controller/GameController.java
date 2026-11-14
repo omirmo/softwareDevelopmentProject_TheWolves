@@ -1,6 +1,7 @@
 package Controller;
 
 import Model.DiceRollResult;
+import Model.GamePiece;
 import Model.GameSession;
 import Model.Player;
 import View.GamePanel;
@@ -11,7 +12,7 @@ import javax.swing.Timer;
 /**
  * Runs the game screen while a game is being played.
  *
- * When the player rolls the dice, this controller asks the model to do it, then
+ * When the player rolls or clicks a piece, this controller asks the model to do it, then
  * tells the game screen to show the new state. The controller makes no game decisions.
  * If the model refuses an action, its message is shown to the players and nothing changes.
  *
@@ -34,6 +35,7 @@ public class GameController {
 
         gamePanel.addRollDiceListener(event -> rollDiceForCurrentPlayer());
         gamePanel.addExitGameListener(event -> askToLeaveGame());
+        gamePanel.getBoardPanel().addPieceClickListener(this::moveChosenPiece);
     }
 
     /**
@@ -67,6 +69,22 @@ public class GameController {
             }
         } catch (IllegalStateException wrongMoment) {
             gamePanel.showMessage(wrongMoment.getMessage());
+        }
+        refreshGameScreen();
+    }
+
+    private void moveChosenPiece(GamePiece chosenPiece) {
+        if (currentGame == null) {
+            return;
+        }
+        Player movingPlayer = currentGame.getCurrentPlayer();
+        try {
+            currentGame.movePiece(chosenPiece);
+            gamePanel.showMessage(movingPlayer.getNickname() + " moved " + chosenPiece + ". Now it is the turn of "
+                    + currentGame.getCurrentPlayer().getNickname() + ".");
+        } catch (IllegalArgumentException | IllegalStateException wrongChoice) {
+            // The model already made sure nothing changed, so we only explain why
+            gamePanel.showMessage(wrongChoice.getMessage());
         }
         refreshGameScreen();
     }
