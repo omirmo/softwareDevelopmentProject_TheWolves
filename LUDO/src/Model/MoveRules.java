@@ -14,6 +14,17 @@ import java.util.List;
  * Captures, blocks and the extra roll after a 6 are planned for iteration 2
  */
 public class MoveRules {
+
+    // Every level has a board of a different length, so the rules ask the board where the finish is
+    private final Board board;
+
+    public MoveRules(Board board) {
+        if (board == null) {
+            throw new IllegalArgumentException("The move rules need the board of the game.");
+        }
+        this.board = board;
+    }
+
     public boolean canMove(GamePiece piece, DiceRollResult roll) {
     	// if given information is bad - throw exception
     	if (piece == null || roll == null) {
@@ -31,7 +42,7 @@ public class MoveRules {
             return false;
         }
         // return true if the peice can move as long as its not moving too much (needs exact steps to finish the path or less than that)
-        return (piece.getRoutePosition() + steps <= Board.FINISH_POSITION);
+        return (piece.getRoutePosition() + steps <= board.getFinishPosition());
     }
 
     /**
@@ -62,7 +73,7 @@ public class MoveRules {
             return;
         }
         int steps = roll.getStepsForPieceOnBoard();
-        if (piece.getRoutePosition() + steps == Board.FINISH_POSITION) {
+        if (piece.getRoutePosition() + steps == board.getFinishPosition()) {
             piece.moveIntoFinalHome();
         } else {
             piece.moveForwardOnRoute(steps);
