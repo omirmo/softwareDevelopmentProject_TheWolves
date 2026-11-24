@@ -30,7 +30,7 @@ public class GameSession {
 
     private final DiceRoller diceRoller;
     private final TurnOrder turnOrder;
-    private final MoveRules moveRules = new MoveRules();
+    private final MoveRules moveRules;
     private TurnPhase turnPhase = TurnPhase.WAITING_FOR_ROLL;
     // Stays null until the first roll of the game
     private DiceRollResult lastRoll;
@@ -38,26 +38,43 @@ public class GameSession {
     private List<GamePiece> legalPieces = List.of();
 
     /**
-     * Creates a new game. The random Type is used to choose the first player and to roll the dice
+     * Creates a new game. The random Type is used to build the board, to choose the first player and to roll the dice
      */
     public GameSession(DifficultyLevel difficultyLevel, List<Player> players, Random random) {
-        if (difficultyLevel == null) {
-            throw new IllegalArgumentException("Please choose a difficulty level.");
-        }
+        this(players, random, createBoard(difficultyLevel, random));
+    }
+
+    /**
+     * Creates a game on a board that was already built. The tests use it with a board they
+     * built from their own random source, so their fake dice only need the dice values.
+     */
+    GameSession(List<Player> players, Random random, Board board) {
         if (random == null) {
             throw new IllegalArgumentException("A game needs a source of random numbers.");
         }
         checkPlayersAreValid(players);
-        this.difficultyLevel = difficultyLevel;
+        this.difficultyLevel = board.getLevel();
         // We copy the list so that changing the list of the caller later cannot change our game
         this.players = List.copyOf(players);
-        this.board = new Board(difficultyLevel);
+        this.board = board;
+        this.moveRules = new MoveRules(board);
         // The SRS says the first player is chosen at random and then the order stays fixed
         this.firstPlayer = this.players.get(random.nextInt(this.players.size())); // this will later be sent into Model/TurnOrder to set it as the randomly chosen first to play
         this.gameClock = new GameClock(System.currentTimeMillis());
 
         this.diceRoller = new DiceRoller(random);
         this.turnOrder = new TurnOrder(this.players, firstPlayer);
+    }
+
+    // The factory chooses the board class of the level, see BoardFactory
+    private static Board createBoard(DifficultyLevel difficultyLevel, Random random) {
+        if (difficultyLevel == null) {
+            throw new IllegalArgumentException("Please choose a difficulty level.");
+        }
+        if (random == null) {
+            throw new IllegalArgumentException("A game needs a source of random numbers.");
+        }
+        return BoardFactory.createBoard(difficultyLevel, random);
     }
 
     /**
