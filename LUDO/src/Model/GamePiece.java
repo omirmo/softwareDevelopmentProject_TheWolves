@@ -97,6 +97,22 @@ public class GamePiece {
     }
 
     /**
+     * Moves the piece back along its route by the given number of steps. A wrong answer or a
+     * surprise can do this. The rules make sure the piece never goes back past its start
+     * square, because a backward move never sends a piece to the castle, see FR MOVE 8.
+     */
+    public void moveBackwardOnRoute(int steps) {
+        requireLocation(PieceLocation.ON_BOARD, "Only a piece that is on the board can move back.");
+        if (steps < 1) {
+            throw new IllegalArgumentException("A piece must move back at least one step, but it was asked to move " + steps + ".");
+        }
+        if (routePosition - steps < 0) {
+            throw new IllegalArgumentException("A piece cannot move back past its start square.");
+        }
+        routePosition -= steps;
+    }
+
+    /**
      * Sends the piece back to its castle. A capture or a surprise square can do this
      * in the next iterations.
      */
