@@ -1,5 +1,6 @@
 package Controller;
 
+import Model.DifficultyLevel;
 import Model.GameSession;
 import Model.Player;
 import View.GameSetupPanel;
@@ -33,6 +34,11 @@ public class GameSetupController {
 
     private void startNewGameFromSetupForm() {
         GameSetupPanel setupForm = mainWindow.getGameSetupPanel();
+        // The model can already build every board, but the screen draws only the Easy board until the next commit
+        if (setupForm.getSelectedDifficultyLevel() != DifficultyLevel.EASY) {
+            mainWindow.showErrorMessage("The Medium and Hard boards are not drawn yet. Please choose Easy for now.");
+            return;
+        }
         try {
             List<Player> players = new ArrayList<>();
             for (int playerIndex = 0; playerIndex < setupForm.getSelectedPlayerCount(); playerIndex++) {

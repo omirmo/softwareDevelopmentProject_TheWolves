@@ -162,8 +162,9 @@ public class BoardPanel extends JPanel {
         }
     }
 
+    // Only the Easy cross is drawn for now, the outer rings of Medium and Hard come next
     private void drawTrack(Graphics2D pen) {
-        for (Square square : board.getTrackSquares()) {
+        for (Square square : board.getRing(0)) {
             Point cell = BoardLayout.getTrackCell(square.getIndexInPath());
             if (square.getType() == SquareType.START) {
                 fillCell(pen, cell, ColorPalette.colorFor(square.getColor()));
