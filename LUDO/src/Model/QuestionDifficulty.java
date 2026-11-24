@@ -28,7 +28,7 @@ public enum QuestionDifficulty {
     }
 
     /**
-     * How many steps a correct answer moves the piece forward, and a wrong answer moves it back.
+     * the reward / punishment in terms of steps forwards or backwards
      */
     public int getStepsForAnswer() {
         return stepsForAnswer;
