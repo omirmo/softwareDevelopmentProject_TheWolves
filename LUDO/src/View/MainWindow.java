@@ -1,5 +1,7 @@
 package View;
 
+import Model.Question;
+
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -113,6 +115,14 @@ public class MainWindow extends JFrame {
     public boolean askForConfirmation(String title, String question) {
         int answer = JOptionPane.showConfirmDialog(this, question, title, JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
         return answer == JOptionPane.YES_OPTION;
+    }
+
+    /**
+     * Opens the question window S4 and waits until the player chose an answer.
+     * Returns the chosen answer, counted from 0.
+     */
+    public int askQuestion(String playerNickname, Question question) {
+        return new QuestionDialog(this, playerNickname, question).askForAnswer();
     }
 
     /**
