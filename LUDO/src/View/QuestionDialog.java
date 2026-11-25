@@ -1,0 +1,113 @@
+package View;
+
+import Model.Question;
+
+import javax.swing.BorderFactory;
+import javax.swing.BoxLayout;
+import javax.swing.ButtonGroup;
+import javax.swing.JButton;
+import javax.swing.JDialog;
+import javax.swing.JFrame;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JRadioButton;
+import javax.swing.JTextArea;
+import javax.swing.WindowConstants;
+import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The question window, screen S4 of the SRS and of our prototype.
+ *
+ * It shows the question, its level and the four answers. The window is modal, so the game
+ * waits until the player who landed on the question square chooses one answer, see FR QST 2.
+ * It cannot be closed without an answer. The window only collects the choice, the model
+ * decides if it was correct.
+ */
+public class QuestionDialog extends JDialog {
+
+    private final List<JRadioButton> optionButtons = new ArrayList<>();
+    private final JButton answerButton = new JButton("Answer");
+    // Stays minus one until the player chose an answer
+    private int chosenOptionIndex = -1;
+
+    public QuestionDialog(JFrame owner, String playerNickname, Question question) {
+        super(owner, "Question", true);
+        // Closing the window with the X does nothing, the player must answer
+        setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+
+        JPanel content = new JPanel(new BorderLayout(10, 10));
+        content.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
+
+        JLabel titleLabel = new JLabel(playerNickname + ", a " + question.getDifficulty().getDisplayName()
+                + " question. Correct moves you " + question.getDifficulty().getStepsForAnswer()
+                + " forward, wrong moves you back.");
+        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 14f));
+        content.add(titleLabel, BorderLayout.NORTH);
+
+        JPanel center = new JPanel();
+        center.setLayout(new BoxLayout(center, BoxLayout.Y_AXIS));
+        // BoxLayout lines components up by their alignment value, so every item gets the same one
+        JTextArea questionText = createWrappedText(question.getText());
+        questionText.setAlignmentX(Component.LEFT_ALIGNMENT);
+        center.add(questionText);
+        ButtonGroup group = new ButtonGroup();
+        for (int index = 0; index < question.getOptions().size(); index++) {
+            JRadioButton optionButton = new JRadioButton((index + 1) + ". " + question.getOptions().get(index));
+            optionButton.addActionListener(event -> answerButton.setEnabled(true));
+            optionButton.setAlignmentX(Component.LEFT_ALIGNMENT);
+            group.add(optionButton);
+            optionButtons.add(optionButton);
+            center.add(optionButton);
+        }
+        content.add(center, BorderLayout.CENTER);
+
+        // The button stays off until an answer is chosen, so an empty answer is impossible
+        answerButton.setEnabled(false);
+        answerButton.addActionListener(event -> rememberChoiceAndClose());
+        JPanel buttonArea = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        buttonArea.add(answerButton);
+        content.add(buttonArea, BorderLayout.SOUTH);
+
+        setContentPane(content);
+        setMinimumSize(new Dimension(520, 300));
+        pack();
+        setLocationRelativeTo(owner);
+    }
+
+    private static JTextArea createWrappedText(String text) {
+        JTextArea textArea = new JTextArea(text, 3, 40);
+        textArea.setEditable(false);
+        textArea.setLineWrap(true);
+        textArea.setWrapStyleWord(true);
+        textArea.setFocusable(false);
+        textArea.setOpaque(false);
+        textArea.setFont(textArea.getFont().deriveFont(Font.PLAIN, 15f));
+        return textArea;
+    }
+
+    private void rememberChoiceAndClose() {
+        // The buttons are kept in the order of the answers, so the place of a button is the number of its answer
+        for (int index = 0; index < optionButtons.size(); index++) {
+            if (optionButtons.get(index).isSelected()) {
+                chosenOptionIndex = index;
+            }
+        }
+        if (chosenOptionIndex >= 0) {
+            dispose();
+        }
+    }
+
+    /**
+     * Shows the window, waits for the answer and returns the chosen answer, counted from 0.
+     */
+    public int askForAnswer() {
+        setVisible(true);
+        return chosenOptionIndex;
+    }
+}
