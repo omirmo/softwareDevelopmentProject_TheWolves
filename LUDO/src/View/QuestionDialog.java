@@ -15,6 +15,7 @@ import javax.swing.JTextArea;
 import javax.swing.WindowConstants;
 import java.awt.BorderLayout;
 import java.awt.Component;
+import java.awt.ComponentOrientation;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
@@ -61,6 +62,7 @@ public class QuestionDialog extends JDialog {
             JRadioButton optionButton = new JRadioButton((index + 1) + ". " + question.getOptions().get(index));
             optionButton.addActionListener(event -> answerButton.setEnabled(true));
             optionButton.setAlignmentX(Component.LEFT_ALIGNMENT);
+            applyTextDirection(optionButton, question.getOptions().get(index));
             group.add(optionButton);
             optionButtons.add(optionButton);
             center.add(optionButton);
@@ -88,7 +90,18 @@ public class QuestionDialog extends JDialog {
         textArea.setFocusable(false);
         textArea.setOpaque(false);
         textArea.setFont(textArea.getFont().deriveFont(Font.PLAIN, 15f));
+        applyTextDirection(textArea, text);
         return textArea;
+    }
+
+    // Hebrew text is read from right to left, so we turn the component around when the text has Hebrew letters, see FR UI 5
+    private static void applyTextDirection(Component component, String text) {
+        for (char letter : text.toCharArray()) {
+            if (Character.UnicodeBlock.of(letter) == Character.UnicodeBlock.HEBREW) {
+                component.setComponentOrientation(ComponentOrientation.RIGHT_TO_LEFT);
+                return;
+            }
+        }
     }
 
     private void rememberChoiceAndClose() {
