@@ -77,7 +77,7 @@ public class GameSetupPanel extends JPanel {
         position.gridx = 1;
         formArea.add(difficultyLevelBox, position);
         position.gridx = 2;
-        formArea.add(new JLabel("Only the Easy board is ready in iteration 1."), position);
+        formArea.add(new JLabel("Medium and Hard add outer rings, question squares and surprise squares."), position);
 
         // We always build rows for the largest number of players and just turn off the extra ones.
         // That is simpler than adding and removing rows every time the count changes.
