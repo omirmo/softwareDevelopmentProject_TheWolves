@@ -3,6 +3,7 @@ package Controller;
 import Model.DiceRollResult;
 import Model.GamePiece;
 import Model.GameSession;
+import Model.MoveResult;
 import Model.Player;
 import View.GamePanel;
 import View.MainWindow;
@@ -79,14 +80,29 @@ public class GameController {
         }
         Player movingPlayer = currentGame.getCurrentPlayer();
         try {
-            currentGame.movePiece(chosenPiece);
-            gamePanel.showMessage(movingPlayer.getNickname() + " moved " + chosenPiece + ". Now it is the turn of "
-                    + currentGame.getCurrentPlayer().getNickname() + ".");
+            MoveResult result = currentGame.movePiece(chosenPiece);
+            gamePanel.showMessage(movingPlayer.getNickname() + " moved " + chosenPiece + "." + describeMove(result)
+                    + " Now it is the turn of " + currentGame.getCurrentPlayer().getNickname() + ".");
         } catch (IllegalArgumentException | IllegalStateException wrongChoice) {
             // The model already made sure nothing changed, so we only explain why
             gamePanel.showMessage(wrongChoice.getMessage());
         }
         refreshGameScreen();
+    }
+
+    // Adds what happened on the way, so the players see captures and blocks
+    private static String describeMove(MoveResult result) {
+        String text = "";
+        if (result.stoppedBeforeBlock()) {
+            text += " A block stopped it early.";
+        }
+        if (result.capturedAPiece()) {
+            text += " It captured " + result.getCapturedPiece() + ", which goes back to its castle.";
+        }
+        if (result.reachedFinish()) {
+            text += " It reached the finish.";
+        }
+        return text;
     }
 
     private void refreshGameScreen() {
