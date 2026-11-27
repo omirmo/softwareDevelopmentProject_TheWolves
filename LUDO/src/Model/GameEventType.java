@@ -23,6 +23,12 @@ public enum GameEventType {
     // A piece reached the finish in the middle
     PIECE_FINISHED,
 
+    // The step die showed 6, so the same player rolls again
+    EXTRA_ROLL,
+
+    // A third 6 in a row was cancelled and the turn passed
+    THIRD_SIX_CANCELLED,
+
     // The turn passed to the next player
     TURN_PASSED
 }

@@ -15,7 +15,8 @@ import java.util.Set;
  * a random player is chosen to start and the game clock starts running.
  *
  * During the game it runs the turns. The current player rolls the dice, the game finds
- * the pieces that can use the roll. If no piece can move, the turn passes at once. Only the current player can act, because every action
+ * the pieces that can use the roll. If no piece can move, the turn passes at once, unless
+ * the step die showed 6, which gives one more roll. Only the current player can act, because every action
  * here works on the current player only.
  *
  * The game is also the subject of the Observer pattern. Everything that happens is sent as
@@ -26,6 +27,9 @@ public class GameSession {
 
     public static final int MIN_PLAYERS = 2;
     public static final int MAX_PLAYERS = 4;
+
+    // The third 6 in a row on the step die is cancelled, see FR DICE 6
+    public static final int SIXES_IN_A_ROW_CANCELLED = 3;
 
     private final DifficultyLevel difficultyLevel;
     private final List<Player> players;
@@ -43,6 +47,8 @@ public class GameSession {
     private List<GamePiece> legalPieces = List.of();
     // Everybody who wants to hear about the events of this game
     private final List<GameEventListener> listeners = new ArrayList<>();
+    // How many 6s the current player rolled in a row during this turn
+    private int sixesInARow = 0;
 
     /**
      * Creates a new game. The random Type is used to build the board, to choose the first player and to roll the dice
@@ -185,8 +191,16 @@ public class GameSession {
     }
 
     /**
+     * How many 6s in a row the current player rolled in this turn.
+     */
+    public int getSixesInARow() {
+        return sixesInARow;
+    }
+
+    /**
      * The current player rolls the dice of this level. If no piece can use the roll, the
-     * turn passes to the next player at once. Otherwise the player has to choose a piece.
+     * turn ends at once. Otherwise the player has to choose a piece. A 6 on the step die gives
+     * one more roll after the move, and a third 6 in a row is cancelled.
      */
     public DiceRollResult rollDice() {
         if (turnPhase != TurnPhase.WAITING_FOR_ROLL) {
@@ -195,10 +209,22 @@ public class GameSession {
         Player rollingPlayer = getCurrentPlayer();
         lastRoll = rollDiceForThisLevel();
         announce(GameEventType.DICE_ROLLED, rollingPlayer, describeRoll(rollingPlayer, lastRoll));
+        // Only the step die counts for the 6 rule, whatever the multiplier die shows
+        if (lastRoll.allowsLeavingCastle()) {
+            sixesInARow++;
+        } else {
+            sixesInARow = 0;
+        }
+        if (sixesInARow == SIXES_IN_A_ROW_CANCELLED) {
+            announce(GameEventType.THIRD_SIX_CANCELLED, rollingPlayer,
+                    "A third 6 in a row is cancelled, so " + rollingPlayer.getNickname() + " does not move.");
+            passTurn();
+            return lastRoll;
+        }
         legalPieces = moveRules.findLegalPieces(rollingPlayer, lastRoll);
         if (legalPieces.isEmpty()) {
             announce(GameEventType.NO_LEGAL_MOVE, rollingPlayer, "No piece of " + rollingPlayer.getNickname() + " can use this roll.");
-            passTurn();
+            endMove();
         } else {
             turnPhase = TurnPhase.WAITING_FOR_PIECE_CHOICE;
         }
@@ -218,7 +244,23 @@ public class GameSession {
         return text;
     }
 
+    // After a move, or a roll that could not be used, the same player rolls again after a 6.
+    // Capturing or finishing a piece never gives an extra roll, see FR DICE 5.
+    private void endMove() {
+        legalPieces = List.of();
+        turnPhase = TurnPhase.WAITING_FOR_ROLL;
+        if (lastRoll.allowsLeavingCastle()) {
+            announce(GameEventType.EXTRA_ROLL, getCurrentPlayer(),
+                    getCurrentPlayer().getNickname() + " rolled a 6 and rolls again.");
+            return;
+        }
+        passTurn();
+    }
+
     private void passTurn() {
+        sixesInARow = 0;
+        legalPieces = List.of();
+        turnPhase = TurnPhase.WAITING_FOR_ROLL;
         turnOrder.moveToNextPlayer();
         announce(GameEventType.TURN_PASSED, getCurrentPlayer(), "Now it is the turn of " + getCurrentPlayer().getNickname() + ".");
     }
@@ -255,9 +297,7 @@ public class GameSession {
         boolean wasInCastle = piece.isInCastle();
         MoveResult result = moveRules.applyMove(piece, lastRoll);
         announceMove(currentPlayer, result, wasInCastle);
-        legalPieces = List.of();
-        turnPhase = TurnPhase.WAITING_FOR_ROLL;
-        passTurn();
+        endMove();
         return result;
     }
 
