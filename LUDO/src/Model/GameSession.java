@@ -184,8 +184,9 @@ public class GameSession {
     /**
      * The current player moves the chosen piece with the last roll, and then the turn
      * passes to the next player. A wrong choice throws an exception and changes nothing.
+     * The result tells what happened on the way, for example a capture.
      */
-    public void movePiece(GamePiece piece) {
+    public MoveResult movePiece(GamePiece piece) {
         if (turnPhase != TurnPhase.WAITING_FOR_PIECE_CHOICE) {
             throw new IllegalStateException("Please roll the dice first.");
         }
@@ -198,13 +199,14 @@ public class GameSession {
                     + ". Please choose one of the " + currentPlayer.getColor().getDisplayName() + " pieces.");
         }
         if (!legalPieces.contains(piece)) {
-            throw new IllegalArgumentException("This piece cannot move with a roll of " + lastRoll.getStepsForPieceOnBoard()
-                    + ". Please choose one of the highlighted pieces.");
+            throw new IllegalArgumentException("This piece cannot use this roll of " + moveRules.getStepsFor(piece, lastRoll)
+                    + " steps. Please choose one of the highlighted pieces.");
         }
-        moveRules.applyMove(piece, lastRoll);
+        MoveResult result = moveRules.applyMove(piece, lastRoll);
         legalPieces = List.of();
         turnPhase = TurnPhase.WAITING_FOR_ROLL;
         turnOrder.moveToNextPlayer();
+        return result;
     }
 }
 
