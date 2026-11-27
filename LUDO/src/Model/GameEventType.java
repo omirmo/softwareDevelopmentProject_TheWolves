@@ -1,0 +1,34 @@
+package Model;
+
+/**
+ * The kinds of things that can happen in a game and that the screen may want to show.
+ */
+public enum GameEventType {
+
+    // The current player rolled the dice
+    DICE_ROLLED,
+
+    // No piece could use the roll, so the turn passes at once
+    NO_LEGAL_MOVE,
+
+    // A piece moved, out of the castle or along its route
+    PIECE_MOVED,
+
+    // A Double Block of another player stopped a piece before it walked all its steps
+    BLOCK_STOPPED_PIECE,
+
+    // A piece landed on a single piece of another player and sent it back to its castle
+    PIECE_CAPTURED,
+
+    // A piece reached the finish in the middle
+    PIECE_FINISHED,
+
+    // The step die showed 6, so the same player rolls again
+    EXTRA_ROLL,
+
+    // A third 6 in a row was cancelled and the turn passed
+    THIRD_SIX_CANCELLED,
+
+    // The turn passed to the next player
+    TURN_PASSED
+}

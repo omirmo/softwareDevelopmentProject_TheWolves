@@ -1,6 +1,8 @@
 package View;
 
 import Model.DiceRollResult;
+import Model.GameEvent;
+import Model.GameEventListener;
 import Model.GameSession;
 import Model.Player;
 import Model.TurnPhase;
@@ -12,6 +14,7 @@ import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -25,8 +28,15 @@ import java.awt.event.ActionListener;
  * The board fills the left side. The column on the right shows whose turn it is and what
  * to do next, the game time, the last roll, the Roll dice button, short messages and the
  * list of players. This panel only shows things. The controller tells it when to refresh.
+ *
+ * The panel is also an observer of the game. It hears every event of the game and adds the
+ * message of the event to the list of messages, so the players can follow every step.
  */
-public class GamePanel extends JPanel {
+public class GamePanel extends JPanel implements GameEventListener {
+
+    // Old messages are dropped after this many, so a long game does not fill the memory
+    private static final int MAX_MESSAGE_LINES = 200;
+
 
     private final BoardPanel boardPanel = new BoardPanel();
     private final JLabel turnLabel = new JLabel(" ");
@@ -35,7 +45,8 @@ public class GamePanel extends JPanel {
     private final JLabel diceLabel = new JLabel("Dice not rolled yet");
     private final JButton rollDiceButton = new JButton("ROLL DICE");
     // A JLabel cannot wrap long text onto a second line, so we use read only text areas instead
-    private final JTextArea messageArea = createTextArea(5);
+    private final JTextArea messageArea = createTextArea(8);
+    private final JScrollPane messageScroll = new JScrollPane(messageArea);
     private final JTextArea playersArea = createTextArea(5);
     private final JButton exitGameButton = new JButton("Exit game");
 
@@ -65,7 +76,9 @@ public class GamePanel extends JPanel {
         column.add(leftAligned(rollDiceButton));
         column.add(Box.createVerticalStrut(20));
         column.add(leftAligned(new JLabel("Messages")));
-        column.add(leftAligned(messageArea));
+        messageScroll.setPreferredSize(new Dimension(300, 190));
+        messageScroll.setMaximumSize(new Dimension(300, 190));
+        column.add(leftAligned(messageScroll));
         column.add(Box.createVerticalStrut(10));
         column.add(leftAligned(new JLabel("Players")));
         column.add(leftAligned(playersArea));
@@ -132,8 +145,26 @@ public class GamePanel extends JPanel {
         clockLabel.setText("Game time " + elapsedTime);
     }
 
+    /**
+     * Adds a message at the bottom of the message list and scrolls down to it.
+     */
     public void showMessage(String message) {
-        messageArea.setText(message);
+        if (messageArea.getLineCount() > MAX_MESSAGE_LINES) {
+            messageArea.setText("");
+        }
+        if (!messageArea.getText().isEmpty()) {
+            messageArea.append("\n");
+        }
+        messageArea.append(message);
+        messageArea.setCaretPosition(messageArea.getDocument().getLength());
+    }
+
+    /**
+     * Called by the game for every event. The view only writes the message, it changes nothing in the game.
+     */
+    @Override
+    public void onGameEvent(GameEvent event) {
+        showMessage(event.getMessage());
     }
 
     /**

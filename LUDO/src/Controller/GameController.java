@@ -1,10 +1,7 @@
 package Controller;
 
-import Model.DiceRollResult;
 import Model.GamePiece;
 import Model.GameSession;
-import Model.MoveResult;
-import Model.Player;
 import View.GamePanel;
 import View.MainWindow;
 
@@ -45,6 +42,8 @@ public class GameController {
     public void startGame(GameSession newGame) {
         currentGame = newGame;
         gamePanel.clearForNewGame();
+        // The game screen is an observer of the game, it writes every event into the message list
+        newGame.addGameEventListener(gamePanel);
         gamePanel.showMessage("The game started. " + newGame.getFirstPlayer().getNickname()
                 + " was chosen at random to play first.");
         refreshGameScreen();
@@ -57,17 +56,9 @@ public class GameController {
         if (currentGame == null) {
             return;
         }
-        // We remember who rolled, because the turn may pass to the next player during the roll
-        Player rollingPlayer = currentGame.getCurrentPlayer();
+        // The game sends its own events to the screen, so we only show the errors here
         try {
-            DiceRollResult roll = currentGame.rollDice();
-            if (currentGame.getLegalPieces().isEmpty()) {
-                gamePanel.showMessage(rollingPlayer.getNickname() + " rolled " + roll.getStepDiceValue()
-                        + " and no piece can move. The turn passes to " + currentGame.getCurrentPlayer().getNickname() + ".");
-            } else {
-                gamePanel.showMessage(rollingPlayer.getNickname() + " rolled " + roll.getStepDiceValue()
-                        + ". Click one of the pieces with a black ring.");
-            }
+            currentGame.rollDice();
         } catch (IllegalStateException wrongMoment) {
             gamePanel.showMessage(wrongMoment.getMessage());
         }
@@ -78,31 +69,13 @@ public class GameController {
         if (currentGame == null) {
             return;
         }
-        Player movingPlayer = currentGame.getCurrentPlayer();
         try {
-            MoveResult result = currentGame.movePiece(chosenPiece);
-            gamePanel.showMessage(movingPlayer.getNickname() + " moved " + chosenPiece + "." + describeMove(result)
-                    + " Now it is the turn of " + currentGame.getCurrentPlayer().getNickname() + ".");
+            currentGame.movePiece(chosenPiece);
         } catch (IllegalArgumentException | IllegalStateException wrongChoice) {
             // The model already made sure nothing changed, so we only explain why
             gamePanel.showMessage(wrongChoice.getMessage());
         }
         refreshGameScreen();
-    }
-
-    // Adds what happened on the way, so the players see captures and blocks
-    private static String describeMove(MoveResult result) {
-        String text = "";
-        if (result.stoppedBeforeBlock()) {
-            text += " A block stopped it early.";
-        }
-        if (result.capturedAPiece()) {
-            text += " It captured " + result.getCapturedPiece() + ", which goes back to its castle.";
-        }
-        if (result.reachedFinish()) {
-            text += " It reached the finish.";
-        }
-        return text;
     }
 
     private void refreshGameScreen() {
