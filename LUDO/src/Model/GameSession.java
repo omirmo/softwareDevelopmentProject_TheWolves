@@ -57,7 +57,7 @@ public class GameSession {
         // We copy the list so that changing the list of the caller later cannot change our game
         this.players = List.copyOf(players);
         this.board = board;
-        this.moveRules = new MoveRules(board);
+        this.moveRules = new MoveRules(board, this.players);
         // The SRS says the first player is chosen at random and then the order stays fixed
         this.firstPlayer = this.players.get(random.nextInt(this.players.size())); // this will later be sent into Model/TurnOrder to set it as the randomly chosen first to play
         this.gameClock = new GameClock(System.currentTimeMillis());
