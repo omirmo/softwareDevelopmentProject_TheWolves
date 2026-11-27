@@ -1,5 +1,6 @@
 package Model;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -16,6 +17,10 @@ import java.util.Set;
  * During the game it runs the turns. The current player rolls the dice, the game finds
  * the pieces that can use the roll. If no piece can move, the turn passes at once. Only the current player can act, because every action
  * here works on the current player only.
+ *
+ * The game is also the subject of the Observer pattern. Everything that happens is sent as
+ * a GameEvent to every GameEventListener, so the screen can show it without the game
+ * knowing anything about the screen.
  */
 public class GameSession {
 
@@ -36,6 +41,8 @@ public class GameSession {
     private DiceRollResult lastRoll;
     // The pieces the current player may click after the roll. Empty while waiting for a roll.
     private List<GamePiece> legalPieces = List.of();
+    // Everybody who wants to hear about the events of this game
+    private final List<GameEventListener> listeners = new ArrayList<>();
 
     /**
      * Creates a new game. The random Type is used to build the board, to choose the first player and to roll the dice
@@ -156,6 +163,28 @@ public class GameSession {
     }
 
     /**
+     * Adds a listener that hears about every event of this game from now on.
+     */
+    public void addGameEventListener(GameEventListener listener) {
+        if (listener == null) {
+            throw new IllegalArgumentException("A listener cannot be missing.");
+        }
+        listeners.add(listener);
+    }
+
+    public void removeGameEventListener(GameEventListener listener) {
+        listeners.remove(listener);
+    }
+
+    // Tells every listener what happened. We copy the list first, so a listener may remove itself safely.
+    private void announce(GameEventType type, Player player, String message) {
+        GameEvent event = new GameEvent(type, player, message);
+        for (GameEventListener listener : List.copyOf(listeners)) {
+            listener.onGameEvent(event);
+        }
+    }
+
+    /**
      * The current player rolls the dice of this level. If no piece can use the roll, the
      * turn passes to the next player at once. Otherwise the player has to choose a piece.
      */
@@ -163,14 +192,35 @@ public class GameSession {
         if (turnPhase != TurnPhase.WAITING_FOR_ROLL) {
             throw new IllegalStateException("Please choose one of the highlighted pieces before rolling again.");
         }
+        Player rollingPlayer = getCurrentPlayer();
         lastRoll = rollDiceForThisLevel();
-        legalPieces = moveRules.findLegalPieces(getCurrentPlayer(), lastRoll);
+        announce(GameEventType.DICE_ROLLED, rollingPlayer, describeRoll(rollingPlayer, lastRoll));
+        legalPieces = moveRules.findLegalPieces(rollingPlayer, lastRoll);
         if (legalPieces.isEmpty()) {
-            turnOrder.moveToNextPlayer();
+            announce(GameEventType.NO_LEGAL_MOVE, rollingPlayer, "No piece of " + rollingPlayer.getNickname() + " can use this roll.");
+            passTurn();
         } else {
             turnPhase = TurnPhase.WAITING_FOR_PIECE_CHOICE;
         }
         return lastRoll;
+    }
+
+    // Shows every die and the steps they give, as FR DICE 10 asks
+    private static String describeRoll(Player player, DiceRollResult roll) {
+        String text = player.getNickname() + " rolled " + roll.getStepDiceValue();
+        if (roll.hasMultiplierDice()) {
+            text += " on the step die and " + roll.getMultiplierDiceValue() + " on the "
+                    + roll.getMultiplierDiceType().orElseThrow().getDisplayName() + ". A piece on a track walks "
+                    + roll.getStepsForPieceOnBoard() + " steps, a piece on its home path walks " + roll.getStepDiceValue() + " steps.";
+        } else {
+            text += ".";
+        }
+        return text;
+    }
+
+    private void passTurn() {
+        turnOrder.moveToNextPlayer();
+        announce(GameEventType.TURN_PASSED, getCurrentPlayer(), "Now it is the turn of " + getCurrentPlayer().getNickname() + ".");
     }
 
     // Easy rolls only the step die, Medium adds the Boost die and Hard adds the UltraBoost die
@@ -202,11 +252,32 @@ public class GameSession {
             throw new IllegalArgumentException("This piece cannot use this roll of " + moveRules.getStepsFor(piece, lastRoll)
                     + " steps. Please choose one of the highlighted pieces.");
         }
+        boolean wasInCastle = piece.isInCastle();
         MoveResult result = moveRules.applyMove(piece, lastRoll);
+        announceMove(currentPlayer, result, wasInCastle);
         legalPieces = List.of();
         turnPhase = TurnPhase.WAITING_FOR_ROLL;
-        turnOrder.moveToNextPlayer();
+        passTurn();
         return result;
+    }
+
+    // Sends one event for the move and one more for every thing that happened on the way
+    private void announceMove(Player player, MoveResult result, boolean wasInCastle) {
+        GamePiece piece = result.getPiece();
+        if (wasInCastle) {
+            announce(GameEventType.PIECE_MOVED, player, player.getNickname() + " brought " + piece + " out of the castle.");
+        } else if (result.reachedFinish()) {
+            announce(GameEventType.PIECE_FINISHED, player, piece + " of " + player.getNickname() + " reached the finish.");
+        } else {
+            announce(GameEventType.PIECE_MOVED, player, player.getNickname() + " moved " + piece + ".");
+        }
+        if (result.stoppedBeforeBlock()) {
+            announce(GameEventType.BLOCK_STOPPED_PIECE, player, "A block stopped " + piece + " before it walked all its steps.");
+        }
+        if (result.capturedAPiece()) {
+            announce(GameEventType.PIECE_CAPTURED, player, piece + " captured " + result.getCapturedPiece()
+                    + ", which goes back to its castle.");
+        }
     }
 }
 
