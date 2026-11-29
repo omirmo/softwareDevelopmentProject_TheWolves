@@ -37,9 +37,16 @@ public class GameSession {
     private final Player firstPlayer;
     private final GameClock gameClock;
 
+    private final Random random;
     private final DiceRoller diceRoller;
     private final TurnOrder turnOrder;
     private final MoveRules moveRules;
+    // Every game has its own bank, so it remembers which questions this game already showed
+    private final QuestionBank questionBank;
+    // The question the current player must answer now, and the piece that stands on its square.
+    // Both stay null while no question is waiting.
+    private Question pendingQuestion;
+    private GamePiece questionPiece;
     private TurnPhase turnPhase = TurnPhase.WAITING_FOR_ROLL;
     // Stays null until the first roll of the game
     private DiceRollResult lastRoll;
@@ -71,6 +78,8 @@ public class GameSession {
         this.players = List.copyOf(players);
         this.board = board;
         this.moveRules = new MoveRules(board, this.players);
+        this.random = random;
+        this.questionBank = QuestionBank.loadDefault();
         // The SRS says the first player is chosen at random and then the order stays fixed
         this.firstPlayer = this.players.get(random.nextInt(this.players.size())); // this will later be sent into Model/TurnOrder to set it as the randomly chosen first to play
         this.gameClock = new GameClock(System.currentTimeMillis());
@@ -191,6 +200,13 @@ public class GameSession {
     }
 
     /**
+     * The question the current player must answer now, or null when no question is waiting.
+     */
+    public Question getPendingQuestion() {
+        return pendingQuestion;
+    }
+
+    /**
      * How many 6s in a row the current player rolled in this turn.
      */
     public int getSixesInARow() {
@@ -297,8 +313,80 @@ public class GameSession {
         boolean wasInCastle = piece.isInCastle();
         MoveResult result = moveRules.applyMove(piece, lastRoll);
         announceMove(currentPlayer, result, wasInCastle);
-        endMove();
+        resolveLanding(result);
         return result;
+    }
+
+    // Looks at the square where a move ended: 
+    // A question square asks its question, also when the move came from an earlier answer (so a question can lead into another question) 
+    // so chains are solved one at a time in the same turn, (see FR QST 5). 
+    // When nothing waits for the player, the move is over.
+    private void resolveLanding(MoveResult result) {
+        Square landingSquare = result.getLandingSquare();
+        if (landingSquare != null && landingSquare.getType() == SquareType.QUESTION) {
+            if (askQuestion(result.getPiece(), landingSquare)) {
+                return;
+            }
+        }
+        endMove();
+    }
+
+    // Returns true when a question is now waiting for an answer
+    private boolean askQuestion(GamePiece piece, Square questionSquare) {
+        Player player = getCurrentPlayer();
+        Question question = questionBank.drawQuestion(questionSquare.getQuestionDifficulty(), random);
+        if (question == null) {
+            announce(GameEventType.NO_QUESTION, player, "There is no " + questionSquare.getQuestionDifficulty().getDisplayName()
+                    + " question in the bank, so " + piece + " stays where it is.");
+            return false;
+        }
+        pendingQuestion = question;
+        questionPiece = piece;
+        legalPieces = List.of();
+        turnPhase = TurnPhase.WAITING_FOR_ANSWER;
+        announce(GameEventType.QUESTION_ASKED, player, player.getNickname() + " landed on a "
+                + question.getDifficulty().getDisplayName() + " question square and must answer.");
+        return true;
+    }
+
+    /**
+     * The current player answers the waiting question with one of the four answers, counted from 0. 
+     * A correct answer moves the piece forward and a wrong answer moves it back by the steps of the question level, 
+     * with the normal capture and block rules, (see FR QST 3 and FR QST 6). 
+     * Returns true when the answer was correct.
+     */
+    public boolean answerQuestion(int optionIndex) {
+        if (turnPhase != TurnPhase.WAITING_FOR_ANSWER) {
+            throw new IllegalStateException("There is no question to answer now.");
+        }
+        if (optionIndex < 0 || optionIndex >= Question.OPTION_COUNT) {
+            throw new IllegalArgumentException("Please choose one of the four answers.");
+        }
+        Player player = getCurrentPlayer();
+        Question question = pendingQuestion;
+        GamePiece piece = questionPiece;
+        pendingQuestion = null;
+        questionPiece = null;
+        boolean correct = question.isCorrect(optionIndex);
+        int steps = question.getDifficulty().getStepsForAnswer();
+        PieceMove move;
+        if (correct) {
+            announce(GameEventType.QUESTION_ANSWERED, player, "Correct answer. " + piece + " moves " + steps + " forward.");
+            move = new ForwardMove(board, players, piece, steps);
+        } else {
+            announce(GameEventType.QUESTION_ANSWERED, player, "Wrong answer. The correct answer is "
+                    + question.getCorrectOption() + ". " + piece + " moves " + steps + " back.");
+            move = new BackwardMove(board, players, piece, steps);
+        }
+        if (!move.canMoveAtAll()) {
+            announce(GameEventType.BLOCK_STOPPED_PIECE, player, piece + " cannot move from here, so it stays.");
+            endMove();
+            return correct;
+        }
+        MoveResult result = move.perform();
+        announceMove(player, result, false);
+        resolveLanding(result);
+        return correct;
     }
 
     // Sends one event for the move and one more for every thing that happened on the way

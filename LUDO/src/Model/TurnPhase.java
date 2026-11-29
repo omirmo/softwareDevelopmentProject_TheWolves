@@ -11,5 +11,8 @@ public enum TurnPhase {
     WAITING_FOR_ROLL,
 
     // The current player rolled and has to click one of the pieces that can move
-    WAITING_FOR_PIECE_CHOICE
+    WAITING_FOR_PIECE_CHOICE,
+
+    // A piece stopped on a question square and the current player has to answer
+    WAITING_FOR_ANSWER
 }
