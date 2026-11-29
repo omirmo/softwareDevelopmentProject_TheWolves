@@ -23,6 +23,15 @@ public enum GameEventType {
     // A piece reached the finish in the middle
     PIECE_FINISHED,
 
+    // A piece stopped on a question square and a question is shown
+    QUESTION_ASKED,
+
+    // The player answered and the piece moves forward or back
+    QUESTION_ANSWERED,
+
+    // The bank has no question of the needed level, so the piece stays
+    NO_QUESTION,
+
     // The step die showed 6, so the same player rolls again
     EXTRA_ROLL,
 

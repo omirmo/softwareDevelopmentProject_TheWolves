@@ -1,0 +1,36 @@
+EASY|What does MVC stand for?|Model View Controller|Main Visual Code|Module Version Control|Method View Class|1
+EASY|In MVC, which part holds the data and the rules of the application?|The View|The Model|The Controller|The screen layout|2
+EASY|In Scrum, who decides the order of the items in the product backlog?|The Scrum Master|The testers|The Product Owner|The newest developer|3
+EASY|What is a sprint in Scrum?|A meeting at the end of the project|A list of all known bugs|A long design phase before any coding|A fixed time box in which the team builds a usable increment|4
+EASY|Which value is part of the Agile Manifesto?|Working software over comprehensive documentation|Following a plan over responding to change|Processes and tools over individuals and interactions|Contract negotiation over customer collaboration|1
+EASY|What is a unit test?|A test done only by the customer|A test of one small part of the code, such as one method or class|A test of the whole system on the final hardware|A review of the requirements document|2
+EASY|Which kind of testing looks at the code itself to choose the test cases?|Black box testing|Acceptance testing|White box testing|Usability testing|3
+EASY|Which design pattern makes sure a class has only one instance?|Observer|Factory Method|Strategy|Singleton|4
+EASY|What does a non functional requirement describe?|A quality of the system, such as speed or security|A single button on the main screen|One method of the code|The name of the project|1
+EASY|In UML, what does a class diagram show?|The order of messages over time|The classes of a system and the relations between them|The screens of the application|The hardware of the server|2
+EASY|Which Scrum event helps the team plan its work for the next 24 hours?|The Sprint Review|The Sprint Retrospective|The Daily Scrum|The release meeting|3
+EASY|What is the main goal of software testing?|To prove that the program has no bugs at all|To make the code shorter|To replace the requirements|To find defects before the users find them|4
+MEDIUM|Which pattern lets an object notify many other objects when its state changes?|Observer|Singleton|Template Method|Adapter|1
+MEDIUM|In the Template Method pattern, why is the template method usually final?|So it runs faster|So subclasses cannot change the order of the steps|So it can be called without an object|So it cannot be tested|2
+MEDIUM|A password must have 8 to 16 characters. Which lengths are the boundary values?|1, 2, 3 and 4|Only 12|7, 8, 16 and 17|0 and 100|3
+MEDIUM|What does low coupling between modules mean?|Every module uses every other module|All the code is in one class|Modules share many global variables|Modules depend on each other as little as possible|4
+MEDIUM|What does high cohesion of a class mean?|All its members work toward one clear purpose|It has many unrelated methods|It is very long|It is used by many other classes|1
+MEDIUM|Which Scrum event looks back at how the team worked, in order to improve?|The Sprint Planning|The Sprint Retrospective|The Daily Scrum|The Backlog Refinement|2
+MEDIUM|What is the Definition of Done in Scrum?|The date of the final release|The list of the team members|A shared checklist an increment must meet to count as complete|A document written after the project ends|3
+MEDIUM|Which pattern creates objects while the client does not know the exact class that is created?|Observer|Iterator|Facade|Factory Method|4
+MEDIUM|In equivalence partitioning, why is one value from each class enough?|All values of a class are expected to behave the same way|It is always the largest value|Each class has only one value|It removes the need for boundary tests|1
+MEDIUM|In MVC with Swing, how does the view report a button click without knowing the controller?|By calling the controller directly|Through a listener that the controller registers|By changing the model fields itself|By writing the click to a file|2
+MEDIUM|What is regression testing?|Testing only the new features|Testing with real users only|Running earlier tests again after a change to check nothing broke|Deleting tests that are old|3
+MEDIUM|Which statement about a user story is correct?|It is written only by programmers|It describes the database tables|It replaces all testing|It describes a need from the point of view of a user|4
+HARD|Cyclomatic complexity is E minus N plus 2. A control flow graph has 9 edges and 7 nodes. What is its complexity?|4|2|16|9|1
+HARD|Why is full path coverage usually impossible for a method with a loop?|Loops cannot be tested at all|A loop can create a huge number of different paths|A loop has no paths|The compiler removes loops|2
+HARD|Which pattern lets the program choose one of several algorithms at run time behind one interface?|Singleton|Template Method|Strategy|Composite|3
+HARD|What is the main difference between Strategy and Template Method?|Strategy needs inheritance, Template Method needs an interface|They are the same pattern|Template Method can be used only once in a program|Strategy varies behavior by composition, Template Method by inheritance|4
+HARD|A loop runs at most n times. Which loop tests does the testing lecture suggest?|Skip the loop, then 1, 2, a typical number, n minus 1, n and n plus 1 passes|Only one pass|Only n passes|Only zero passes|1
+HARD|Dijkstra said that testing can show the presence of bugs. What can testing not show?|Their location|Their absence|Their cost|Their author|2
+HARD|Why can a Singleton make unit testing harder?|It cannot have methods|It always throws exceptions|It adds hidden global state that tests cannot easily replace|It works only in one package|3
+HARD|What is a known disadvantage of the Observer pattern?|The subject must know the class of every observer|It cannot be used with Swing|It allows only one observer|The flow of control is hidden, so a chain of observers is hard to debug|4
+HARD|Which pattern describes how the model in MVC updates the views that show it?|Observer|Singleton|Factory Method|Decorator|1
+HARD|How should white box and black box testing be used?|Only white box, black box is outdated|Together, because each finds defects the other may miss|Only black box, white box is too slow|Never in the same project|2
+HARD|In Scrum, who is responsible for removing impediments that slow the team down?|The Product Owner|The customer|The Scrum Master|The tester|3
+HARD|Which principle says a class should be open for extension but closed for modification?|The Single Responsibility Principle|The Do not Repeat Yourself principle|The Keep It Simple principle|The Open Closed Principle|4
