@@ -32,6 +32,18 @@ public enum GameEventType {
     // The bank has no question of the needed level, so the piece stays
     NO_QUESTION,
 
+    // A piece stopped on a surprise square and one event was drawn
+    SURPRISE_DRAWN,
+
+    // The surprise E2 waits for the player to choose a piece of another player
+    CHOOSE_OPPONENT_PIECE,
+
+    // The surprise E6 gives the player a bonus roll right now
+    BONUS_ROLL,
+
+    // A player misses this turn because of the surprise E5
+    TURN_SKIPPED,
+
     // The step die showed 6, so the same player rolls again
     EXTRA_ROLL,
 
