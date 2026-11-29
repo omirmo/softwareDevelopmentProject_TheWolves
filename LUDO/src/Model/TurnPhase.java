@@ -14,5 +14,8 @@ public enum TurnPhase {
     WAITING_FOR_PIECE_CHOICE,
 
     // A piece stopped on a question square and the current player has to answer
-    WAITING_FOR_ANSWER
+    WAITING_FOR_ANSWER,
+
+    // The surprise E2 asks the current player to click a piece of another player
+    WAITING_FOR_OPPONENT_PIECE
 }
