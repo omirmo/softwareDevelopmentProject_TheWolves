@@ -2,6 +2,8 @@ package Controller;
 
 import Model.GamePiece;
 import Model.GameSession;
+import Model.Question;
+import Model.TurnPhase;
 import View.GamePanel;
 import View.MainWindow;
 
@@ -76,6 +78,24 @@ public class GameController {
             gamePanel.showMessage(wrongChoice.getMessage());
         }
         refreshGameScreen();
+        askWaitingQuestions();
+    }
+
+    // While the game waits for an answer we open the question window. An answer can move the
+    // piece onto the next question square, so we keep asking until no question waits.
+    private void askWaitingQuestions() {
+        while (currentGame != null && currentGame.getTurnPhase() == TurnPhase.WAITING_FOR_ANSWER) {
+            Question question = currentGame.getPendingQuestion();
+            int chosenAnswer = mainWindow.askQuestion(currentGame.getCurrentPlayer().getNickname(), question);
+            boolean correct = currentGame.answerQuestion(chosenAnswer);
+            // The SRS asks to show if the answer was correct and what the correct answer is, see FR QST 4
+            if (correct) {
+                mainWindow.showInformationMessage("Correct answer.");
+            } else {
+                mainWindow.showInformationMessage("Wrong answer. The correct answer is " + question.getCorrectOption() + ".");
+            }
+            refreshGameScreen();
+        }
     }
 
     private void refreshGameScreen() {
