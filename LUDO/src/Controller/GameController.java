@@ -72,7 +72,12 @@ public class GameController {
             return;
         }
         try {
-            currentGame.movePiece(chosenPiece);
+            // During the surprise E2 the click chooses a piece of another player
+            if (currentGame.getTurnPhase() == TurnPhase.WAITING_FOR_OPPONENT_PIECE) {
+                currentGame.chooseOpponentPiece(chosenPiece);
+            } else {
+                currentGame.movePiece(chosenPiece);
+            }
         } catch (IllegalArgumentException | IllegalStateException wrongChoice) {
             // The model already made sure nothing changed, so we only explain why
             gamePanel.showMessage(wrongChoice.getMessage());
