@@ -78,6 +78,7 @@ public class GameController implements GameEventListener {
             gamePanel.showMessage(wrongMoment.getMessage());
         }
         refreshGameScreen();
+        showWaitingPopups();
     }
 
     private void moveChosenPiece(GamePiece chosenPiece) {
@@ -136,6 +137,8 @@ public class GameController implements GameEventListener {
                 mainWindow.showInformationMessage("Wrong answer. The correct answer is " + question.getCorrectOption() + ".");
             }
             refreshGameScreen();
+            // The answer may have moved the piece onto a surprise square
+            showWaitingPopups();
         }
     }
 
