@@ -1,5 +1,8 @@
 package Controller;
 
+import Model.GameEvent;
+import Model.GameEventListener;
+import Model.GameEventType;
 import Model.GamePiece;
 import Model.GameSession;
 import Model.Question;
@@ -8,6 +11,8 @@ import View.GamePanel;
 import View.MainWindow;
 
 import javax.swing.Timer;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Runs the game screen while a game is being played.
@@ -17,8 +22,12 @@ import javax.swing.Timer;
  * If the model refuses an action, its message is shown to the players and nothing changes.
  *
  * A Swing timer updates the game time on the screen once every second.
+ *
+ * The controller is also an observer of the game. Events the players must not miss, like a
+ * surprise, are kept while the game works and then shown one by one in a popup, each one
+ * before the next input, see FR UI 6 and FR SURP 8.
  */
-public class GameController {
+public class GameController implements GameEventListener {
 
     private static final int CLOCK_REFRESH_MILLIS = 1000;
 
@@ -27,6 +36,8 @@ public class GameController {
     private final Timer clockTimer;
     // Null while no game is running, for example while the main menu is shown
     private GameSession currentGame;
+    // Messages that wait to be shown in a popup, in the order the events happened
+    private final List<String> popupMessages = new ArrayList<>();
 
     public GameController(MainWindow mainWindow) {
         this.mainWindow = mainWindow;
@@ -46,6 +57,8 @@ public class GameController {
         gamePanel.clearForNewGame();
         // The game screen is an observer of the game, it writes every event into the message list
         newGame.addGameEventListener(gamePanel);
+        newGame.addGameEventListener(this);
+        popupMessages.clear();
         gamePanel.showMessage("The game started. " + newGame.getFirstPlayer().getNickname()
                 + " was chosen at random to play first.");
         refreshGameScreen();
@@ -65,6 +78,7 @@ public class GameController {
             gamePanel.showMessage(wrongMoment.getMessage());
         }
         refreshGameScreen();
+        showWaitingPopups();
     }
 
     private void moveChosenPiece(GamePiece chosenPiece) {
@@ -83,7 +97,30 @@ public class GameController {
             gamePanel.showMessage(wrongChoice.getMessage());
         }
         refreshGameScreen();
+        showWaitingPopups();
         askWaitingQuestions();
+    }
+
+    /**
+     * Called by the game for every event. A popup cannot open in the middle of a move, so we
+     * only remember the message here and show it when the game finished its work.
+     */
+    @Override
+    public void onGameEvent(GameEvent event) {
+        GameEventType type = event.getType();
+        boolean mustNotBeMissed = type == GameEventType.SURPRISE_DRAWN || type == GameEventType.CHOOSE_OPPONENT_PIECE
+                || type == GameEventType.BONUS_ROLL || type == GameEventType.TURN_SKIPPED
+                || type == GameEventType.THIRD_SIX_CANCELLED;
+        if (mustNotBeMissed) {
+            popupMessages.add(event.getMessage());
+        }
+    }
+
+    // Each popup waits for OK, so every message is read before the next one and before the next click
+    private void showWaitingPopups() {
+        while (!popupMessages.isEmpty()) {
+            mainWindow.showInformationMessage(popupMessages.remove(0));
+        }
     }
 
     // While the game waits for an answer we open the question window. An answer can move the
@@ -100,6 +137,8 @@ public class GameController {
                 mainWindow.showInformationMessage("Wrong answer. The correct answer is " + question.getCorrectOption() + ".");
             }
             refreshGameScreen();
+            // The answer may have moved the piece onto a surprise square
+            showWaitingPopups();
         }
     }
 
