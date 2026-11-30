@@ -121,6 +121,8 @@ public class GamePanel extends JPanel implements GameEventListener {
             nextActionLabel.setText("Roll the dice");
         } else if (game.getTurnPhase() == TurnPhase.WAITING_FOR_ANSWER) {
             nextActionLabel.setText("Answer the question");
+        } else if (game.getTurnPhase() == TurnPhase.WAITING_FOR_OPPONENT_PIECE) {
+            nextActionLabel.setText("Click a piece of another player with a black ring");
         } else {
             nextActionLabel.setText("Click one of the pieces with a black ring");
         }
@@ -135,7 +137,11 @@ public class GamePanel extends JPanel implements GameEventListener {
         for (Player player : game.getPlayers()) {
             playersText.append(player.getNickname()).append(", ").append(player.getColor().getDisplayName())
                     .append(", ").append(player.countFinishedPieces()).append(" of ").append(Player.PIECES_PER_PLAYER)
-                    .append(" home\n");
+                    .append(" home");
+            if (player.missesNextTurn()) {
+                playersText.append(", misses next turn");
+            }
+            playersText.append("\n");
         }
         playersArea.setText(playersText.toString());
 
