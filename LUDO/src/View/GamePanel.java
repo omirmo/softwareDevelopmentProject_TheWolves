@@ -119,6 +119,8 @@ public class GamePanel extends JPanel implements GameEventListener {
         boolean waitingForRoll = game.getTurnPhase() == TurnPhase.WAITING_FOR_ROLL;
         if (waitingForRoll) {
             nextActionLabel.setText("Roll the dice");
+        } else if (game.getTurnPhase() == TurnPhase.WAITING_FOR_ANSWER) {
+            nextActionLabel.setText("Answer the question");
         } else {
             nextActionLabel.setText("Click one of the pieces with a black ring");
         }
