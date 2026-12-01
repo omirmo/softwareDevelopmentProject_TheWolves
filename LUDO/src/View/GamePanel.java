@@ -43,11 +43,13 @@ public class GamePanel extends JPanel implements GameEventListener {
     private final JLabel nextActionLabel = new JLabel(" ");
     private final JLabel clockLabel = new JLabel("Game time 00:00:00");
     private final JLabel diceLabel = new JLabel("Dice not rolled yet");
+    private final JLabel stepsLabel = new JLabel(" ");
     private final JButton rollDiceButton = new JButton("ROLL DICE");
     // A JLabel cannot wrap long text onto a second line, so we use read only text areas instead
     private final JTextArea messageArea = createTextArea(8);
     private final JScrollPane messageScroll = new JScrollPane(messageArea);
-    private final JTextArea playersArea = createTextArea(5);
+    private final JTextArea playersArea = createTextArea(4);
+    private final JTextArea legendArea = createTextArea(4);
     private final JButton exitGameButton = new JButton("Exit game");
 
     public GamePanel() {
@@ -82,6 +84,14 @@ public class GamePanel extends JPanel implements GameEventListener {
         column.add(Box.createVerticalStrut(10));
         column.add(leftAligned(new JLabel("Players")));
         column.add(leftAligned(playersArea));
+        column.add(Box.createVerticalStrut(10));
+        column.add(leftAligned(new JLabel("Squares")));
+        // The legend helps players who do not know the special squares yet, see FR UI 4
+        legendArea.setText("# start square, star is a safe square\n"
+                + "? question, green easy, yellow medium, red hard\n"
+                + "Purple gift is a surprise square\n"
+                + "Your own arrow leads to the next inner ring");
+        column.add(leftAligned(legendArea));
         column.add(Box.createVerticalGlue());
         column.add(leftAligned(exitGameButton));
         return column;
@@ -121,6 +131,8 @@ public class GamePanel extends JPanel implements GameEventListener {
             nextActionLabel.setText("Roll the dice");
         } else if (game.getTurnPhase() == TurnPhase.WAITING_FOR_ANSWER) {
             nextActionLabel.setText("Answer the question");
+        } else if (game.getTurnPhase() == TurnPhase.WAITING_FOR_OPPONENT_PIECE) {
+            nextActionLabel.setText("Click a piece of another player with a black ring");
         } else {
             nextActionLabel.setText("Click one of the pieces with a black ring");
         }
@@ -135,7 +147,11 @@ public class GamePanel extends JPanel implements GameEventListener {
         for (Player player : game.getPlayers()) {
             playersText.append(player.getNickname()).append(", ").append(player.getColor().getDisplayName())
                     .append(", ").append(player.countFinishedPieces()).append(" of ").append(Player.PIECES_PER_PLAYER)
-                    .append(" home\n");
+                    .append(" home");
+            if (player.missesNextTurn()) {
+                playersText.append(", misses next turn");
+            }
+            playersText.append("\n");
         }
         playersArea.setText(playersText.toString());
 
