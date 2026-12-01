@@ -6,7 +6,6 @@ import Model.GameEventListener;
 import Model.GameSession;
 import Model.Player;
 import Model.TurnPhase;
-
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -17,6 +16,7 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import java.awt.BorderLayout;
+import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
@@ -126,6 +126,11 @@ public class GamePanel extends JPanel implements GameEventListener {
         Player currentPlayer = game.getCurrentPlayer();
         turnLabel.setText(currentPlayer.getNickname() + "'s turn");
         turnLabel.setForeground(ColorPalette.colorFor(currentPlayer.getColor()));
+        // After the end nobody has a turn any more
+        if (game.isGameOver()) {
+            turnLabel.setText("Game over");
+            turnLabel.setForeground(Color.BLACK);
+        }
 
         boolean waitingForRoll = game.getTurnPhase() == TurnPhase.WAITING_FOR_ROLL;
         if (waitingForRoll) {
@@ -134,6 +139,8 @@ public class GamePanel extends JPanel implements GameEventListener {
             nextActionLabel.setText("Answer the question");
         } else if (game.getTurnPhase() == TurnPhase.WAITING_FOR_OPPONENT_PIECE) {
             nextActionLabel.setText("Click a piece of another player with a black ring");
+        } else if (game.isGameOver()) {
+            nextActionLabel.setText("The game is over");
         } else {
             nextActionLabel.setText("Click one of the pieces with a black ring");
         }
@@ -151,6 +158,11 @@ public class GamePanel extends JPanel implements GameEventListener {
                     .append(" home");
             if (player.missesNextTurn()) {
                 playersText.append(", misses next turn");
+            }
+            // A player who finished shows the place, counted from 1
+            int place = game.getRanking().indexOf(player) + 1;
+            if (place > 0) {
+                playersText.append(", place ").append(place);
             }
             playersText.append("\n");
         }
