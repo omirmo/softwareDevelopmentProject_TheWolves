@@ -26,8 +26,8 @@ import java.awt.event.ActionListener;
  * The game screen, screen S3 of the SRS and of our prototype.
  *
  * The board fills the left side. The column on the right shows whose turn it is and what
- * to do next, the game time, the last roll, the Roll dice button, short messages and the
- * list of players. This panel only shows things. The controller tells it when to refresh.
+ * to do next, the game time, both dice of the last roll with the steps they give, the Roll
+ * dice button, short messages, the list of players and a short legend of the squares. This panel only shows things. The controller tells it when to refresh.
  *
  * The panel is also an observer of the game. It hears every event of the game and adds the
  * message of the event to the list of messages, so the players can follow every step.
