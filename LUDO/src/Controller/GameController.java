@@ -1,14 +1,18 @@
 package Controller;
 
-import Model.DiceRollResult;
+import Model.GameEvent;
+import Model.GameEventListener;
+import Model.GameEventType;
 import Model.GamePiece;
 import Model.GameSession;
-import Model.MoveResult;
-import Model.Player;
+import Model.Question;
+import Model.TurnPhase;
 import View.GamePanel;
 import View.MainWindow;
 
 import javax.swing.Timer;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Runs the game screen while a game is being played.
@@ -18,8 +22,12 @@ import javax.swing.Timer;
  * If the model refuses an action, its message is shown to the players and nothing changes.
  *
  * A Swing timer updates the game time on the screen once every second.
+ *
+ * The controller is also an observer of the game. Events the players must not miss, like a
+ * surprise, are kept while the game works and then shown one by one in a popup, each one
+ * before the next input, see FR UI 6 and FR SURP 8.
  */
-public class GameController {
+public class GameController implements GameEventListener {
 
     private static final int CLOCK_REFRESH_MILLIS = 1000;
 
@@ -28,6 +36,8 @@ public class GameController {
     private final Timer clockTimer;
     // Null while no game is running, for example while the main menu is shown
     private GameSession currentGame;
+    // Messages that wait to be shown in a popup, in the order the events happened
+    private final List<String> popupMessages = new ArrayList<>();
 
     public GameController(MainWindow mainWindow) {
         this.mainWindow = mainWindow;
@@ -45,6 +55,10 @@ public class GameController {
     public void startGame(GameSession newGame) {
         currentGame = newGame;
         gamePanel.clearForNewGame();
+        // The game screen is an observer of the game, it writes every event into the message list
+        newGame.addGameEventListener(gamePanel);
+        newGame.addGameEventListener(this);
+        popupMessages.clear();
         gamePanel.showMessage("The game started. " + newGame.getFirstPlayer().getNickname()
                 + " was chosen at random to play first.");
         refreshGameScreen();
@@ -57,52 +71,75 @@ public class GameController {
         if (currentGame == null) {
             return;
         }
-        // We remember who rolled, because the turn may pass to the next player during the roll
-        Player rollingPlayer = currentGame.getCurrentPlayer();
+        // The game sends its own events to the screen, so we only show the errors here
         try {
-            DiceRollResult roll = currentGame.rollDice();
-            if (currentGame.getLegalPieces().isEmpty()) {
-                gamePanel.showMessage(rollingPlayer.getNickname() + " rolled " + roll.getStepDiceValue()
-                        + " and no piece can move. The turn passes to " + currentGame.getCurrentPlayer().getNickname() + ".");
-            } else {
-                gamePanel.showMessage(rollingPlayer.getNickname() + " rolled " + roll.getStepDiceValue()
-                        + ". Click one of the pieces with a black ring.");
-            }
+            currentGame.rollDice();
         } catch (IllegalStateException wrongMoment) {
             gamePanel.showMessage(wrongMoment.getMessage());
         }
         refreshGameScreen();
+        showWaitingPopups();
     }
 
     private void moveChosenPiece(GamePiece chosenPiece) {
         if (currentGame == null) {
             return;
         }
-        Player movingPlayer = currentGame.getCurrentPlayer();
         try {
-            MoveResult result = currentGame.movePiece(chosenPiece);
-            gamePanel.showMessage(movingPlayer.getNickname() + " moved " + chosenPiece + "." + describeMove(result)
-                    + " Now it is the turn of " + currentGame.getCurrentPlayer().getNickname() + ".");
+            // During the surprise E2 the click chooses a piece of another player
+            if (currentGame.getTurnPhase() == TurnPhase.WAITING_FOR_OPPONENT_PIECE) {
+                currentGame.chooseOpponentPiece(chosenPiece);
+            } else {
+                currentGame.movePiece(chosenPiece);
+            }
         } catch (IllegalArgumentException | IllegalStateException wrongChoice) {
             // The model already made sure nothing changed, so we only explain why
             gamePanel.showMessage(wrongChoice.getMessage());
         }
         refreshGameScreen();
+        showWaitingPopups();
+        askWaitingQuestions();
     }
 
-    // Adds what happened on the way, so the players see captures and blocks
-    private static String describeMove(MoveResult result) {
-        String text = "";
-        if (result.stoppedBeforeBlock()) {
-            text += " A block stopped it early.";
+    /**
+     * Called by the game for every event. A popup cannot open in the middle of a move, so we
+     * only remember the message here and show it when the game finished its work.
+     */
+    @Override
+    public void onGameEvent(GameEvent event) {
+        GameEventType type = event.getType();
+        boolean mustNotBeMissed = type == GameEventType.SURPRISE_DRAWN || type == GameEventType.CHOOSE_OPPONENT_PIECE
+                || type == GameEventType.BONUS_ROLL || type == GameEventType.TURN_SKIPPED
+                || type == GameEventType.THIRD_SIX_CANCELLED;
+        if (mustNotBeMissed) {
+            popupMessages.add(event.getMessage());
         }
-        if (result.capturedAPiece()) {
-            text += " It captured " + result.getCapturedPiece() + ", which goes back to its castle.";
+    }
+
+    // Each popup waits for OK, so every message is read before the next one and before the next click
+    private void showWaitingPopups() {
+        while (!popupMessages.isEmpty()) {
+            mainWindow.showInformationMessage(popupMessages.remove(0));
         }
-        if (result.reachedFinish()) {
-            text += " It reached the finish.";
+    }
+
+    // While the game waits for an answer we open the question window. An answer can move the
+    // piece onto the next question square, so we keep asking until no question waits.
+    private void askWaitingQuestions() {
+        while (currentGame != null && currentGame.getTurnPhase() == TurnPhase.WAITING_FOR_ANSWER) {
+            Question question = currentGame.getPendingQuestion();
+            int chosenAnswer = mainWindow.askQuestion(currentGame.getCurrentPlayer().getNickname(), question);
+            boolean correct = currentGame.answerQuestion(chosenAnswer);
+            // The SRS asks to show if the answer was correct and what the correct answer is, see FR QST 4
+            if (correct) {
+                mainWindow.showInformationMessage("Correct answer.");
+            } else {
+                mainWindow.showInformationMessage("Wrong answer. The correct answer is " + question.getCorrectOption() + ".");
+            }
+            refreshGameScreen();
+            // The answer may have moved the piece onto a surprise square
+            showWaitingPopups();
         }
-        return text;
     }
 
     private void refreshGameScreen() {

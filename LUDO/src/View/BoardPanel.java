@@ -31,7 +31,7 @@ import java.util.Map;
 import java.util.function.Consumer;
 
 /**
- * Draws the Easy board and the pieces, and reports which piece the player clicked.
+ * Draws the board of any level and the pieces, and reports which piece the player clicked.
  *
  * The panel only reads the board and the players from the model. It never decides whether
  * a move is legal. It just draws a black ring around the pieces the game says may move,
@@ -56,6 +56,8 @@ public class BoardPanel extends JPanel {
     }
 
     private Board board;
+    // Made again for every new board, because each level has a different number of rings
+    private BoardLayout layout = new BoardLayout(1);
     private List<Player> players = List.of();
     private List<GamePiece> highlightedPieces = List.of();
     private final List<PieceOnScreen> piecesOnScreen = new ArrayList<>();
@@ -83,6 +85,9 @@ public class BoardPanel extends JPanel {
      */
     
     public void showBoard(Board boardToShow, List<Player> playersToShow) {
+        if (boardToShow != board) {
+            layout = new BoardLayout(boardToShow.getRingCount());
+        }
         this.board = boardToShow;
         this.players = List.copyOf(playersToShow);
         repaint();
@@ -140,8 +145,8 @@ public class BoardPanel extends JPanel {
         // Smooth edges make the circles and the star look much nicer
         pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-        cellSize = Math.min(getWidth(), getHeight()) / BoardLayout.GRID_SIZE;
-        int boardWidth = cellSize * BoardLayout.GRID_SIZE;
+        cellSize = Math.min(getWidth(), getHeight()) / layout.getGridSize();
+        int boardWidth = cellSize * layout.getGridSize();
         boardCorner = new Point((getWidth() - boardWidth) / 2, (getHeight() - boardWidth) / 2);
 
         drawCastles(pen);
@@ -153,7 +158,7 @@ public class BoardPanel extends JPanel {
 
     private void drawCastles(Graphics2D pen) {
         for (PlayerColor color : PlayerColor.values()) {
-            Point corner = BoardLayout.getCastleCorner(color);
+            Point corner = layout.getCastleCorner(color);
             pen.setColor(ColorPalette.colorFor(color));
             pen.fillRect(cellX(corner.x), cellY(corner.y), 6 * cellSize, 6 * cellSize);
             // The white inner square where the four pieces wait
@@ -162,39 +167,53 @@ public class BoardPanel extends JPanel {
         }
     }
 
-    // Only the Easy cross is drawn for now, the outer rings of Medium and Hard come next
+    // Draws every ring, from the cross in the middle to the outer ring of Hard
     private void drawTrack(Graphics2D pen) {
-        for (Square square : board.getRing(0)) {
-            Point cell = BoardLayout.getTrackCell(square.getIndexInPath());
-            if (square.getType() == SquareType.START) {
-                fillCell(pen, cell, ColorPalette.colorFor(square.getColor()));
-                drawTextInCell(pen, cell, "#", Color.WHITE);
-            } else {
-                fillCell(pen, cell, Color.WHITE);
+        for (int ringNumber = 0; ringNumber < board.getRingCount(); ringNumber++) {
+            for (Square square : board.getRing(ringNumber)) {
+                drawTrackSquare(pen, square);
             }
-            if (square.getType() == SquareType.SAFE) {
-                drawStar(pen, cell);
-            }
-            if (square.getType() == SquareType.ARROW) {
-                drawArrow(pen, cell, square);
-            }
+        }
+    }
+
+    private void drawTrackSquare(Graphics2D pen, Square square) {
+        Point cell = layout.getTrackCell(square);
+        if (square.getType() == SquareType.START) {
+            fillCell(pen, cell, ColorPalette.colorFor(square.getColor()));
+            drawTextInCell(pen, cell, "#", Color.WHITE);
+        } else if (square.getType() == SquareType.QUESTION) {
+            // The question level shows in the color of the square, like the table of the spec
+            fillCell(pen, cell, ColorPalette.lightColorFor(square.getQuestionDifficulty()));
+            drawTextInCell(pen, cell, "?", ColorPalette.darkColorFor(square.getQuestionDifficulty()));
+        } else {
+            fillCell(pen, cell, Color.WHITE);
+        }
+        if (square.getType() == SquareType.SAFE) {
+            drawStar(pen, cell);
+        }
+        if (square.getType() == SquareType.ARROW) {
+            drawArrow(pen, cell, square);
+        }
+        if (square.getType() == SquareType.SURPRISE) {
+            drawGift(pen, cell);
         }
     }
 
     private void drawHomePaths(Graphics2D pen) {
         for (PlayerColor color : PlayerColor.values()) {
             for (Square square : board.getHomePath(color)) {
-                fillCell(pen, BoardLayout.getHomePathCell(color, square.getIndexInPath()), ColorPalette.colorFor(color));
+                fillCell(pen, layout.getHomePathCell(color, square.getIndexInPath()), ColorPalette.colorFor(color));
             }
         }
     }
 
     // The middle 3 by 3 cells are split into four triangles, one per color, as in the spec picture
     private void drawCenter(Graphics2D pen) {
-        int left = cellX(6);
-        int top = cellY(6);
-        int right = cellX(9);
-        int bottom = cellY(9);
+        Point centerCorner = layout.getCenterCorner();
+        int left = cellX(centerCorner.x);
+        int top = cellY(centerCorner.y);
+        int right = cellX(centerCorner.x + 3);
+        int bottom = cellY(centerCorner.y + 3);
         int middleX = (left + right) / 2;
         int middleY = (top + bottom) / 2;
         fillTriangle(pen, PlayerColor.GREEN, left, top, left, bottom, middleX, middleY);
@@ -227,17 +246,17 @@ public class BoardPanel extends JPanel {
     // Finds the middle of the place where the piece stands, in cell units
     private Point2D.Double findSpotOfPiece(GamePiece piece) {
         if (piece.isInCastle()) {
-            return BoardLayout.getCastleSpot(piece.getOwnerColor(), piece.getPieceNumber());
+            return layout.getCastleSpot(piece.getOwnerColor(), piece.getPieceNumber());
         }
         if (piece.isFinished()) {
-            return BoardLayout.getFinishSpot(piece.getOwnerColor());
+            return layout.getFinishSpot(piece.getOwnerColor());
         }
         Square square = board.getSquareOnRoute(piece.getOwnerColor(), piece.getRoutePosition());
         Point cell;
         if (square.isOnHomePath()) {
-            cell = BoardLayout.getHomePathCell(piece.getOwnerColor(), square.getIndexInPath());
+            cell = layout.getHomePathCell(piece.getOwnerColor(), square.getIndexInPath());
         } else {
-            cell = BoardLayout.getTrackCell(square.getIndexInPath());
+            cell = layout.getTrackCell(square);
         }
         return new Point2D.Double(cell.x + 0.5, cell.y + 0.5);
     }
@@ -304,6 +323,19 @@ public class BoardPanel extends JPanel {
         int backRightY = (int) (middleY - direction.y * length - direction.x * length);
         pen.setColor(ColorPalette.colorFor(square.getColor()));
         pen.fillPolygon(new int[] {tipX, backLeftX, backRightX}, new int[] {tipY, backLeftY, backRightY}, 3);
+    }
+
+    // A small purple gift box with a white ribbon, like the surprise squares of the spec pictures
+    private void drawGift(Graphics2D pen, Point cell) {
+        int size = (int) (cellSize * 0.56);
+        int left = cellX(cell.x) + (cellSize - size) / 2;
+        int top = cellY(cell.y) + (cellSize - size) / 2;
+        pen.setColor(ColorPalette.SURPRISE_COLOR);
+        pen.fillRect(left, top, size, size);
+        pen.setColor(Color.WHITE);
+        pen.setStroke(new BasicStroke(Math.max(2, size / 6f)));
+        pen.drawLine(left + size / 2, top, left + size / 2, top + size);
+        pen.drawLine(left, top + size / 3, left + size, top + size / 3);
     }
 
     private void drawTextInCell(Graphics2D pen, Point cell, String text, Color textColor) {
