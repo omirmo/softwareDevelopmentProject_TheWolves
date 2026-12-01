@@ -74,6 +74,7 @@ public class GamePanel extends JPanel implements GameEventListener {
         column.add(leftAligned(clockLabel));
         column.add(Box.createVerticalStrut(20));
         column.add(leftAligned(diceLabel));
+        column.add(leftAligned(stepsLabel));
         column.add(Box.createVerticalStrut(8));
         column.add(leftAligned(rollDiceButton));
         column.add(Box.createVerticalStrut(20));
@@ -140,7 +141,7 @@ public class GamePanel extends JPanel implements GameEventListener {
 
         DiceRollResult lastRoll = game.getLastRoll();
         if (lastRoll != null) {
-            diceLabel.setText("Last roll " + lastRoll.getStepDiceValue());
+            showRoll(lastRoll);
         }
 
         StringBuilder playersText = new StringBuilder();
@@ -157,6 +158,19 @@ public class GamePanel extends JPanel implements GameEventListener {
 
         boardPanel.showBoard(game.getBoard(), game.getPlayers());
         boardPanel.setHighlightedPieces(game.getLegalPieces());
+    }
+
+    // Shows every die of the roll and the steps it gives, as FR DICE 10 asks
+    private void showRoll(DiceRollResult roll) {
+        if (roll.hasMultiplierDice()) {
+            diceLabel.setText("Step die " + roll.getStepDiceValue() + ", "
+                    + roll.getMultiplierDiceType().orElseThrow().getDisplayName() + " " + roll.getMultiplierDiceValue());
+            stepsLabel.setText("Track piece " + roll.getStepsForPieceOnBoard() + " steps, home path piece "
+                    + roll.getStepDiceValue() + " steps");
+        } else {
+            diceLabel.setText("Step die " + roll.getStepDiceValue());
+            stepsLabel.setText("A piece walks " + roll.getStepDiceValue() + " steps");
+        }
     }
 
     public void showClock(String elapsedTime) {
@@ -190,6 +204,7 @@ public class GamePanel extends JPanel implements GameEventListener {
      */
     public void clearForNewGame() {
         diceLabel.setText("Dice not rolled yet");
+        stepsLabel.setText(" ");
         messageArea.setText("");
         clockLabel.setText("Game time 00:00:00");
     }
