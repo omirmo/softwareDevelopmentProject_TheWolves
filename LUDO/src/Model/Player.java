@@ -23,6 +23,8 @@ public class Player {
     private final String nickname;
     private final PlayerColor color;
     private final List<GamePiece> pieces;
+    // Set by the surprise E5. The game skips the next turn of the player and then clears it.
+    private boolean missesNextTurn = false;
 
     public Player(String nickname, PlayerColor color) {
         if (nickname == null || nickname.isBlank()) {
@@ -73,6 +75,14 @@ public class Player {
         return pieces;
     }
 
+    public boolean missesNextTurn() {
+        return missesNextTurn;
+    }
+
+    public void setMissesNextTurn(boolean missesNextTurn) {
+        this.missesNextTurn = missesNextTurn;
+    }
+
     public int countPiecesInCastle() {
         int piecesInCastle = 0;
         for (GamePiece piece : pieces) {
@@ -81,6 +91,13 @@ public class Player {
             }
         }
         return piecesInCastle;
+    }
+
+    /**
+     * True when all four pieces reached the finish.
+     */
+    public boolean hasFinishedAllPieces() {
+        return countFinishedPieces() == PIECES_PER_PLAYER;
     }
 
     public int countFinishedPieces() {
