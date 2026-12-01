@@ -55,6 +55,8 @@ public class GameSession {
     private boolean extraRollWaiting = false;
     // True when the surprise E6 gave the current player a bonus roll that was not rolled yet
     private boolean bonusRollWaiting = false;
+    // The players in the order they finished. The first one has place 1.
+    private final List<Player> ranking = new ArrayList<>();
     private TurnPhase turnPhase = TurnPhase.WAITING_FOR_ROLL;
     // Stays null until the first roll of the game
     private DiceRollResult lastRoll;
@@ -208,6 +210,18 @@ public class GameSession {
     }
 
     /**
+     * The players in the order they finished, place 1 first. When the game is over the last
+     * player is in the list too. The list is read only.
+     */
+    public List<Player> getRanking() {
+        return List.copyOf(ranking);
+    }
+
+    public boolean isGameOver() {
+        return turnPhase == TurnPhase.GAME_OVER;
+    }
+
+    /**
      * The question the current player must answer now, or null when no question is waiting.
      */
     public Question getPendingQuestion() {
@@ -227,6 +241,9 @@ public class GameSession {
      * one more roll after the move, and a third 6 in a row is cancelled.
      */
     public DiceRollResult rollDice() {
+        if (turnPhase == TurnPhase.GAME_OVER) {
+            throw new IllegalStateException("The game is over.");
+        }
         if (turnPhase != TurnPhase.WAITING_FOR_ROLL) {
             throw new IllegalStateException("Please choose one of the highlighted pieces before rolling again.");
         }
@@ -295,9 +312,17 @@ public class GameSession {
     // After a move, or a roll that could not be used, the same player rolls again after a 6.
     // Capturing or finishing a piece never gives an extra roll, see FR DICE 5.
     // The bonus roll of E6 comes first, and an extra roll from an earlier 6 is kept for after it.
+    // A player who just finished gets no more rolls at all, see FR END 1.
     private void endMove() {
         legalPieces = List.of();
+        if (turnPhase == TurnPhase.GAME_OVER) {
+            return;
+        }
         turnPhase = TurnPhase.WAITING_FOR_ROLL;
+        if (getCurrentPlayer().hasFinishedAllPieces()) {
+            passTurn();
+            return;
+        }
         if (bonusRollWaiting) {
             announce(GameEventType.BONUS_ROLL, getCurrentPlayer(),
                     getCurrentPlayer().getNickname() + " rolls the step die and the UltraBoost die now.");
@@ -318,12 +343,20 @@ public class GameSession {
         legalPieces = List.of();
         turnPhase = TurnPhase.WAITING_FOR_ROLL;
         turnOrder.moveToNextPlayer();
-        // A player who got the surprise E5 loses exactly this one turn, see FR SURP 5
-        while (getCurrentPlayer().missesNextTurn()) {
-            getCurrentPlayer().setMissesNextTurn(false);
-            announce(GameEventType.TURN_SKIPPED, getCurrentPlayer(),
-                    getCurrentPlayer().getNickname() + " misses this turn because of a surprise.");
-            turnOrder.moveToNextPlayer();
+        // A finished player has no more turns, see FR END 1. A player who got the surprise E5
+        // loses exactly this one turn, see FR SURP 5. At least two players are still playing,
+        // and the skip is cleared when it is used, so this loop always ends.
+        while (true) {
+            Player candidate = getCurrentPlayer();
+            if (candidate.hasFinishedAllPieces()) {
+                turnOrder.moveToNextPlayer();
+            } else if (candidate.missesNextTurn()) {
+                candidate.setMissesNextTurn(false);
+                announce(GameEventType.TURN_SKIPPED, candidate, candidate.getNickname() + " misses this turn because of a surprise.");
+                turnOrder.moveToNextPlayer();
+            } else {
+                break;
+            }
         }
         announce(GameEventType.TURN_PASSED, getCurrentPlayer(), "Now it is the turn of " + getCurrentPlayer().getNickname() + ".");
     }
@@ -368,6 +401,9 @@ public class GameSession {
     // once, also when the move came from an earlier event, so chains are solved one at a time in
     // the same turn, see FR QST 5 and FR SURP 7. When nothing waits for the player, the move is over.
     private void resolveLanding(MoveResult result) {
+        if (turnPhase == TurnPhase.GAME_OVER) {
+            return;
+        }
         Square landingSquare = result.getLandingSquare();
         if (landingSquare != null && landingSquare.getType() == SquareType.QUESTION) {
             if (askQuestion(result.getPiece(), landingSquare)) {
@@ -405,6 +441,38 @@ public class GameSession {
     void finishPieceAtOnce(GamePiece piece) {
         piece.moveIntoFinalHome();
         announce(GameEventType.PIECE_FINISHED, getCurrentPlayer(), piece + " goes straight to the finish.");
+        checkIfPlayerFinished(getCurrentPlayer());
+    }
+
+    // When the fourth piece of a player arrives, the player gets the next place. When only one
+    // player is left, that player gets the last place and the game ends, see FR END 2.
+    private void checkIfPlayerFinished(Player player) {
+        if (!player.hasFinishedAllPieces() || ranking.contains(player)) {
+            return;
+        }
+        ranking.add(player);
+        announce(GameEventType.PLAYER_FINISHED, player, player.getNickname() + " brought all four pieces home and takes place "
+                + ranking.size() + ".");
+        if (ranking.size() == players.size() - 1) {
+            for (Player lastPlayer : players) {
+                if (!ranking.contains(lastPlayer)) {
+                    ranking.add(lastPlayer);
+                }
+            }
+            turnPhase = TurnPhase.GAME_OVER;
+            legalPieces = List.of();
+            pendingQuestion = null;
+            questionPiece = null;
+            announce(GameEventType.GAME_OVER, player, "The game is over. " + describeRanking());
+        }
+    }
+
+    private String describeRanking() {
+        StringBuilder text = new StringBuilder();
+        for (int place = 1; place <= ranking.size(); place++) {
+            text.append("Place ").append(place).append(" ").append(ranking.get(place - 1).getNickname()).append(". ");
+        }
+        return text.toString().trim();
     }
 
     /**
@@ -565,6 +633,7 @@ public class GameSession {
             announce(GameEventType.PIECE_MOVED, player, player.getNickname() + " brought " + piece + " out of the castle.");
         } else if (result.reachedFinish()) {
             announce(GameEventType.PIECE_FINISHED, player, piece + " of " + player.getNickname() + " reached the finish.");
+            checkIfPlayerFinished(player);
         } else {
             announce(GameEventType.PIECE_MOVED, player, player.getNickname() + " moved " + piece + ".");
         }
@@ -577,4 +646,3 @@ public class GameSession {
         }
     }
 }
-
