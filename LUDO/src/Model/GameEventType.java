@@ -51,5 +51,11 @@ public enum GameEventType {
     THIRD_SIX_CANCELLED,
 
     // The turn passed to the next player
-    TURN_PASSED
+    TURN_PASSED,
+
+    // All four pieces of a player reached the finish and the player got a place
+    PLAYER_FINISHED,
+
+    // Only one player is left, so the game ended
+    GAME_OVER
 }
