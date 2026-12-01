@@ -26,8 +26,8 @@ import java.awt.event.ActionListener;
  * The game screen, screen S3 of the SRS and of our prototype.
  *
  * The board fills the left side. The column on the right shows whose turn it is and what
- * to do next, the game time, the last roll, the Roll dice button, short messages and the
- * list of players. This panel only shows things. The controller tells it when to refresh.
+ * to do next, the game time, both dice of the last roll with the steps they give, the Roll
+ * dice button, short messages, the list of players and a short legend of the squares. This panel only shows things. The controller tells it when to refresh.
  *
  * The panel is also an observer of the game. It hears every event of the game and adds the
  * message of the event to the list of messages, so the players can follow every step.
@@ -43,11 +43,13 @@ public class GamePanel extends JPanel implements GameEventListener {
     private final JLabel nextActionLabel = new JLabel(" ");
     private final JLabel clockLabel = new JLabel("Game time 00:00:00");
     private final JLabel diceLabel = new JLabel("Dice not rolled yet");
+    private final JLabel stepsLabel = new JLabel(" ");
     private final JButton rollDiceButton = new JButton("ROLL DICE");
     // A JLabel cannot wrap long text onto a second line, so we use read only text areas instead
     private final JTextArea messageArea = createTextArea(8);
     private final JScrollPane messageScroll = new JScrollPane(messageArea);
-    private final JTextArea playersArea = createTextArea(5);
+    private final JTextArea playersArea = createTextArea(4);
+    private final JTextArea legendArea = createTextArea(4);
     private final JButton exitGameButton = new JButton("Exit game");
 
     public GamePanel() {
@@ -72,6 +74,7 @@ public class GamePanel extends JPanel implements GameEventListener {
         column.add(leftAligned(clockLabel));
         column.add(Box.createVerticalStrut(20));
         column.add(leftAligned(diceLabel));
+        column.add(leftAligned(stepsLabel));
         column.add(Box.createVerticalStrut(8));
         column.add(leftAligned(rollDiceButton));
         column.add(Box.createVerticalStrut(20));
@@ -82,6 +85,14 @@ public class GamePanel extends JPanel implements GameEventListener {
         column.add(Box.createVerticalStrut(10));
         column.add(leftAligned(new JLabel("Players")));
         column.add(leftAligned(playersArea));
+        column.add(Box.createVerticalStrut(10));
+        column.add(leftAligned(new JLabel("Squares")));
+        // The legend helps players who do not know the special squares yet, see FR UI 4
+        legendArea.setText("# start square, star is a safe square\n"
+                + "? question, green easy, yellow medium, red hard\n"
+                + "Purple gift is a surprise square\n"
+                + "Your own arrow leads to the next inner ring");
+        column.add(leftAligned(legendArea));
         column.add(Box.createVerticalGlue());
         column.add(leftAligned(exitGameButton));
         return column;
@@ -130,7 +141,7 @@ public class GamePanel extends JPanel implements GameEventListener {
 
         DiceRollResult lastRoll = game.getLastRoll();
         if (lastRoll != null) {
-            diceLabel.setText("Last roll " + lastRoll.getStepDiceValue());
+            showRoll(lastRoll);
         }
 
         StringBuilder playersText = new StringBuilder();
@@ -147,6 +158,19 @@ public class GamePanel extends JPanel implements GameEventListener {
 
         boardPanel.showBoard(game.getBoard(), game.getPlayers());
         boardPanel.setHighlightedPieces(game.getLegalPieces());
+    }
+
+    // Shows every die of the roll and the steps it gives, as FR DICE 10 asks
+    private void showRoll(DiceRollResult roll) {
+        if (roll.hasMultiplierDice()) {
+            diceLabel.setText("Step die " + roll.getStepDiceValue() + ", "
+                    + roll.getMultiplierDiceType().orElseThrow().getDisplayName() + " " + roll.getMultiplierDiceValue());
+            stepsLabel.setText("Track piece " + roll.getStepsForPieceOnBoard() + " steps, home path piece "
+                    + roll.getStepDiceValue() + " steps");
+        } else {
+            diceLabel.setText("Step die " + roll.getStepDiceValue());
+            stepsLabel.setText("A piece walks " + roll.getStepDiceValue() + " steps");
+        }
     }
 
     public void showClock(String elapsedTime) {
@@ -180,6 +204,7 @@ public class GamePanel extends JPanel implements GameEventListener {
      */
     public void clearForNewGame() {
         diceLabel.setText("Dice not rolled yet");
+        stepsLabel.setText(" ");
         messageArea.setText("");
         clockLabel.setText("Game time 00:00:00");
     }
