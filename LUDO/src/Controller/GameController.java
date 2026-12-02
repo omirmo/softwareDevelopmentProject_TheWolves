@@ -9,7 +9,6 @@ import Model.Question;
 import Model.TurnPhase;
 import View.GamePanel;
 import View.MainWindow;
-
 import javax.swing.Timer;
 import java.util.ArrayList;
 import java.util.List;
@@ -110,7 +109,12 @@ public class GameController implements GameEventListener {
         GameEventType type = event.getType();
         boolean mustNotBeMissed = type == GameEventType.SURPRISE_DRAWN || type == GameEventType.CHOOSE_OPPONENT_PIECE
                 || type == GameEventType.BONUS_ROLL || type == GameEventType.TURN_SKIPPED
-                || type == GameEventType.THIRD_SIX_CANCELLED;
+                || type == GameEventType.THIRD_SIX_CANCELLED || type == GameEventType.PLAYER_FINISHED
+                || type == GameEventType.GAME_OVER;
+        // The results screen and the saved history come in iteration 3, for now the clock stops and the ranking is shown
+        if (type == GameEventType.GAME_OVER) {
+            clockTimer.stop();
+        }
         if (mustNotBeMissed) {
             popupMessages.add(event.getMessage());
         }

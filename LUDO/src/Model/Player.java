@@ -93,6 +93,13 @@ public class Player {
         return piecesInCastle;
     }
 
+    /**
+     * True when all four pieces reached the finish.
+     */
+    public boolean hasFinishedAllPieces() {
+        return countFinishedPieces() == PIECES_PER_PLAYER;
+    }
+
     public int countFinishedPieces() {
         int finishedPieces = 0;
         for (GamePiece piece : pieces) {
