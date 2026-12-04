@@ -99,21 +99,25 @@ public class MainWindow extends JFrame {
      * when two players picked the same color.
      */
     public void showErrorMessage(String message) {
-        JOptionPane.showMessageDialog(this, message, "Cannot continue", JOptionPane.WARNING_MESSAGE);
+        // The mark keeps a Hebrew nickname from turning the English words around
+        JOptionPane.showMessageDialog(this, TextDirection.leftToRight(message), "Cannot continue", JOptionPane.WARNING_MESSAGE);
     }
 
     /**
      * Shows a small popup with good news or a short explanation.
      */
     public void showInformationMessage(String message) {
-        JOptionPane.showMessageDialog(this, message, "Ludo", JOptionPane.INFORMATION_MESSAGE);
+        // The mark keeps a Hebrew nickname from turning the English words around
+        JOptionPane.showMessageDialog(this, TextDirection.leftToRight(message), "Ludo", JOptionPane.INFORMATION_MESSAGE);
     }
 
     /**
      * Asks a yes or no question and returns true when the user chose Yes.
      */
     public boolean askForConfirmation(String title, String question) {
-        int answer = JOptionPane.showConfirmDialog(this, question, title, JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
+        // The mark keeps a Hebrew nickname from turning the English words around
+        int answer = JOptionPane.showConfirmDialog(this, TextDirection.leftToRight(question), title,
+                JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
         return answer == JOptionPane.YES_OPTION;
     }
 
