@@ -45,9 +45,10 @@ public class QuestionDialog extends JDialog {
         JPanel content = new JPanel(new BorderLayout(10, 10));
         content.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
 
-        JLabel titleLabel = new JLabel(playerNickname + ", a " + question.getDifficulty().getDisplayName()
+        // The mark keeps a Hebrew nickname from turning the English words around
+        JLabel titleLabel = new JLabel(TextDirection.leftToRight(playerNickname + ", a " + question.getDifficulty().getDisplayName()
                 + " question. Correct moves you " + question.getDifficulty().getStepsForAnswer()
-                + " forward, wrong moves you back.");
+                + " forward, wrong moves you back."));
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 14f));
         content.add(titleLabel, BorderLayout.NORTH);
 

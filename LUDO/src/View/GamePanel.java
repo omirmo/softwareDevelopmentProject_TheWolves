@@ -124,7 +124,8 @@ public class GamePanel extends JPanel implements GameEventListener {
      */
     public void showGameState(GameSession game) {
         Player currentPlayer = game.getCurrentPlayer();
-        turnLabel.setText(currentPlayer.getNickname() + "'s turn");
+        // The mark keeps a Hebrew nickname from turning the English words around
+        turnLabel.setText(TextDirection.leftToRight(currentPlayer.getNickname() + "'s turn"));
         turnLabel.setForeground(ColorPalette.colorFor(currentPlayer.getColor()));
         // After the end nobody has a turn any more
         if (game.isGameOver()) {
