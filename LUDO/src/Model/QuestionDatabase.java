@@ -1,0 +1,175 @@
+package Model;
+
+import java.io.File;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * The SQLite database that keeps the questions of the game.
+ *
+ * The database is one file, questions.db, inside the data folder of the game.
+ * It has one table called questions with one row for every question.
+ * The SQLite driver is the jar in the lib folder, and Java talks to it with JDBC.
+ *
+ * Every method opens its own connection and closes it at the end, so the file is never
+ * left open and a crash cannot keep it locked.
+ */
+public class QuestionDatabase {
+
+    public static final String DATABASE_FILE = "questions.db";
+
+    // The table has the question, its four answers, the number of the correct answer from 1 to 4
+    // and the level, written as EASY, MEDIUM or HARD
+    private static final String CREATE_QUESTION_TABLE = "CREATE TABLE IF NOT EXISTS questions ("
+            + "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            + "level TEXT NOT NULL, "
+            + "text TEXT NOT NULL, "
+            + "answer1 TEXT NOT NULL, "
+            + "answer2 TEXT NOT NULL, "
+            + "answer3 TEXT NOT NULL, "
+            + "answer4 TEXT NOT NULL, "
+            + "correct_answer INTEGER NOT NULL)";
+
+    // The address JDBC uses to open the database file
+    private final String connectionAddress;
+
+    /**
+     * Opens the database in the given file. A missing file and a missing table are created.
+     */
+    public QuestionDatabase(File databaseFile) {
+        if (databaseFile == null) {
+            throw new IllegalArgumentException("The question database needs a file.");
+        }
+        this.connectionAddress = "jdbc:sqlite:" + databaseFile.getAbsolutePath();
+        createTablesIfMissing();
+    }
+
+    /**
+     * Opens the database file of the game, inside the data folder.
+     */
+    public static QuestionDatabase openDefault() {
+        return new QuestionDatabase(DataFolder.getFile(DATABASE_FILE));
+    }
+
+    // Every method gets a new connection here and closes it when it is done
+    Connection connect() throws SQLException {
+        return DriverManager.getConnection(connectionAddress);
+    }
+
+    private void createTablesIfMissing() {
+        try (Connection connection = connect(); Statement statement = connection.createStatement()) {
+            statement.execute(CREATE_QUESTION_TABLE);
+        } catch (SQLException databaseError) {
+            throw new IllegalStateException("The question database could not be opened.", databaseError);
+        }
+    }
+
+    /**
+     * How many questions the database holds, of all levels together.
+     */
+    public int countQuestions() {
+        try (Connection connection = connect(); Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery("SELECT COUNT(*) FROM questions")) {
+            result.next();
+            return result.getInt(1);
+        } catch (SQLException databaseError) {
+            throw new IllegalStateException("The questions could not be counted.", databaseError);
+        }
+    }
+
+    /**
+     * Reads every question of the database, ordered by its id.
+     * A row that is not a valid question stops the loading with a message that says which row it is.
+     */
+    public List<Question> loadAllQuestions() {
+        List<Question> questions = new ArrayList<>();
+        try (Connection connection = connect(); Statement statement = connection.createStatement();
+             ResultSet rows = statement.executeQuery("SELECT * FROM questions ORDER BY id")) {
+            while (rows.next()) {
+                questions.add(readQuestion(rows));
+            }
+        } catch (SQLException databaseError) {
+            throw new IllegalStateException("The questions could not be read from the database.", databaseError);
+        }
+        return questions;
+    }
+
+    // Turns the current row of the result into a question object
+    private static Question readQuestion(ResultSet row) throws SQLException {
+        int id = row.getInt("id");
+        try {
+            List<String> answers = new ArrayList<>();
+            for (int answer = 1; answer <= Question.OPTION_COUNT; answer++) {
+                answers.add(row.getString("answer" + answer));
+            }
+            QuestionDifficulty level = QuestionDifficulty.valueOf(row.getString("level").toUpperCase(Locale.ROOT));
+            return new Question(id, row.getString("text"), answers, row.getInt("correct_answer") - 1, level);
+        } catch (IllegalArgumentException | NullPointerException badRow) {
+            throw new IllegalStateException("Question " + id + " in the database is not a valid question.", badRow);
+        }
+    }
+
+    /**
+     * Saves a new question and returns the id the database gave it.
+     */
+    public int addQuestion(Question question) {
+        try (Connection connection = connect()) {
+            return insertQuestion(connection, question);
+        } catch (SQLException databaseError) {
+            throw new IllegalStateException("The question could not be saved.", databaseError);
+        }
+    }
+
+    /**
+     * Fills an empty database with the questions that come with the game.
+     * A database that already has questions is left as it is, so the changes of the administrator stay.
+     * All the questions are saved together, so a failure in the middle saves none of them.
+     */
+    public void fillWhenEmpty(List<Question> initialQuestions) {
+        if (countQuestions() > 0) {
+            return;
+        }
+        try (Connection connection = connect()) {
+            connection.setAutoCommit(false);
+            try {
+                for (Question question : initialQuestions) {
+                    insertQuestion(connection, question);
+                }
+                connection.commit();
+            } catch (SQLException saveError) {
+                connection.rollback();
+                throw saveError;
+            }
+        } catch (SQLException databaseError) {
+            throw new IllegalStateException("The first questions could not be saved in the database.", databaseError);
+        }
+    }
+
+    // Writes one question as a new row. The question marks are filled by JDBC, so a quote sign
+    // inside a question cannot break the SQL command.
+    private int insertQuestion(Connection connection, Question question) throws SQLException {
+        String insert = "INSERT INTO questions (level, text, answer1, answer2, answer3, answer4, correct_answer) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?)";
+        try (PreparedStatement statement = connection.prepareStatement(insert, Statement.RETURN_GENERATED_KEYS)) {
+            statement.setString(1, question.getDifficulty().name());
+            statement.setString(2, question.getText());
+            for (int answer = 0; answer < Question.OPTION_COUNT; answer++) {
+                statement.setString(3 + answer, question.getOptions().get(answer));
+            }
+            // The table counts the answers from 1, like a player does
+            statement.setInt(7, question.getCorrectOptionIndex() + 1);
+            statement.executeUpdate();
+            try (ResultSet newKey = statement.getGeneratedKeys()) {
+                newKey.next();
+                return newKey.getInt(1);
+            }
+        }
+    }
+}

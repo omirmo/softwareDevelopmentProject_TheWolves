@@ -15,7 +15,8 @@ import java.util.Set;
 /**
  * All the questions of one game and which of them were already shown.
  *
- * The questions come from the file questions.txt next to this class, saved in UTF8 so both hebrew and english work
+ * The questions come from the question database. The file questions.txt next to this class holds the
+ * questions that fill the database the first time, saved in UTF8 so both hebrew and english work
  *
  * Every game gets its own bank, so a question is not repeated until all the questions of its level were shown in this game
  */
@@ -39,9 +40,22 @@ public class QuestionBank {
     }
 
     /**
-     * Reads the question file that comes with the game.
+     * Builds the bank of a new game from the question database.
+     * The first time the game runs, the questions that come with the game are saved in the
+     * database first, so the database is never empty. Every new game reads the database again,
+     * so the changes of the administrator count from the next game, see FR ADMIN 7.
      */
     public static QuestionBank loadDefault() {
+        QuestionDatabase database = QuestionDatabase.openDefault();
+        database.fillWhenEmpty(readInitialQuestions());
+        return new QuestionBank(database.loadAllQuestions());
+    }
+
+    /**
+     * Reads the questions that come with the game, from the file questions.txt inside the game.
+     * They fill the question database the first time the game runs.
+     */
+    public static List<Question> readInitialQuestions() {
         InputStream input = QuestionBank.class.getResourceAsStream(QUESTION_FILE);
         if (input == null) {
             throw new IllegalStateException("The question file is missing from the game.");
@@ -56,7 +70,7 @@ public class QuestionBank {
         } catch (IOException readError) {
             throw new IllegalStateException("The question file could not be read.", readError);
         }
-        return fromLines(lines);
+        return fromLines(lines).questions;
     }
 
     /**
@@ -69,7 +83,7 @@ public class QuestionBank {
         for (String line : lines) {
             lineNumber++;
             // A file saved by Notepad may start with an invisible byte order mark, we remove it
-            String cleanLine = line.replace("﻿", "").trim();
+            String cleanLine = line.replace("\uFEFF", "").trim();
             if (cleanLine.isEmpty()) {
                 continue;
             }
