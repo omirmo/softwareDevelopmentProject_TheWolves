@@ -15,7 +15,8 @@ import java.util.Set;
 /**
  * All the questions of one game and which of them were already shown.
  *
- * The questions come from the file questions.txt next to this class, saved in UTF8 so both hebrew and english work
+ * The questions come from the question database. The file questions.txt next to this class holds the
+ * questions that fill the database the first time, saved in UTF8 so both hebrew and english work
  *
  * Every game gets its own bank, so a question is not repeated until all the questions of its level were shown in this game
  */
@@ -39,14 +40,15 @@ public class QuestionBank {
     }
 
     /**
-     * Builds the bank of a new game. The first time the game runs, the questions that come with
-     * the game are saved in the question database, so the database is never empty.
+     * Builds the bank of a new game from the question database.
+     * The first time the game runs, the questions that come with the game are saved in the
+     * database first, so the database is never empty. Every new game reads the database again,
+     * so the changes of the administrator count from the next game, see FR ADMIN 7.
      */
     public static QuestionBank loadDefault() {
-        List<Question> initialQuestions = readInitialQuestions();
         QuestionDatabase database = QuestionDatabase.openDefault();
-        database.fillWhenEmpty(initialQuestions);
-        return new QuestionBank(initialQuestions);
+        database.fillWhenEmpty(readInitialQuestions());
+        return new QuestionBank(database.loadAllQuestions());
     }
 
     /**

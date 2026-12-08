@@ -7,7 +7,9 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The SQLite database that keeps the questions of the game.
@@ -79,6 +81,38 @@ public class QuestionDatabase {
             return result.getInt(1);
         } catch (SQLException databaseError) {
             throw new IllegalStateException("The questions could not be counted.", databaseError);
+        }
+    }
+
+    /**
+     * Reads every question of the database, ordered by its id.
+     * A row that is not a valid question stops the loading with a message that says which row it is.
+     */
+    public List<Question> loadAllQuestions() {
+        List<Question> questions = new ArrayList<>();
+        try (Connection connection = connect(); Statement statement = connection.createStatement();
+             ResultSet rows = statement.executeQuery("SELECT * FROM questions ORDER BY id")) {
+            while (rows.next()) {
+                questions.add(readQuestion(rows));
+            }
+        } catch (SQLException databaseError) {
+            throw new IllegalStateException("The questions could not be read from the database.", databaseError);
+        }
+        return questions;
+    }
+
+    // Turns the current row of the result into a question object
+    private static Question readQuestion(ResultSet row) throws SQLException {
+        int id = row.getInt("id");
+        try {
+            List<String> answers = new ArrayList<>();
+            for (int answer = 1; answer <= Question.OPTION_COUNT; answer++) {
+                answers.add(row.getString("answer" + answer));
+            }
+            QuestionDifficulty level = QuestionDifficulty.valueOf(row.getString("level").toUpperCase(Locale.ROOT));
+            return new Question(id, row.getString("text"), answers, row.getInt("correct_answer") - 1, level);
+        } catch (IllegalArgumentException | NullPointerException badRow) {
+            throw new IllegalStateException("Question " + id + " in the database is not a valid question.", badRow);
         }
     }
 
