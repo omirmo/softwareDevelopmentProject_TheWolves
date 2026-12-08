@@ -3,9 +3,11 @@ package Model;
 import java.io.File;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.List;
 
 /**
  * The SQLite database that keeps the questions of the game.
@@ -77,6 +79,63 @@ public class QuestionDatabase {
             return result.getInt(1);
         } catch (SQLException databaseError) {
             throw new IllegalStateException("The questions could not be counted.", databaseError);
+        }
+    }
+
+    /**
+     * Saves a new question and returns the id the database gave it.
+     */
+    public int addQuestion(Question question) {
+        try (Connection connection = connect()) {
+            return insertQuestion(connection, question);
+        } catch (SQLException databaseError) {
+            throw new IllegalStateException("The question could not be saved.", databaseError);
+        }
+    }
+
+    /**
+     * Fills an empty database with the questions that come with the game.
+     * A database that already has questions is left as it is, so the changes of the administrator stay.
+     * All the questions are saved together, so a failure in the middle saves none of them.
+     */
+    public void fillWhenEmpty(List<Question> initialQuestions) {
+        if (countQuestions() > 0) {
+            return;
+        }
+        try (Connection connection = connect()) {
+            connection.setAutoCommit(false);
+            try {
+                for (Question question : initialQuestions) {
+                    insertQuestion(connection, question);
+                }
+                connection.commit();
+            } catch (SQLException saveError) {
+                connection.rollback();
+                throw saveError;
+            }
+        } catch (SQLException databaseError) {
+            throw new IllegalStateException("The first questions could not be saved in the database.", databaseError);
+        }
+    }
+
+    // Writes one question as a new row. The question marks are filled by JDBC, so a quote sign
+    // inside a question cannot break the SQL command.
+    private int insertQuestion(Connection connection, Question question) throws SQLException {
+        String insert = "INSERT INTO questions (level, text, answer1, answer2, answer3, answer4, correct_answer) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?)";
+        try (PreparedStatement statement = connection.prepareStatement(insert, Statement.RETURN_GENERATED_KEYS)) {
+            statement.setString(1, question.getDifficulty().name());
+            statement.setString(2, question.getText());
+            for (int answer = 0; answer < Question.OPTION_COUNT; answer++) {
+                statement.setString(3 + answer, question.getOptions().get(answer));
+            }
+            // The table counts the answers from 1, like a player does
+            statement.setInt(7, question.getCorrectOptionIndex() + 1);
+            statement.executeUpdate();
+            try (ResultSet newKey = statement.getGeneratedKeys()) {
+                newKey.next();
+                return newKey.getInt(1);
+            }
         }
     }
 }

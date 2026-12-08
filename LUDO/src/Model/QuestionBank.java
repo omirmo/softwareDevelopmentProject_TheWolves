@@ -39,9 +39,21 @@ public class QuestionBank {
     }
 
     /**
-     * Reads the question file that comes with the game.
+     * Builds the bank of a new game. The first time the game runs, the questions that come with
+     * the game are saved in the question database, so the database is never empty.
      */
     public static QuestionBank loadDefault() {
+        List<Question> initialQuestions = readInitialQuestions();
+        QuestionDatabase database = QuestionDatabase.openDefault();
+        database.fillWhenEmpty(initialQuestions);
+        return new QuestionBank(initialQuestions);
+    }
+
+    /**
+     * Reads the questions that come with the game, from the file questions.txt inside the game.
+     * They fill the question database the first time the game runs.
+     */
+    public static List<Question> readInitialQuestions() {
         InputStream input = QuestionBank.class.getResourceAsStream(QUESTION_FILE);
         if (input == null) {
             throw new IllegalStateException("The question file is missing from the game.");
@@ -56,7 +68,7 @@ public class QuestionBank {
         } catch (IOException readError) {
             throw new IllegalStateException("The question file could not be read.", readError);
         }
-        return fromLines(lines);
+        return fromLines(lines).questions;
     }
 
     /**
@@ -69,7 +81,7 @@ public class QuestionBank {
         for (String line : lines) {
             lineNumber++;
             // A file saved by Notepad may start with an invisible byte order mark, we remove it
-            String cleanLine = line.replace("﻿", "").trim();
+            String cleanLine = line.replace("\uFEFF", "").trim();
             if (cleanLine.isEmpty()) {
                 continue;
             }
