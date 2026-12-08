@@ -1,5 +1,6 @@
 package Controller;
 
+import Model.DataFolder;
 import View.MainWindow;
 
 import javax.swing.SwingUtilities;
@@ -39,6 +40,34 @@ public final class LudoApplication {
         new MainMenuController(mainWindow);
 
         mainWindow.setVisible(true);
+
+        // An error that nobody expected shows a message and the game keeps running, see REL 1 in our SRS
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> showUnexpectedError(mainWindow, error));
+        checkDataFolder(mainWindow);
+    }
+
+    // The question database and the history are saved in the data folder, so we make sure it exists
+    // right at the start. When it cannot be created the player still sees the menu and a clear message.
+    private static void checkDataFolder(MainWindow mainWindow) {
+        try {
+            DataFolder.getFolder();
+        } catch (IllegalStateException noFolder) {
+            mainWindow.showErrorMessage(noFolder.getMessage());
+        }
+    }
+
+    // Shows the message of an unexpected error instead of letting the window freeze or close
+    private static void showUnexpectedError(MainWindow mainWindow, Throwable error) {
+        String message = error.getMessage();
+        if (message == null || message.isBlank()) {
+            message = error.getClass().getSimpleName();
+        }
+        String text = "Something went wrong, but the game is still running. " + message;
+        if (SwingUtilities.isEventDispatchThread()) {
+            mainWindow.showErrorMessage(text);
+        } else {
+            SwingUtilities.invokeLater(() -> mainWindow.showErrorMessage(text));
+        }
     }
 
     // The system look makes the buttons look like normal Windows buttons.
