@@ -3,6 +3,8 @@ package Controller;
 import Model.GameEvent;
 import Model.GameEventListener;
 import Model.GameEventType;
+import Model.GameHistory;
+import Model.GameRecord;
 import Model.GamePiece;
 import Model.GameSession;
 import Model.Question;
@@ -10,6 +12,7 @@ import Model.TurnPhase;
 import View.GamePanel;
 import View.MainWindow;
 import javax.swing.Timer;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -37,6 +40,10 @@ public class GameController implements GameEventListener {
     private GameSession currentGame;
     // Messages that wait to be shown in a popup, in the order the events happened
     private final List<String> popupMessages = new ArrayList<>();
+    // The game time when the game ended. It stays null while the game is still running.
+    private String finalGameTime;
+    // True once the finished game is in the history, so it is never saved twice
+    private boolean gameSaved;
 
     public GameController(MainWindow mainWindow) {
         this.mainWindow = mainWindow;
@@ -58,6 +65,8 @@ public class GameController implements GameEventListener {
         newGame.addGameEventListener(gamePanel);
         newGame.addGameEventListener(this);
         popupMessages.clear();
+        finalGameTime = null;
+        gameSaved = false;
         gamePanel.showMessage("The game started. " + newGame.getFirstPlayer().getNickname()
                 + " was chosen at random to play first.");
         refreshGameScreen();
@@ -78,6 +87,7 @@ public class GameController implements GameEventListener {
         }
         refreshGameScreen();
         showWaitingPopups();
+        saveFinishedGame();
     }
 
     private void moveChosenPiece(GamePiece chosenPiece) {
@@ -98,6 +108,7 @@ public class GameController implements GameEventListener {
         refreshGameScreen();
         showWaitingPopups();
         askWaitingQuestions();
+        saveFinishedGame();
     }
 
     /**
@@ -111,9 +122,10 @@ public class GameController implements GameEventListener {
                 || type == GameEventType.BONUS_ROLL || type == GameEventType.TURN_SKIPPED
                 || type == GameEventType.THIRD_SIX_CANCELLED || type == GameEventType.PLAYER_FINISHED
                 || type == GameEventType.GAME_OVER;
-        // The results screen and the saved history come in iteration 3, for now the clock stops and the ranking is shown
+        // At the end the clock stops and we keep the final time for the history
         if (type == GameEventType.GAME_OVER) {
             clockTimer.stop();
+            finalGameTime = currentGame.getElapsedTimeText();
         }
         if (mustNotBeMissed) {
             popupMessages.add(event.getMessage());
@@ -152,8 +164,32 @@ public class GameController implements GameEventListener {
     }
 
     private void refreshClock() {
-        if (currentGame != null) {
+        if (finalGameTime != null) {
+            gamePanel.showClock(finalGameTime);
+        } else if (currentGame != null) {
             gamePanel.showClock(currentGame.getElapsedTimeText());
+        }
+    }
+
+    // A finished game is saved once in the history, see FR END 4. When saving fails, for example
+    // because the file is open in Excel, the players may try again, see FR END 5. The row is
+    // written only when saving works, so trying again never saves the game twice.
+    private void saveFinishedGame() {
+        if (currentGame == null || !currentGame.isGameOver() || gameSaved) {
+            return;
+        }
+        boolean tryAgain = true;
+        while (tryAgain) {
+            try {
+                GameRecord saved = GameHistory.openDefault().saveFinishedGame(currentGame.getDifficultyLevel(),
+                        currentGame.getRanking(), finalGameTime, LocalDateTime.now());
+                gameSaved = true;
+                tryAgain = false;
+                gamePanel.showMessage("The game was saved in the game history as game " + saved.getGameId() + ".");
+            } catch (IllegalStateException saveFailed) {
+                tryAgain = mainWindow.askForConfirmation("The game was not saved",
+                        saveFailed.getMessage() + " Do you want to try again?");
+            }
         }
     }
 
