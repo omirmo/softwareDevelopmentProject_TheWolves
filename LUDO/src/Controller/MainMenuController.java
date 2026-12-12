@@ -22,6 +22,9 @@ public class MainMenuController {
         mainMenuPanel.addExitListener(event -> mainWindow.closeWindow());
 
         mainWindow.getGameSetupPanel().addBackListener(event -> mainWindow.showMainMenuScreen());
+        // The results screen leads to a new game with the same setup or back to the menu
+        mainWindow.getResultsPanel().addNewGameListener(event -> mainWindow.showGameSetupScreen());
+        mainWindow.getResultsPanel().addMainMenuListener(event -> mainWindow.showMainMenuScreen());
         mainWindow.getGameHistoryPanel().addBackListener(event -> mainWindow.showMainMenuScreen());
         mainWindow.getQuestionManagementPanel().addBackListener(event -> mainWindow.showMainMenuScreen());
     }
