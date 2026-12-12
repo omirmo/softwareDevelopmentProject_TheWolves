@@ -24,10 +24,16 @@ import java.util.HexFormat;
  * A salted hash keeps the password safe without saving the password itself
  * Before hashing we add a random text called a salt, so two equal passwords get different hashes
  * At login we hash the typed password with the same salt and compare it with the saved hash
+ *
+ * After three wrong passwords in a row the login is locked for 60 seconds, so guessing the
+ * password takes a very long time, see FR ADMIN 9. The lock is kept only while the game runs.
  */
 public class AdminAccount {
 
     public static final String DEFAULT_PASSWORD = "wolf2026";
+
+    public static final int MAX_WRONG_TRIES = 3;
+    public static final long LOCK_MILLIS = 60_000;
 
     private static final int SALT_BYTES = 16;
 
@@ -40,6 +46,10 @@ public class AdminAccount {
     private final QuestionDatabase database;
     private String salt;
     private String passwordHash;
+    // Wrong passwords typed in a row since the last right one or the last lock
+    private int wrongTriesInARow = 0;
+    // The time when the lock ends, in milliseconds. Zero means the login is not locked.
+    private long lockedUntilMillis = 0;
 
     /**
      * Reads the administrator password of this database, and saves the default password
@@ -51,6 +61,43 @@ public class AdminAccount {
         }
         this.database = database;
         loadOrCreatePassword();
+    }
+
+    /**
+     * Checks a password typed in the login window. The time is passed in, so a test can choose it.
+     * A wrong password counts as a wrong try, and the third wrong try in a row locks the login.
+     */
+    public LoginResult tryLogin(String password, long nowMillis) {
+        if (isLocked(nowMillis)) {
+            return LoginResult.LOCKED;
+        }
+        if (!checkPassword(password)) {
+            wrongTriesInARow++;
+            if (wrongTriesInARow >= MAX_WRONG_TRIES) {
+                lockedUntilMillis = nowMillis + LOCK_MILLIS;
+                wrongTriesInARow = 0;
+            }
+            return LoginResult.WRONG_PASSWORD;
+        }
+        wrongTriesInARow = 0;
+        return LoginResult.SUCCESS;
+    }
+
+    /**
+     * True while the login is locked after three wrong passwords.
+     */
+    public boolean isLocked(long nowMillis) {
+        return nowMillis < lockedUntilMillis;
+    }
+
+    /**
+     * How many whole seconds are left until the lock ends, rounded up, or 0 when there is no lock.
+     */
+    public long getSecondsLeftInLock(long nowMillis) {
+        if (!isLocked(nowMillis)) {
+            return 0;
+        }
+        return (lockedUntilMillis - nowMillis + 999) / 1000;
     }
 
     /**
