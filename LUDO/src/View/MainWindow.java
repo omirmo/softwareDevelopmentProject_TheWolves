@@ -141,6 +141,13 @@ public class MainWindow extends JFrame {
     }
 
     /**
+     * Opens the administrator login window. Returns the typed password, or null when it was cancelled.
+     */
+    public String askAdminPassword() {
+        return new AdminLoginDialog(this).askForPassword();
+    }
+
+    /**
      * Closes the window. Since it is the only window, the application ends with it.
      */
     public void closeWindow() {
