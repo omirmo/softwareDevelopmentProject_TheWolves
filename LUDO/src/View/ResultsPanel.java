@@ -59,7 +59,8 @@ public class ResultsPanel extends JPanel {
     }
 
     /**
-     * Fills the screen with the result of a finished game. The ranking starts with place 1.
+     * Fills the screen with the result of a finished game. 
+     * The ranking starts with place 1.
      */
     public void showResults(DifficultyLevel level, String gameTime, List<Player> ranking) {
         gameInfoLabel.setText("Level " + level.getDisplayName() + ", game time " + gameTime);
