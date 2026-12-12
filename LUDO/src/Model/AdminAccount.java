@@ -27,6 +27,9 @@ import java.util.HexFormat;
  *
  * After three wrong passwords in a row the login is locked for 60 seconds, so guessing the
  * password takes a very long time, see FR ADMIN 9. The lock is kept only while the game runs.
+ *
+ * Everybody can read the default password in our report, so it protects nothing. The first
+ * login with it must choose a new password of at least 8 characters, see FR ADMIN 10.
  */
 public class AdminAccount {
 
@@ -34,6 +37,7 @@ public class AdminAccount {
 
     public static final int MAX_WRONG_TRIES = 3;
     public static final long LOCK_MILLIS = 60_000;
+    public static final int MIN_PASSWORD_LENGTH = 8;
 
     private static final int SALT_BYTES = 16;
 
@@ -80,7 +84,28 @@ public class AdminAccount {
             return LoginResult.WRONG_PASSWORD;
         }
         wrongTriesInARow = 0;
+        if (DEFAULT_PASSWORD.equals(password)) {
+            return LoginResult.MUST_CHANGE_PASSWORD;
+        }
         return LoginResult.SUCCESS;
+    }
+
+    /**
+     * Replaces the password with a new one. A new password needs at least 8 characters, no spaces,
+     * and it cannot be the default password. A password that breaks a rule is not saved and the
+     * message says which rule it broke.
+     */
+    public void changePassword(String newPassword) {
+        if (newPassword == null || newPassword.length() < MIN_PASSWORD_LENGTH) {
+            throw new IllegalArgumentException("The new password needs at least " + MIN_PASSWORD_LENGTH + " characters.");
+        }
+        if (newPassword.contains(" ")) {
+            throw new IllegalArgumentException("The new password cannot have spaces.");
+        }
+        if (DEFAULT_PASSWORD.equals(newPassword)) {
+            throw new IllegalArgumentException("The new password cannot be the default password.");
+        }
+        savePassword(newPassword);
     }
 
     /**
