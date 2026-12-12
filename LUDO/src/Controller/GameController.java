@@ -44,6 +44,8 @@ public class GameController implements GameEventListener {
     private String finalGameTime;
     // True once the finished game is in the history, so it is never saved twice
     private boolean gameSaved;
+    // True once the results screen of the finished game was opened
+    private boolean resultsShown;
 
     public GameController(MainWindow mainWindow) {
         this.mainWindow = mainWindow;
@@ -67,6 +69,7 @@ public class GameController implements GameEventListener {
         popupMessages.clear();
         finalGameTime = null;
         gameSaved = false;
+        resultsShown = false;
         gamePanel.showMessage("The game started. " + newGame.getFirstPlayer().getNickname()
                 + " was chosen at random to play first.");
         refreshGameScreen();
@@ -87,7 +90,7 @@ public class GameController implements GameEventListener {
         }
         refreshGameScreen();
         showWaitingPopups();
-        saveFinishedGame();
+        finishGameIfOver();
     }
 
     private void moveChosenPiece(GamePiece chosenPiece) {
@@ -108,7 +111,7 @@ public class GameController implements GameEventListener {
         refreshGameScreen();
         showWaitingPopups();
         askWaitingQuestions();
-        saveFinishedGame();
+        finishGameIfOver();
     }
 
     /**
@@ -169,6 +172,19 @@ public class GameController implements GameEventListener {
         } else if (currentGame != null) {
             gamePanel.showClock(currentGame.getElapsedTimeText());
         }
+    }
+
+    // When the game is over and the players read every popup, the game is saved and the results
+    // screen S5 opens, see FR END 3. This happens only once for every game.
+    private void finishGameIfOver() {
+        if (currentGame == null || !currentGame.isGameOver() || resultsShown) {
+            return;
+        }
+        saveFinishedGame();
+        resultsShown = true;
+        mainWindow.getResultsPanel().showResults(currentGame.getDifficultyLevel(), finalGameTime,
+                currentGame.getRanking());
+        mainWindow.showResultsScreen();
     }
 
     // A finished game is saved once in the history, see FR END 4. When saving fails, for example

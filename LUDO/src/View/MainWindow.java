@@ -23,12 +23,14 @@ public class MainWindow extends JFrame {
     private static final String GAME_SCREEN = "game";
     private static final String GAME_HISTORY_SCREEN = "gameHistory";
     private static final String QUESTION_MANAGEMENT_SCREEN = "questionManagement";
+    private static final String RESULTS_SCREEN = "results";
 
     private final CardLayout screenLayout = new CardLayout();
     private final JPanel screenContainer = new JPanel(screenLayout);
     private final MainMenuPanel mainMenuPanel = new MainMenuPanel();
     private final GameSetupPanel gameSetupPanel = new GameSetupPanel();
     private final GamePanel gamePanel = new GamePanel();
+    private final ResultsPanel resultsPanel = new ResultsPanel();
     private final PlaceholderPanel gameHistoryPanel = new PlaceholderPanel("Game history",
             "The list of saved games is planned for iteration 3.");
     private final PlaceholderPanel questionManagementPanel = new PlaceholderPanel("Question management",
@@ -41,6 +43,7 @@ public class MainWindow extends JFrame {
         screenContainer.add(mainMenuPanel, MAIN_MENU_SCREEN);
         screenContainer.add(gameSetupPanel, GAME_SETUP_SCREEN);
         screenContainer.add(gamePanel, GAME_SCREEN);
+        screenContainer.add(resultsPanel, RESULTS_SCREEN);
         screenContainer.add(gameHistoryPanel, GAME_HISTORY_SCREEN);
         screenContainer.add(questionManagementPanel, QUESTION_MANAGEMENT_SCREEN);
         setContentPane(screenContainer);
@@ -66,6 +69,10 @@ public class MainWindow extends JFrame {
         return gamePanel;
     }
 
+    public ResultsPanel getResultsPanel() {
+        return resultsPanel;
+    }
+
     public PlaceholderPanel getGameHistoryPanel() {
         return gameHistoryPanel;
     }
@@ -84,6 +91,10 @@ public class MainWindow extends JFrame {
 
     public void showGameScreen() {
         screenLayout.show(screenContainer, GAME_SCREEN);
+    }
+
+    public void showResultsScreen() {
+        screenLayout.show(screenContainer, RESULTS_SCREEN);
     }
 
     public void showGameHistoryScreen() {
