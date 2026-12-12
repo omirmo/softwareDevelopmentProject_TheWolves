@@ -8,6 +8,7 @@ import Model.Player;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import java.awt.BorderLayout;
@@ -17,6 +18,7 @@ import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagLayout;
+import java.awt.event.ActionListener;
 import java.util.List;
 
 
@@ -35,6 +37,8 @@ public class ResultsPanel extends JPanel {
     private final JLabel gameInfoLabel = new JLabel(" ");
     // The rows of the ranking are built again for every finished game
     private final JPanel rankingRows = new JPanel();
+    private final JButton newGameButton = new JButton("New Game");
+    private final JButton mainMenuButton = new JButton("Main Menu");
 
     public ResultsPanel() {
         super(new BorderLayout(10, 10));
@@ -56,11 +60,24 @@ public class ResultsPanel extends JPanel {
         JPanel middle = new JPanel(new GridBagLayout());
         middle.add(rankingRows);
         add(middle, BorderLayout.CENTER);
+
+        // After a game the players can start the next one or go back to the menu, see FR MENU 2
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 16, 0));
+        buttons.add(newGameButton);
+        buttons.add(mainMenuButton);
+        add(buttons, BorderLayout.SOUTH);
+    }
+
+    public void addNewGameListener(ActionListener listener) {
+        newGameButton.addActionListener(listener);
+    }
+
+    public void addMainMenuListener(ActionListener listener) {
+        mainMenuButton.addActionListener(listener);
     }
 
     /**
-     * Fills the screen with the result of a finished game. 
-     * The ranking starts with place 1.
+     * Fills the screen with the result of a finished game. The ranking starts with place 1.
      */
     public void showResults(DifficultyLevel level, String gameTime, List<Player> ranking) {
         gameInfoLabel.setText("Level " + level.getDisplayName() + ", game time " + gameTime);
