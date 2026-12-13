@@ -9,7 +9,7 @@ import java.util.List;
  *   - text, 
  *   - four different answers, 
  *   - one correct answer (out of the 4 answers)
- *   - and the question itself (duh)
+ *   - and the question itself
  *   - difficulty level
  */
 public final class Question {
@@ -28,26 +28,26 @@ public final class Question {
     public Question(int id, String text, List<String> options, int correctOptionIndex, QuestionDifficulty difficulty) {
     	// as usual: check for invalid input etc and throw exceptions as needed, lastly if all "tests" passed then set the variables themselves 
         if (text == null || text.isBlank()) {
-            throw new IllegalArgumentException("Question " + id + " has no text.");
+            throw new IllegalArgumentException("The question has no text.");
         }
         if (options == null || options.size() != OPTION_COUNT) {
-            throw new IllegalArgumentException("Question " + id + " must have exactly " + OPTION_COUNT + " answers.");
+            throw new IllegalArgumentException("A question must have exactly " + OPTION_COUNT + " answers.");
         }
         for (int index = 0; index < OPTION_COUNT; index++) {
             String option = options.get(index);
             if (option == null || option.isBlank()) {
-                throw new IllegalArgumentException("Question " + id + " has an empty answer.");
+                throw new IllegalArgumentException("Every one of the four answers needs a text.");
             }
             // Two equal answers would make the question unfair, so every answer must be different
             if (options.subList(0, index).contains(option)) {
-                throw new IllegalArgumentException("Question " + id + " has the same answer twice.");
+                throw new IllegalArgumentException("The question has the same answer twice.");
             }
         }
         if (correctOptionIndex < 0 || correctOptionIndex >= OPTION_COUNT) {
-            throw new IllegalArgumentException("Question " + id + " must mark one of its four answers as correct.");
+            throw new IllegalArgumentException("One of the four answers must be marked as correct.");
         }
         if (difficulty == null) {
-            throw new IllegalArgumentException("Question " + id + " needs a question level.");
+            throw new IllegalArgumentException("The question needs a level, easy, medium or hard.");
         }
         this.id = id;
         this.text = text.trim();
