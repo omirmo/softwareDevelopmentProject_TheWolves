@@ -16,11 +16,14 @@ import View.MainWindow;
 public class AdminController {
 
     private final MainWindow mainWindow;
+    // Opens the list of questions after a right password
+    private final QuestionManagementController questionManagementController;
     // Created at the first login, so a problem with the database never stops the game from starting
     private AdminAccount adminAccount;
 
-    public AdminController(MainWindow mainWindow) {
+    public AdminController(MainWindow mainWindow, QuestionManagementController questionManagementController) {
         this.mainWindow = mainWindow;
+        this.questionManagementController = questionManagementController;
         mainWindow.getMainMenuPanel().addQuestionManagementListener(event -> logInAndOpenQuestionManagement());
         mainWindow.getQuestionManagementPanel().addBackListener(event -> logOut());
     }
@@ -50,10 +53,10 @@ public class AdminController {
             mainWindow.showErrorMessage(message);
         } else if (result == LoginResult.MUST_CHANGE_PASSWORD) {
             if (chooseNewPassword(account)) {
-                mainWindow.showQuestionManagementScreen();
+                questionManagementController.open();
             }
         } else {
-            mainWindow.showQuestionManagementScreen();
+            questionManagementController.open();
         }
     }
 
