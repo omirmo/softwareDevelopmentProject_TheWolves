@@ -6,9 +6,9 @@ import View.MainWindow;
 /**
  * Handles moving between the screens that are not the game itself.
  *
- * That means the four buttons of the main menu and the Back buttons of the setup screen
- * and of the two placeholder screens. Every screen except a running game can go back to
- * the main menu, as FR MENU 2 asks.
+ * That means the buttons of the main menu and the Back buttons of the other screens.
+ * The Question Management button belongs to the AdminController, because it needs a login first.
+ * Every screen except a running game can go back to the main menu, as FR MENU 2 asks.
  */
 public class MainMenuController {
 
@@ -18,7 +18,6 @@ public class MainMenuController {
         MainMenuPanel mainMenuPanel = mainWindow.getMainMenuPanel();
         mainMenuPanel.addNewGameListener(event -> mainWindow.showGameSetupScreen());
         mainMenuPanel.addGameHistoryListener(event -> mainWindow.showGameHistoryScreen());
-        mainMenuPanel.addQuestionManagementListener(event -> mainWindow.showQuestionManagementScreen());
         mainMenuPanel.addExitListener(event -> mainWindow.closeWindow());
 
         mainWindow.getGameSetupPanel().addBackListener(event -> mainWindow.showMainMenuScreen());
@@ -26,6 +25,5 @@ public class MainMenuController {
         mainWindow.getResultsPanel().addNewGameListener(event -> mainWindow.showGameSetupScreen());
         mainWindow.getResultsPanel().addMainMenuListener(event -> mainWindow.showMainMenuScreen());
         mainWindow.getGameHistoryPanel().addBackListener(event -> mainWindow.showMainMenuScreen());
-        mainWindow.getQuestionManagementPanel().addBackListener(event -> mainWindow.showMainMenuScreen());
     }
 }
