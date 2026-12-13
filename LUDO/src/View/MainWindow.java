@@ -147,6 +147,14 @@ public class MainWindow extends JFrame {
     }
 
     /**
+     * Creates the window to add a question, when the question is null, or to edit the given question.
+     * The controller opens it and reads the typed fields from it.
+     */
+    public QuestionFormDialog createQuestionForm(Question question) {
+        return new QuestionFormDialog(this, question);
+    }
+
+    /**
      * Opens the window for a new administrator password. Returns it, or null when it was cancelled.
      */
     public String askNewAdminPassword() {
