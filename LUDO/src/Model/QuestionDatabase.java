@@ -152,6 +152,43 @@ public class QuestionDatabase {
         }
     }
 
+    /**
+     * Saves the new text, answers and level of a question that is already in the database.
+     */
+    public void updateQuestion(Question question) {
+        String update = "UPDATE questions SET level = ?, text = ?, answer1 = ?, answer2 = ?, answer3 = ?, "
+                + "answer4 = ?, correct_answer = ? WHERE id = ?";
+        try (Connection connection = connect(); PreparedStatement statement = connection.prepareStatement(update)) {
+            statement.setString(1, question.getDifficulty().name());
+            statement.setString(2, question.getText());
+            for (int answer = 0; answer < Question.OPTION_COUNT; answer++) {
+                statement.setString(3 + answer, question.getOptions().get(answer));
+            }
+            statement.setInt(7, question.getCorrectOptionIndex() + 1);
+            statement.setInt(8, question.getId());
+            if (statement.executeUpdate() == 0) {
+                throw new IllegalArgumentException("Question " + question.getId() + " is not in the database.");
+            }
+        } catch (SQLException databaseError) {
+            throw new IllegalStateException("The question could not be changed.", databaseError);
+        }
+    }
+
+    /**
+     * Removes the question with this id from the database.
+     */
+    public void deleteQuestion(int questionId) {
+        try (Connection connection = connect();
+             PreparedStatement statement = connection.prepareStatement("DELETE FROM questions WHERE id = ?")) {
+            statement.setInt(1, questionId);
+            if (statement.executeUpdate() == 0) {
+                throw new IllegalArgumentException("Question " + questionId + " is not in the database.");
+            }
+        } catch (SQLException databaseError) {
+            throw new IllegalStateException("The question could not be deleted.", databaseError);
+        }
+    }
+
     // Writes one question as a new row. The question marks are filled by JDBC, so a quote sign
     // inside a question cannot break the SQL command.
     private int insertQuestion(Connection connection, Question question) throws SQLException {
