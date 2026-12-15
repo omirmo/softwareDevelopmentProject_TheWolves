@@ -1,5 +1,6 @@
 package View;
 
+import Model.DifficultyLevel;
 import Model.GameRecord;
 
 import javax.swing.BorderFactory;
@@ -9,12 +10,15 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
 import javax.swing.table.DefaultTableModel;
+import javax.swing.table.TableRowSorter;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.event.ActionListener;
+import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Comparator;
 import java.util.List;
 
 /**
@@ -23,9 +27,13 @@ import java.util.List;
  * Every saved game is one row with its date, level, the nicknames by place and the game time.
  * The history can only be read here, nothing can be edited or deleted, see FR HIST 2.
  * Before the first game the screen says that there are no games yet, see FR HIST 3.
+ * A click on a column title sorts the games by that column, and a second click turns the order
+ * around, see FR HIST 4.
  */
 public class GameHistoryPanel extends JPanel {
-    private static final String[] COLUMNS = {"Game", "Date", "Level", "1st place", "2nd place", "3rd place", "4th place", "Game time"};
+
+    private static final String[] COLUMNS = {"Game", "Date", "Level", "1st place", "2nd place", "3rd place",
+            "4th place", "Game time"};
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
     private static final String TABLE_CARD = "table";
     private static final String EMPTY_CARD = "empty";
@@ -35,6 +43,12 @@ public class GameHistoryPanel extends JPanel {
         @Override
         public boolean isCellEditable(int row, int column) {
             return false;
+        }
+
+        // The game number is a number, so 10 comes after 9 and not after 1
+        @Override
+        public Class<?> getColumnClass(int column) {
+            return column == 0 ? Integer.class : String.class;
         }
     };
     private final JTable historyTable = new JTable(tableModel);
@@ -54,6 +68,7 @@ public class GameHistoryPanel extends JPanel {
 
         historyTable.setRowHeight(24);
         historyTable.getColumnModel().getColumn(0).setMaxWidth(60);
+        historyTable.setRowSorter(createSorter());
         JLabel emptyLabel = new JLabel("No games yet. A game is saved here when it is played to the end.",
                 JLabel.CENTER);
         emptyLabel.setFont(emptyLabel.getFont().deriveFont(18f));
@@ -71,7 +86,7 @@ public class GameHistoryPanel extends JPanel {
 
     /**
      * Fills the table with games
-     * The count of skipped rows is shown as a note for the admin's alert (if you see a lot of problamatic rows -> go check the DB or code
+     * The count of skipped rows is shown as a note for the admin's alert (if you see a lot of problamatic rows -> go check the DB or code)
      */
     public void showGames(List<GameRecord> games, int skippedRows) {
         tableModel.setRowCount(0);
@@ -96,6 +111,17 @@ public class GameHistoryPanel extends JPanel {
         } else {
             noteLabel.setText(" ");
         }
+    }
+
+    // Text would sort the dates by the day number and the levels by the alphabet, so these two
+    // columns get their own order. The game time HH MM SS already sorts right as text.
+    private TableRowSorter<DefaultTableModel> createSorter() {
+        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(tableModel);
+        Comparator<String> byDate = Comparator.comparing(text -> LocalDateTime.parse(text, DATE_FORMAT));
+        Comparator<String> byLevel = Comparator.comparing(text -> DifficultyLevel.valueOf(text.toUpperCase()));
+        sorter.setComparator(1, byDate);
+        sorter.setComparator(2, byLevel);
+        return sorter;
     }
 
     public void addBackListener(ActionListener listener) {
