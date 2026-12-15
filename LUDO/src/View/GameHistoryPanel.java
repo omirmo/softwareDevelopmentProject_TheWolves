@@ -18,7 +18,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 
 /**
- * Screen S6, the history of all finished games, see FR HIST 1.
+ * Screen S6, the history of all finished games.
  *
  * Every saved game is one row with its date, level, the nicknames by place and the game time.
  * The history can only be read here, nothing can be edited or deleted, see FR HIST 2.
@@ -67,5 +67,38 @@ public class GameHistoryPanel extends JPanel {
         bottom.add(buttons, BorderLayout.WEST);
         bottom.add(noteLabel, BorderLayout.CENTER);
         add(bottom, BorderLayout.SOUTH);
+    }
+
+    /**
+     * Fills the table with games
+     * The count of skipped rows is shown as a note for the admin's alert (if you see a lot of problamatic rows -> go check the DB or code
+     */
+    public void showGames(List<GameRecord> games, int skippedRows) {
+        tableModel.setRowCount(0);
+        for (GameRecord game : games) {
+            Object[] row = new Object[COLUMNS.length];
+            row[0] = game.getGameId();
+            row[1] = game.getEndTime().format(DATE_FORMAT);
+            row[2] = game.getLevel().getDisplayName();
+            for (int place = 0; place < 4; place++) {
+                if (place < game.getRankedNicknames().size()) {
+                    row[3 + place] = game.getRankedNicknames().get(place);
+                } else {
+                    row[3 + place] = "";
+                }
+            }
+            row[7] = game.getDuration();
+            tableModel.addRow(row);
+        }
+        middleLayout.show(middle, games.isEmpty() ? EMPTY_CARD : TABLE_CARD);
+        if (skippedRows > 0) {
+            noteLabel.setText("  Note, " + skippedRows + " broken rows of the history file could not be loaded.");
+        } else {
+            noteLabel.setText(" ");
+        }
+    }
+
+    public void addBackListener(ActionListener listener) {
+        backButton.addActionListener(listener);
     }
 }
