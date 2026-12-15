@@ -34,3 +34,6 @@ HARD|Which pattern describes how the model in MVC updates the views that show it
 HARD|How should white box and black box testing be used?|Only white box, black box is outdated|Together, because each finds defects the other may miss|Only black box, white box is too slow|Never in the same project|2
 HARD|In Scrum, who is responsible for removing impediments that slow the team down?|The Product Owner|The customer|The Scrum Master|The tester|3
 HARD|Which principle says a class should be open for extension but closed for modification?|The Single Responsibility Principle|The Do not Repeat Yourself principle|The Keep It Simple principle|The Open Closed Principle|4
+EASY|In JUnit, which annotation marks a method as a test?|@Run|@Check|@Test|@Main|3
+MEDIUM|Verification asks "Are we building the product right?". What does validation ask?|Is the program fast enough?|Are we building the right product?|Did every developer review the code?|Is the code written in one style?|2
+HARD|In top down integration testing, which dummy modules does the team need?|Drivers that call the module under test from above|Both stubs and drivers in every step|No dummy modules at all|Stubs that stand in for lower modules that are not ready yet|4

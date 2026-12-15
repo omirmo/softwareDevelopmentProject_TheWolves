@@ -33,8 +33,7 @@ public class MainWindow extends JFrame {
     private final ResultsPanel resultsPanel = new ResultsPanel();
     private final PlaceholderPanel gameHistoryPanel = new PlaceholderPanel("Game history",
             "The list of saved games is planned for iteration 3.");
-    private final PlaceholderPanel questionManagementPanel = new PlaceholderPanel("Question management",
-            "The administrator login and the question bank screens are planned for iteration 3.");
+    private final QuestionManagementPanel questionManagementPanel = new QuestionManagementPanel();
 
     public MainWindow(String windowTitle) {
         super(windowTitle);
@@ -77,7 +76,7 @@ public class MainWindow extends JFrame {
         return gameHistoryPanel;
     }
 
-    public PlaceholderPanel getQuestionManagementPanel() {
+    public QuestionManagementPanel getQuestionManagementPanel() {
         return questionManagementPanel;
     }
 
@@ -138,6 +137,28 @@ public class MainWindow extends JFrame {
      */
     public int askQuestion(String playerNickname, Question question) {
         return new QuestionDialog(this, playerNickname, question).askForAnswer();
+    }
+
+    /**
+     * Opens the administrator login window. Returns the typed password, or null when it was cancelled.
+     */
+    public String askAdminPassword() {
+        return new AdminLoginDialog(this).askForPassword();
+    }
+
+    /**
+     * Creates the window to add a question, when the question is null, or to edit the given question.
+     * The controller opens it and reads the typed fields from it.
+     */
+    public QuestionFormDialog createQuestionForm(Question question) {
+        return new QuestionFormDialog(this, question);
+    }
+
+    /**
+     * Opens the window for a new administrator password. Returns it, or null when it was cancelled.
+     */
+    public String askNewAdminPassword() {
+        return new NewPasswordDialog(this).askForNewPassword();
     }
 
     /**
