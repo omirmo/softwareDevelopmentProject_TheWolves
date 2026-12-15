@@ -31,8 +31,7 @@ public class MainWindow extends JFrame {
     private final GameSetupPanel gameSetupPanel = new GameSetupPanel();
     private final GamePanel gamePanel = new GamePanel();
     private final ResultsPanel resultsPanel = new ResultsPanel();
-    private final PlaceholderPanel gameHistoryPanel = new PlaceholderPanel("Game history",
-            "The list of saved games is planned for iteration 3.");
+    private final GameHistoryPanel gameHistoryPanel = new GameHistoryPanel();
     private final QuestionManagementPanel questionManagementPanel = new QuestionManagementPanel();
 
     public MainWindow(String windowTitle) {
@@ -72,7 +71,7 @@ public class MainWindow extends JFrame {
         return resultsPanel;
     }
 
-    public PlaceholderPanel getGameHistoryPanel() {
+    public GameHistoryPanel getGameHistoryPanel() {
         return gameHistoryPanel;
     }
 
