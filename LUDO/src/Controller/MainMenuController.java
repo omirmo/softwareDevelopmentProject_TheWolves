@@ -7,7 +7,8 @@ import View.MainWindow;
  * Handles moving between the screens that are not the game itself.
  *
  * That means the buttons of the main menu and the Back buttons of the other screens.
- * The Question Management button belongs to the AdminController, because it needs a login first.
+ * The Question Management button belongs to the AdminController, because it needs a login first,
+ * and the Game History button belongs to the HistoryController, because it reads the history file.
  * Every screen except a running game can go back to the main menu, as FR MENU 2 asks.
  */
 public class MainMenuController {
@@ -17,7 +18,6 @@ public class MainMenuController {
         // controller directly, which keeps the dependency going in one direction only.
         MainMenuPanel mainMenuPanel = mainWindow.getMainMenuPanel();
         mainMenuPanel.addNewGameListener(event -> mainWindow.showGameSetupScreen());
-        mainMenuPanel.addGameHistoryListener(event -> mainWindow.showGameHistoryScreen());
         mainMenuPanel.addExitListener(event -> mainWindow.closeWindow());
 
         mainWindow.getGameSetupPanel().addBackListener(event -> mainWindow.showMainMenuScreen());
