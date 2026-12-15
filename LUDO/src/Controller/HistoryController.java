@@ -17,22 +17,35 @@ public class HistoryController {
 
     private final MainWindow mainWindow;
     private final GameHistoryPanel historyPanel;
+    // The games that are shown now, kept for the summary of a chosen nickname
+    private List<GameRecord> shownGames = List.of();
 
     public HistoryController(MainWindow mainWindow) {
         this.mainWindow = mainWindow;
         this.historyPanel = mainWindow.getGameHistoryPanel();
         mainWindow.getMainMenuPanel().addGameHistoryListener(event -> openHistory());
         mainWindow.getResultsPanel().addGameHistoryListener(event -> openHistory());
+        historyPanel.addNicknameChoiceListener(event -> showChosenPlayer());
     }
 
     private void openHistory() {
         try {
             GameHistory history = GameHistory.openDefault();
             List<GameRecord> games = history.loadGames();
+            shownGames = games;
             historyPanel.showGames(games, history.getSkippedRowCount());
+            historyPanel.showNicknames(GameHistory.findNicknames(games));
             mainWindow.showGameHistoryScreen();
         } catch (IllegalStateException readProblem) {
             mainWindow.showErrorMessage(readProblem.getMessage());
+        }
+    }
+
+    // The list of nicknames changed, so the summary of the chosen nickname is shown
+    private void showChosenPlayer() {
+        String nickname = historyPanel.getChosenNickname();
+        if (nickname != null) {
+            historyPanel.showSummary(GameHistory.summarize(shownGames, nickname));
         }
     }
 }
