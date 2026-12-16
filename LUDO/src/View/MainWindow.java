@@ -14,6 +14,10 @@ import java.awt.Dimension;
  * The window holds every screen and switches between them with a CardLayout, which shows
  * one panel at a time like a deck of cards. Controllers call the show methods below to
  * move between screens, so the screens never need to know about each other.
+ *
+ * The screens are S1 the main menu, S2 the game setup, S3 the game, S5 the results,
+ * S6 the game history and S8 the question management. The question window S4, the login
+ * window S7 and the question form S9 are small windows that open on top of this one.
  */
 public class MainWindow extends JFrame {
 
