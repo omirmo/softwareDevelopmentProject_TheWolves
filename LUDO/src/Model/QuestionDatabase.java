@@ -53,9 +53,25 @@ public class QuestionDatabase {
 
     /**
      * Opens the database file of the game, inside the data folder.
+     * A file that is not a working database, for example after a crash while saving, is moved
+     * away under a new name and a new database is created in its place, see AVL 3 in our SRS.
+     * The caller then fills the new database with the questions that come with the game.
      */
     public static QuestionDatabase openDefault() {
-        return new QuestionDatabase(DataFolder.getFile(DATABASE_FILE));
+        File databaseFile = DataFolder.getFile(DATABASE_FILE);
+        try {
+            QuestionDatabase database = new QuestionDatabase(databaseFile);
+            // Reading once shows if the file really works
+            database.countQuestions();
+            return database;
+        } catch (IllegalStateException brokenFile) {
+            File keptCopy = DataFolder.getFile("questions-broken-" + System.currentTimeMillis() + ".db");
+            if (!databaseFile.renameTo(keptCopy)) {
+                throw new IllegalStateException("The question database is broken. Please close the game and delete "
+                        + databaseFile.getPath(), brokenFile);
+            }
+            return new QuestionDatabase(databaseFile);
+        }
     }
 
     // Every method gets a new connection here and closes it when it is done
