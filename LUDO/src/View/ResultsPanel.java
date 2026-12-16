@@ -1,6 +1,4 @@
 package View;
-// I HATE DOING FRONT END WHY DOES IT HABE TO BE ME IN THIS ITERATIONNNNN
-
 
 import Model.DifficultyLevel;
 import Model.Player;
@@ -21,7 +19,6 @@ import java.awt.GridBagLayout;
 import java.awt.event.ActionListener;
 import java.util.List;
 
-
 /**
  * Screen S5, the results of a finished game.
  *
@@ -39,6 +36,7 @@ public class ResultsPanel extends JPanel {
     private final JPanel rankingRows = new JPanel();
     private final JButton newGameButton = new JButton("New Game");
     private final JButton mainMenuButton = new JButton("Main Menu");
+    private final JButton gameHistoryButton = new JButton("Game History");
 
     public ResultsPanel() {
         super(new BorderLayout(10, 10));
@@ -64,6 +62,7 @@ public class ResultsPanel extends JPanel {
         // After a game the players can start the next one or go back to the menu, see FR MENU 2
         JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 16, 0));
         buttons.add(newGameButton);
+        buttons.add(gameHistoryButton);
         buttons.add(mainMenuButton);
         add(buttons, BorderLayout.SOUTH);
     }
@@ -74,6 +73,10 @@ public class ResultsPanel extends JPanel {
 
     public void addMainMenuListener(ActionListener listener) {
         mainMenuButton.addActionListener(listener);
+    }
+
+    public void addGameHistoryListener(ActionListener listener) {
+        gameHistoryButton.addActionListener(listener);
     }
 
     /**

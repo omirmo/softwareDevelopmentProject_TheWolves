@@ -11,13 +11,16 @@ import java.nio.file.Files;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * The history of all finished games, kept in the CSV file history.csv inside the data folder.
  *
  * A finished game adds exactly one row at the end of the file and older rows are never changed,
- * Reading the file skips rows that are broken and counts them, so one bad row
- * does not hide the whole history, 
+ * see FR END 4. Reading the file skips rows that are broken and counts them, so one bad row
+ * does not hide the whole history, see FR HIST 6.
  * The file is saved in UTF8, so Hebrew nicknames are kept as they are.
  */
 public class GameHistory {
@@ -114,6 +117,42 @@ public class GameHistory {
                     + "Maybe the file is open in another program.", saveError);
         }
         return record;
+    }
+
+    /**
+     * Sums up the games of one nickname, how many it played, how many it won and its average place.
+     * Nicknames are compared without caring about small and capital letters.
+     */
+    public static PlayerSummary summarize(List<GameRecord> games, String nickname) {
+        int gamesPlayed = 0;
+        int wins = 0;
+        int placeSum = 0;
+        for (GameRecord game : games) {
+            int place = game.getPlaceOf(nickname);
+            if (place > 0) {
+                gamesPlayed++;
+                placeSum += place;
+                if (place == 1) {
+                    wins++;
+                }
+            }
+        }
+        return new PlayerSummary(nickname, gamesPlayed, wins, placeSum);
+    }
+
+    /**
+     * Every nickname that appears in these games, once, in the order of the alphabet.
+     * Nicknames that differ only in small and capital letters count as one, see FR HIST 5.
+     */
+    public static List<String> findNicknames(List<GameRecord> games) {
+        // The key is the nickname in small letters, the value is the first way it was written
+        Map<String, String> nicknames = new TreeMap<>();
+        for (GameRecord game : games) {
+            for (String nickname : game.getRankedNicknames()) {
+                nicknames.putIfAbsent(nickname.toLowerCase(Locale.ROOT), nickname);
+            }
+        }
+        return new ArrayList<>(nicknames.values());
     }
 
     // The ids go up by one, so the next game gets the highest id so far plus one

@@ -37,3 +37,6 @@ HARD|Which principle says a class should be open for extension but closed for mo
 EASY|In JUnit, which annotation marks a method as a test?|@Run|@Check|@Test|@Main|3
 MEDIUM|Verification asks "Are we building the product right?". What does validation ask?|Is the program fast enough?|Are we building the right product?|Did every developer review the code?|Is the code written in one style?|2
 HARD|In top down integration testing, which dummy modules does the team need?|Drivers that call the module under test from above|Both stubs and drivers in every step|No dummy modules at all|Stubs that stand in for lower modules that are not ready yet|4
+EASY|Which type of maintenance fixes a bug that the users reported?|Adaptive maintenance|Perfective maintenance|Corrective maintenance|Preventive maintenance|3
+MEDIUM|A team changes a working system so it runs on a new Java version. Which type of maintenance is this?|Corrective maintenance|Adaptive maintenance|Perfective maintenance|Preventive maintenance|2
+HARD|What does Lehman's law of increasing complexity say about a program that keeps changing?|It gets simpler with every release|Its size stays the same over its whole life|It must be replaced after a fixed number of releases|Its structure becomes more complex unless work is done to keep it simple|4

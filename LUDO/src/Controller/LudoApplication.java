@@ -38,6 +38,7 @@ public final class LudoApplication {
         GameController gameController = new GameController(mainWindow);
         new GameSetupController(mainWindow, gameController, random);
         new MainMenuController(mainWindow);
+        new HistoryController(mainWindow);
         QuestionManagementController questionManagementController = new QuestionManagementController(mainWindow);
         new AdminController(mainWindow, questionManagementController);
 
