@@ -206,6 +206,34 @@ class AdminAccountTest {
         }
     }
 
+    // AA20. The lock stays when the game is closed and opened again
+    @Test
+    void lockStaysAfterRestart() {
+        typeWrongPassword(3);
+
+        AdminAccount afterRestart = new AdminAccount(database);
+
+        assertEquals(true, afterRestart.isLocked(START));
+    }
+
+    // AA21. Two wrong passwords before a restart and one after it still lock the login
+    @Test
+    void wrongTriesAreCountedAcrossARestart() {
+        typeWrongPassword(2);
+        AdminAccount afterRestart = new AdminAccount(database);
+        afterRestart.tryLogin("wrongpass", START);
+
+        assertEquals(true, afterRestart.isLocked(START));
+    }
+
+    // AA22. When the clock of the computer is moved back an hour, the lock still lasts only 60 seconds
+    @Test
+    void clockMovedBackDoesNotMakeTheLockLonger() {
+        typeWrongPassword(3);
+
+        assertEquals(60, account.getSecondsLeftInLock(START - 3_600_000));
+    }
+
     // AA23. A new password with a tab in it is refused
     @Test
     void newPasswordWithATabIsRefused() {

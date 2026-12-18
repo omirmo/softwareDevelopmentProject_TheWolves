@@ -35,7 +35,8 @@ import org.mindrot.jbcrypt.BCrypt;
  * github.com/djmdjm/jBCrypt, ISC License.
  *
  * After three wrong passwords in a row the login is locked for 60 seconds, so guessing the
- * password takes a very long time, see FR ADMIN 9. The lock is kept only while the game runs.
+ * password takes a very long time, see FR ADMIN 9. The wrong tries and the end of the lock are saved
+ * in the database too, so closing the game and opening it again does not end the lock.
  *
  * Everybody can read the default password in our report, so it protects nothing. The first
  * login with it must choose a new password of at least 8 characters, see FR ADMIN 10.
@@ -53,11 +54,13 @@ public class AdminAccount {
     // The salt column says bcrypt for a bcrypt hash, an older SHA 256 hash has its own salt there
     private static final String BCRYPT_MARK = "bcrypt";
 
-    // The table has one row with the salt and the hash
+    // The table has one row with the salt, the hash, the wrong tries in a row and the end of the lock
     private static final String CREATE_ADMIN_TABLE = "CREATE TABLE IF NOT EXISTS admin ("
             + "id INTEGER PRIMARY KEY, "
             + "salt TEXT NOT NULL, "
-            + "password_hash TEXT NOT NULL)";
+            + "password_hash TEXT NOT NULL, "
+            + "wrong_tries INTEGER NOT NULL DEFAULT 0, "
+            + "locked_until INTEGER NOT NULL DEFAULT 0)";
 
     private final QuestionDatabase database;
     private String salt;
@@ -93,6 +96,7 @@ public class AdminAccount {
                 lockedUntilMillis = nowMillis + LOCK_MILLIS;
                 wrongTriesInARow = 0;
             }
+            saveLockState();
             return LoginResult.WRONG_PASSWORD;
         }
         wrongTriesInARow = 0;
@@ -103,8 +107,10 @@ public class AdminAccount {
         return LoginResult.SUCCESS;
     }
 
-    // A right password with an old SHA 256 hash is saved again as a bcrypt hash
+    // A right password starts the count of wrong tries again and saves it, so a restart never
+    // remembers old wrong tries. A right password with an old SHA 256 hash is saved again as a bcrypt hash
     private void saveRightLogin(String password) {
+        saveLockState();
         if (!BCRYPT_MARK.equals(salt)) {
             savePassword(password);
         }
@@ -146,6 +152,12 @@ public class AdminAccount {
      * True while the login is locked after three wrong passwords.
      */
     public boolean isLocked(long nowMillis) {
+        // When the clock of the computer was moved back, the saved end of the lock is far away.
+        // A lock never lasts more than 60 seconds from now, so we bring the end back.
+        if (lockedUntilMillis - nowMillis > LOCK_MILLIS) {
+            lockedUntilMillis = nowMillis + LOCK_MILLIS;
+            saveLockState();
+        }
         return nowMillis < lockedUntilMillis;
     }
 
@@ -186,10 +198,14 @@ public class AdminAccount {
     private void loadOrCreatePassword() {
         try (Connection connection = database.connect(); Statement statement = connection.createStatement()) {
             statement.execute(CREATE_ADMIN_TABLE);
-            try (ResultSet row = statement.executeQuery("SELECT salt, password_hash FROM admin WHERE id = 1")) {
+            addLockColumnsIfMissing(statement);
+            try (ResultSet row = statement.executeQuery(
+                    "SELECT salt, password_hash, wrong_tries, locked_until FROM admin WHERE id = 1")) {
                 if (row.next()) {
                     salt = row.getString("salt");
                     passwordHash = row.getString("password_hash");
+                    wrongTriesInARow = row.getInt("wrong_tries");
+                    lockedUntilMillis = row.getLong("locked_until");
                     return;
                 }
             }
@@ -199,10 +215,39 @@ public class AdminAccount {
         savePassword(DEFAULT_PASSWORD);
     }
 
+    // The admin table of an older version of the game has no columns for the lock, so we add them
+    private static void addLockColumnsIfMissing(Statement statement) throws SQLException {
+        boolean hasLockColumns = false;
+        try (ResultSet columns = statement.executeQuery("PRAGMA table_info(admin)")) {
+            while (columns.next()) {
+                if ("locked_until".equals(columns.getString("name"))) {
+                    hasLockColumns = true;
+                }
+            }
+        }
+        if (!hasLockColumns) {
+            statement.execute("ALTER TABLE admin ADD COLUMN wrong_tries INTEGER NOT NULL DEFAULT 0");
+            statement.execute("ALTER TABLE admin ADD COLUMN locked_until INTEGER NOT NULL DEFAULT 0");
+        }
+    }
+
+    // Saves the wrong tries and the end of the lock, so they stay after the game is closed
+    private void saveLockState() {
+        String save = "UPDATE admin SET wrong_tries = ?, locked_until = ? WHERE id = 1";
+        try (Connection connection = database.connect(); PreparedStatement statement = connection.prepareStatement(save)) {
+            statement.setInt(1, wrongTriesInARow);
+            statement.setLong(2, lockedUntilMillis);
+            statement.executeUpdate();
+        } catch (SQLException databaseError) {
+            throw new IllegalStateException("The administrator login could not be saved.", databaseError);
+        }
+    }
+
     // Hashes the password with bcrypt and a new random salt, and saves the hash in the database
     private void savePassword(String password) {
         String newHash = BCrypt.hashpw(password, BCrypt.gensalt(BCRYPT_ROUNDS, new SecureRandom()));
-        String save = "INSERT OR REPLACE INTO admin (id, salt, password_hash) VALUES (1, ?, ?)";
+        // A new password starts with no wrong tries and no lock
+        String save = "INSERT OR REPLACE INTO admin (id, salt, password_hash, wrong_tries, locked_until) VALUES (1, ?, ?, 0, 0)";
         try (Connection connection = database.connect(); PreparedStatement statement = connection.prepareStatement(save)) {
             statement.setString(1, BCRYPT_MARK);
             statement.setString(2, newHash);
