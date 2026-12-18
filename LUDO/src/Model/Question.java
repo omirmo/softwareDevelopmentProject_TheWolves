@@ -29,7 +29,7 @@ public final class Question {
      */
     public Question(int id, String text, List<String> options, int correctOptionIndex, QuestionDifficulty difficulty) {
     	// as usual: check for invalid input etc and throw exceptions as needed, lastly if all "tests" passed then set the variables themselves 
-        if (text == null || text.isBlank()) {
+        if (text == null || comparableText(text).isEmpty()) {
             throw new IllegalArgumentException("The question has no text.");
         }
         if (options == null || options.size() != OPTION_COUNT) {
@@ -40,7 +40,7 @@ public final class Question {
         List<String> comparedOptions = new ArrayList<>();
         for (int index = 0; index < OPTION_COUNT; index++) {
             String option = options.get(index);
-            if (option == null || option.isBlank()) {
+            if (option == null || comparableText(option).isEmpty()) {
                 throw new IllegalArgumentException("Every one of the four answers needs a text.");
             }
             // Two equal answers would make the question unfair, so every answer must be different.
@@ -67,10 +67,11 @@ public final class Question {
 
     /**
      * The text the way the checks for repeats see it. Capital letters, spaces at the ends, two spaces
-     * in a row and a space before a question mark or a period do not make two texts different.
+     * in a row and a space before a question mark, a period, an exclamation mark or a comma do not make
+     * two texts different. Every kind of space counts, also the no break space of a word processor.
      */
     public static String comparableText(String text) {
-        String oneSpace = text.trim().replaceAll("\\s+", " ");
+        String oneSpace = text.replaceAll("[\\s\\p{Z}]+", " ").strip();
         String noSpaceBeforeSign = oneSpace.replaceAll(" ([?.!,])", "$1");
         return noSpaceBeforeSign.toLowerCase(Locale.ROOT);
     }

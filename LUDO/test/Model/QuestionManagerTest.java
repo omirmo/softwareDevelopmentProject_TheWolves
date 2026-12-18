@@ -203,4 +203,11 @@ class QuestionManagerTest {
             statement.execute("PRAGMA user_version = 0");
         }
     }
+
+    // QM18. Two answers that differ only by a no break space of a word processor are the same answer
+    @Test
+    void answersDifferingByANoBreakSpaceAreRefused() {
+        assertThrows(IllegalArgumentException.class, () -> new Question(0, "Which city is in Norway?",
+                List.of("Oslo", "Oslo\u00A0", "Rome", "Paris"), 0, QuestionDifficulty.EASY));
+    }
 }
