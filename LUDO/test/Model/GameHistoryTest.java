@@ -276,4 +276,23 @@ class GameHistoryTest {
 
         assertEquals(UTF8_MARK + GameRecord.CSV_HEADER, fileLines().get(0));
     }
+
+    // GH26. The id of a broken row is never given again to a new game
+    @Test
+    void idOfBrokenRowIsNotGivenAgain() throws IOException {
+        saveGameOfDanaAndOmer();
+        Files.writeString(historyFile.toPath(), "7,easy,this row is broken\r\n", StandardCharsets.UTF_8,
+                StandardOpenOption.APPEND);
+
+        assertEquals(8, saveGameOfDanaAndOmer().getGameId());
+    }
+
+    // GH27. A file whose header was deleted still shows its first game
+    @Test
+    void fileWithoutHeaderShowsItsFirstGame() throws IOException {
+        Files.writeString(historyFile.toPath(), "1,easy,10/12/2026;18:30:05,Dana,Omer,,,00:12:30\r\n",
+                StandardCharsets.UTF_8);
+
+        assertEquals(1, history.loadGames().size());
+    }
 }

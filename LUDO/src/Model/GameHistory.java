@@ -64,16 +64,11 @@ public class GameHistory {
         if (!historyFile.exists()) {
             return games;
         }
-        List<String> lines;
-        try {
-            lines = Files.readAllLines(historyFile.toPath(), StandardCharsets.UTF_8);
-        } catch (IOException readError) {
-            throw new IllegalStateException("The game history could not be read.", readError);
-        }
-        for (int index = 0; index < lines.size(); index++) {
-            String line = lines.get(index).replace(UTF8_MARK, "").trim();
-            // The first line is the header of the template and empty lines carry no game
-            if (index == 0 || line.isEmpty()) {
+        for (String fileLine : readLines()) {
+            String line = cleanLine(fileLine);
+            // The header of the template and empty lines carry no game.
+            // The header is found by its text, so a file whose header was deleted still shows its first game.
+            if (line.isEmpty() || isHeader(line)) {
                 continue;
             }
             try {
@@ -185,12 +180,48 @@ public class GameHistory {
         return new ArrayList<>(nicknames.values());
     }
 
-    // The ids go up by one, so the next game gets the highest id so far plus one
+    // The ids go up by one, so the next game gets the highest id so far plus one.
+    // A broken row still counts when its first column is a number, so its id is never given again.
     private int findNextGameId() {
         int highestId = 0;
-        for (GameRecord game : loadGames()) {
-            highestId = Math.max(highestId, game.getGameId());
+        if (!historyFile.exists()) {
+            return 1;
+        }
+        for (String fileLine : readLines()) {
+            String line = cleanLine(fileLine);
+            if (line.isEmpty() || isHeader(line)) {
+                continue;
+            }
+            String firstColumn = line.split(",", -1)[0].trim();
+            try {
+                highestId = Math.max(highestId, Integer.parseInt(firstColumn));
+            } catch (NumberFormatException notAnId) {
+                // This row has no id at all, so it cannot hold an id that is already used
+            }
+        }
+        // A changed file could hold the largest whole number as an id, and one more does not exist
+        if (highestId == Integer.MAX_VALUE) {
+            throw new IllegalStateException("The game history has no free game id left.");
         }
         return highestId + 1;
+    }
+
+    // All the lines of the file as they are written in it
+    private List<String> readLines() {
+        try {
+            return Files.readAllLines(historyFile.toPath(), StandardCharsets.UTF_8);
+        } catch (IOException readError) {
+            throw new IllegalStateException("The game history could not be read.", readError);
+        }
+    }
+
+    // A line without the UTF8 mark and without spaces at its ends
+    private static String cleanLine(String line) {
+        return line.replace(UTF8_MARK, "").trim();
+    }
+
+    // The header line of the template is the only line that starts with the word gameID
+    private static boolean isHeader(String line) {
+        return line.toLowerCase(Locale.ROOT).startsWith("gameid");
     }
 }
