@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
+import java.util.function.Consumer;
 
 /**
  * The SQLite database that keeps the questions of the game.
@@ -65,6 +66,8 @@ public class QuestionDatabase {
     // The copy of the last broken file that was replaced by a new database, or null.
     // The start of the game reads it once and tells the user.
     private static File lastReplacedCopy;
+    // Hears about every broken file that is replaced, so the game can tell the user at once, or null
+    private static Consumer<File> replacedFileListener;
 
     // The address JDBC uses to open the database file
     private final String connectionAddress;
@@ -123,8 +126,13 @@ public class QuestionDatabase {
                 throw new IllegalStateException("The question database is broken. Please close the game and delete "
                         + databaseFile.getPath(), notOpened);
             }
-            lastReplacedCopy = keptCopy;
-            return new QuestionDatabase(databaseFile);
+            QuestionDatabase newDatabase = new QuestionDatabase(databaseFile);
+            if (replacedFileListener != null) {
+                replacedFileListener.accept(keptCopy);
+            } else {
+                lastReplacedCopy = keptCopy;
+            }
+            return newDatabase;
         }
     }
 
@@ -136,6 +144,14 @@ public class QuestionDatabase {
         File copy = lastReplacedCopy;
         lastReplacedCopy = null;
         return copy;
+    }
+
+    /**
+     * Sets who hears about every broken file that is replaced from now on. The game sets it once at the
+     * start, so a file that breaks while the game runs is reported at once too, and not only at the start.
+     */
+    public static void whenFileIsReplaced(Consumer<File> listener) {
+        replacedFileListener = listener;
     }
 
     // True when the error only means that another program holds the file at this moment

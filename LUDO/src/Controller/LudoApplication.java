@@ -68,20 +68,22 @@ public final class LudoApplication {
 
     // Opens the question database once at the start. A broken file, or a file that another program
     // changed, is replaced by a new database. Then the administrator password is the default one again,
-    // so the user must hear about it right away and not find out by chance.
+    // so the user must hear about it right away and not find out by chance. The same is true for a file
+    // that breaks later while the game runs, so every replaced file is reported, see AVL 3.
     private static void checkQuestionDatabase(MainWindow mainWindow) {
+        QuestionDatabase.whenFileIsReplaced(keptCopy -> showReplacedDatabase(mainWindow, keptCopy));
         try {
             QuestionDatabase.openDefault();
         } catch (IllegalStateException databaseProblem) {
             mainWindow.showErrorMessage(databaseProblem.getMessage());
-            return;
         }
-        File keptCopy = QuestionDatabase.takeReplacedCopy();
-        if (keptCopy != null) {
-            mainWindow.showErrorMessage("The question database was damaged or changed by another program, so the game "
-                    + "started a new one with the questions of the game. The administrator password is the default "
-                    + "password again. The old file was kept as " + keptCopy.getName() + ".");
-        }
+    }
+
+    // Tells the user that a new question database was started and where the old file is
+    private static void showReplacedDatabase(MainWindow mainWindow, File keptCopy) {
+        mainWindow.showInformationMessage("The question database was damaged or changed by another program, so the "
+                + "game started a new one with the questions of the game. The administrator password is the default "
+                + "password again. The old file was kept as " + keptCopy.getName() + ".");
     }
 
     // Shows the message of an unexpected error instead of letting the window freeze or close

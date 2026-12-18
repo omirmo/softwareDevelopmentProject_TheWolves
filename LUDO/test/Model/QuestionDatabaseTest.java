@@ -14,6 +14,7 @@ import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -190,5 +191,20 @@ class QuestionDatabaseTest {
 
         assertEquals("The question database is open in another program. Please close that program and try again.",
                 message);
+    }
+
+    // QD13. A file that breaks while the game runs is reported at once to the one who listens
+    @Test
+    void replacedFileIsReportedAtOnce() throws IOException {
+        Files.writeString(databaseFile.toPath(), "this is not a database, only some text");
+        List<File> reported = new ArrayList<>();
+        QuestionDatabase.whenFileIsReplaced(reported::add);
+        try {
+            QuestionDatabase.openOrReplace(databaseFile);
+        } finally {
+            QuestionDatabase.whenFileIsReplaced(null);
+        }
+
+        assertEquals(1, reported.size());
     }
 }
