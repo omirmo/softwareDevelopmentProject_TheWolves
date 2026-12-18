@@ -11,12 +11,13 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.HexFormat;
 
+import org.mindrot.jbcrypt.BCrypt;
+
 /**
  * The administrator password that protects the question management screens.
  *
- * The password itself is never saved. The database keeps a random salt and the SHA 256 hash
- * of the salt together with the password, see SEC 3 in our SRS. To check a password we hash it
- * again with the same salt and compare the two hashes.
+ * The password itself is never saved. The database keeps only a bcrypt hash of it, see SEC 3 in our SRS.
+ * To check a password we hash the typed password the same way and compare the two hashes.
  *
  * The password is kept in the table admin of the question database, in one row.
  * A new database gets the default password written below.
@@ -24,6 +25,14 @@ import java.util.HexFormat;
  * A salted hash keeps the password safe without saving the password itself
  * Before hashing we add a random text called a salt, so two equal passwords get different hashes
  * At login we hash the typed password with the same salt and compare it with the saved hash
+ *
+ * bcrypt is slow on purpose. One hash takes about a quarter of a second, so guessing millions of
+ * passwords would take years, while one login still feels instant. The salt is kept inside the
+ * bcrypt hash itself. Older versions of the game saved one fast SHA 256 hash instead. Such a hash
+ * still works once, and the first right login saves the password again as a bcrypt hash.
+ *
+ * bcrypt comes from the open source project jBCrypt by Damien Miller, thank you to its author.
+ * github.com/djmdjm/jBCrypt, ISC License.
  *
  * After three wrong passwords in a row the login is locked for 60 seconds, so guessing the
  * password takes a very long time, see FR ADMIN 9. The lock is kept only while the game runs.
@@ -39,7 +48,10 @@ public class AdminAccount {
     public static final long LOCK_MILLIS = 60_000;
     public static final int MIN_PASSWORD_LENGTH = 8;
 
-    private static final int SALT_BYTES = 16;
+    // How slow bcrypt is. Every step up doubles the time of one hash, 12 takes about a quarter of a second.
+    private static final int BCRYPT_ROUNDS = 12;
+    // The salt column says bcrypt for a bcrypt hash, an older SHA 256 hash has its own salt there
+    private static final String BCRYPT_MARK = "bcrypt";
 
     // The table has one row with the salt and the hash
     private static final String CREATE_ADMIN_TABLE = "CREATE TABLE IF NOT EXISTS admin ("
@@ -84,28 +96,50 @@ public class AdminAccount {
             return LoginResult.WRONG_PASSWORD;
         }
         wrongTriesInARow = 0;
+        saveRightLogin(password);
         if (DEFAULT_PASSWORD.equals(password)) {
             return LoginResult.MUST_CHANGE_PASSWORD;
         }
         return LoginResult.SUCCESS;
     }
 
+    // A right password with an old SHA 256 hash is saved again as a bcrypt hash
+    private void saveRightLogin(String password) {
+        if (!BCRYPT_MARK.equals(salt)) {
+            savePassword(password);
+        }
+    }
+
     /**
      * Replaces the password with a new one. A new password needs at least 8 characters, no spaces,
      * and it cannot be the default password. A password that breaks a rule is not saved and the
      * message says which rule it broke.
+     * Every kind of space counts, a tab and the wide spaces of a word processor too, because the
+     * user cannot see them and would not be able to type the password again.
+     * The default password in capital letters is still the default password.
      */
     public void changePassword(String newPassword) {
         if (newPassword == null || newPassword.length() < MIN_PASSWORD_LENGTH) {
             throw new IllegalArgumentException("The new password needs at least " + MIN_PASSWORD_LENGTH + " characters.");
         }
-        if (newPassword.contains(" ")) {
+        if (hasAnySpace(newPassword)) {
             throw new IllegalArgumentException("The new password cannot have spaces.");
         }
-        if (DEFAULT_PASSWORD.equals(newPassword)) {
+        if (DEFAULT_PASSWORD.equalsIgnoreCase(newPassword)) {
             throw new IllegalArgumentException("The new password cannot be the default password.");
         }
         savePassword(newPassword);
+    }
+
+    // True when the text has a space of any kind, a tab or a new line
+    private static boolean hasAnySpace(String text) {
+        for (int i = 0; i < text.length(); i++) {
+            char letter = text.charAt(i);
+            if (Character.isWhitespace(letter) || Character.isSpaceChar(letter)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -129,10 +163,23 @@ public class AdminAccount {
      * True when the password is the administrator password.
      */
     public boolean checkPassword(String password) {
-        if (password == null) {
+        if (password == null || passwordHash == null) {
             return false;
         }
-        return hash(salt, password).equals(passwordHash);
+        if (BCRYPT_MARK.equals(salt)) {
+            try {
+                // checkpw hashes the typed password with the salt inside the saved hash and compares them
+                return BCrypt.checkpw(password, passwordHash);
+            } catch (IllegalArgumentException brokenHash) {
+                // A saved hash that is not a bcrypt hash never matches
+                return false;
+            }
+        }
+        // An old SHA 256 hash. MessageDigest.isEqual always compares every byte, so the time it takes
+        // tells nothing about how much of the hash was right.
+        byte[] typed = oldHash(salt == null ? "" : salt, password).getBytes(StandardCharsets.UTF_8);
+        byte[] saved = passwordHash.getBytes(StandardCharsets.UTF_8);
+        return MessageDigest.isEqual(typed, saved);
     }
 
     // Reads the row of the admin table, or writes the default password when the table is still empty
@@ -152,31 +199,24 @@ public class AdminAccount {
         savePassword(DEFAULT_PASSWORD);
     }
 
-    // Makes a new salt, hashes the password with it and saves both in the database
+    // Hashes the password with bcrypt and a new random salt, and saves the hash in the database
     private void savePassword(String password) {
-        String newSalt = newSalt();
-        String newHash = hash(newSalt, password);
+        String newHash = BCrypt.hashpw(password, BCrypt.gensalt(BCRYPT_ROUNDS, new SecureRandom()));
         String save = "INSERT OR REPLACE INTO admin (id, salt, password_hash) VALUES (1, ?, ?)";
         try (Connection connection = database.connect(); PreparedStatement statement = connection.prepareStatement(save)) {
-            statement.setString(1, newSalt);
+            statement.setString(1, BCRYPT_MARK);
             statement.setString(2, newHash);
             statement.executeUpdate();
         } catch (SQLException databaseError) {
             throw new IllegalStateException("The administrator password could not be saved.", databaseError);
         }
-        salt = newSalt;
+        salt = BCRYPT_MARK;
         passwordHash = newHash;
     }
 
-    // A salt is a random value, so two equal passwords never give the same hash
-    private static String newSalt() {
-        byte[] bytes = new byte[SALT_BYTES];
-        new SecureRandom().nextBytes(bytes);
-        return HexFormat.of().formatHex(bytes);
-    }
-
-    // The SHA 256 hash of the salt and the password together, written as hex text
-    private static String hash(String salt, String password) {
+    // The SHA 256 hash of the salt and the password together, written as hex text.
+    // Only older versions of the game saved it, so it is used only to check such a password once.
+    static String oldHash(String salt, String password) {
         try {
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] result = digest.digest((salt + password).getBytes(StandardCharsets.UTF_8));

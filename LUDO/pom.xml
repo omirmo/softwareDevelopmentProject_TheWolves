@@ -28,6 +28,13 @@
             <artifactId>sqlite-jdbc</artifactId>
             <version>3.50.1.0</version>
         </dependency>
+        <!-- The slow bcrypt hash of the administrator password.
+             Open source jBCrypt by Damien Miller, github.com/djmdjm/jBCrypt, ISC License -->
+        <dependency>
+            <groupId>org.mindrot</groupId>
+            <artifactId>jbcrypt</artifactId>
+            <version>0.4</version>
+        </dependency>
         <!-- The unit tests in the test folder and the suite that runs them all -->
         <dependency>
             <groupId>org.junit.jupiter</groupId>
