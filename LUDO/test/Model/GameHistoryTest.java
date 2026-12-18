@@ -295,4 +295,28 @@ class GameHistoryTest {
 
         assertEquals(1, history.loadGames().size());
     }
+
+    // GH28. A nickname that starts with an equals sign is refused, so Excel never runs it as a formula
+    @Test
+    void nicknameStartingWithEqualsIsRefused() {
+        assertThrows(IllegalArgumentException.class, () -> new Player("=1+2", PlayerColor.RED));
+    }
+
+    // GH29. A nickname that starts with a minus is refused for the same reason
+    @Test
+    void nicknameStartingWithMinusIsRefused() {
+        assertThrows(IllegalArgumentException.class, () -> new Player("-Dana", PlayerColor.RED));
+    }
+
+    // GH30. A nickname that starts with an at sign is refused for the same reason
+    @Test
+    void nicknameStartingWithAtIsRefused() {
+        assertThrows(IllegalArgumentException.class, () -> new Player("@Dana", PlayerColor.RED));
+    }
+
+    // GH31. The same signs in the middle of a nickname are fine, because Excel only looks at the start
+    @Test
+    void signInTheMiddleOfNicknameIsFine() {
+        assertEquals("Dana=1", new Player("Dana=1", PlayerColor.RED).getNickname());
+    }
 }
