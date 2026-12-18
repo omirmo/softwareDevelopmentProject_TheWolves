@@ -42,6 +42,12 @@ public class QuestionManagementController {
             database.fillWhenEmpty(QuestionBank.readInitialQuestions());
             questionManager = new QuestionManager(database);
             refreshList();
+            // Rows that are not valid questions are not in the list, so the administrator should know they exist
+            int skippedRows = database.getSkippedRowCount();
+            if (skippedRows > 0) {
+                mainWindow.showErrorMessage(skippedRows + " rows of the question database are not valid questions. "
+                        + "They are not shown here and they are never used in a game.");
+            }
             mainWindow.showQuestionManagementScreen();
         } catch (IllegalStateException databaseProblem) {
             mainWindow.showErrorMessage(databaseProblem.getMessage());

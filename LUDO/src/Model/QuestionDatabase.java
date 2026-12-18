@@ -25,6 +25,9 @@ public class QuestionDatabase {
 
     public static final String DATABASE_FILE = "questions.db";
 
+    // How many rows the last reading skipped because they were not valid questions
+    private int skippedRowCount = 0;
+
     // The table has the question, its four answers, the number of the correct answer from 1 to 4
     // and the level, written as EASY, MEDIUM or HARD
     private static final String CREATE_QUESTION_TABLE = "CREATE TABLE IF NOT EXISTS questions ("
@@ -102,22 +105,38 @@ public class QuestionDatabase {
 
     /**
      * Reads every question of the database, ordered by its id.
-     * A row that is not a valid question stops the loading with a message that says which row it is.
+     * A row that is not a valid question is skipped and counted, so one bad row never stops a new
+     * game or the question screens. The count of the last reading is in getSkippedRowCount.
      */
     public List<Question> loadAllQuestions() {
         List<Question> questions = new ArrayList<>();
+        int skipped = 0;
         try (Connection connection = connect(); Statement statement = connection.createStatement();
              ResultSet rows = statement.executeQuery("SELECT * FROM questions ORDER BY id")) {
             while (rows.next()) {
-                questions.add(readQuestion(rows));
+                Question question = readQuestion(rows);
+                if (question == null) {
+                    skipped++;
+                } else {
+                    questions.add(question);
+                }
             }
         } catch (SQLException databaseError) {
             throw new IllegalStateException("The questions could not be read from the database.", databaseError);
         }
+        skippedRowCount = skipped;
         return questions;
     }
 
-    // Turns the current row of the result into a question object
+    /**
+     * How many rows the last call of loadAllQuestions skipped because they were not valid questions.
+     */
+    public int getSkippedRowCount() {
+        return skippedRowCount;
+    }
+
+    // Turns the current row of the result into a question object, or null when the row is not a
+    // valid question, for example a correct answer of 7 or two equal answers
     private static Question readQuestion(ResultSet row) throws SQLException {
         int id = row.getInt("id");
         try {
@@ -125,10 +144,10 @@ public class QuestionDatabase {
             for (int answer = 1; answer <= Question.OPTION_COUNT; answer++) {
                 answers.add(row.getString("answer" + answer));
             }
-            QuestionDifficulty level = QuestionDifficulty.valueOf(row.getString("level").toUpperCase(Locale.ROOT));
+            QuestionDifficulty level = QuestionDifficulty.valueOf(row.getString("level").trim().toUpperCase(Locale.ROOT));
             return new Question(id, row.getString("text"), answers, row.getInt("correct_answer") - 1, level);
         } catch (IllegalArgumentException | NullPointerException badRow) {
-            throw new IllegalStateException("Question " + id + " in the database is not a valid question.", badRow);
+            return null;
         }
     }
 
