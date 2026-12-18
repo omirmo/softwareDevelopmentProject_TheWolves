@@ -106,7 +106,7 @@ public class GameSetupPanel extends JPanel {
         position.gridx = 1;
         position.gridwidth = 2;
         formArea.add(new JLabel("Nicknames have 1 to " + Player.MAX_NICKNAME_LENGTH
-                + " characters, no commas, do not start with = + - or @,"
+                + " characters, no commas or double quotes, do not start with = + - or @,"
                 + " and must be different from each other."), position);
         return formArea;
     }

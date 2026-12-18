@@ -46,6 +46,11 @@ public class Player {
         if (trimmedNickname.contains(",")) {
             throw new IllegalArgumentException("The nickname " + trimmedNickname + " has a comma. Please choose a nickname without commas.");
         }
+        // A double quote starts a quoted cell in a CSV file, so Excel would join the cells after it
+        if (trimmedNickname.contains("\"")) {
+            throw new IllegalArgumentException("The nickname " + trimmedNickname + " has a double quote. "
+                    + "Please choose a nickname without double quotes.");
+        }
         // The history file is often opened in Excel. A nickname that starts with an equals sign,
         // a plus, a minus or an at sign would be read there as a formula, and a formula can run
         // commands on the computer of whoever opens the file. So such a nickname is not allowed.

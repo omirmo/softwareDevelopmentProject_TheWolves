@@ -400,4 +400,10 @@ class GameHistoryTest {
 
         assertEquals(UTF8_MARK + GameRecord.CSV_HEADER, fileLines().get(0));
     }
+
+    // GH42. A nickname with a double quote is refused, because it would break the cells of the history file
+    @Test
+    void nicknameWithADoubleQuoteIsRefused() {
+        assertThrows(IllegalArgumentException.class, () -> new Player("Da\"na", PlayerColor.RED));
+    }
 }
