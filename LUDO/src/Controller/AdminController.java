@@ -39,16 +39,25 @@ public class AdminController {
             return;
         }
         long now = System.currentTimeMillis();
-        LoginResult result = account.tryLogin(password, now);
+        LoginResult result;
+        try {
+            result = account.tryLogin(password, now);
+        } catch (IllegalStateException databaseProblem) {
+            // The database could not save the login, for example a file that was replaced or is read only.
+            // The account is read again on the next try, so it never works with an old file.
+            adminAccount = null;
+            mainWindow.showErrorMessage(databaseProblem.getMessage());
+            return;
+        }
         if (result == LoginResult.LOCKED) {
             mainWindow.showErrorMessage("Too many wrong passwords. Please try again in "
-                    + account.getSecondsLeftInLock(now) + " seconds.");
+                    + seconds(account.getSecondsLeftInLock(now)) + ".");
         } else if (result == LoginResult.WRONG_PASSWORD) {
             // The message tells nothing about the real password, see FR ADMIN 9
             String message = "Wrong password.";
             if (account.isLocked(now)) {
                 message = message + " That was the third wrong password, the login is locked for "
-                        + account.getSecondsLeftInLock(now) + " seconds.";
+                        + seconds(account.getSecondsLeftInLock(now)) + ".";
             }
             mainWindow.showErrorMessage(message);
         } else if (result == LoginResult.MUST_CHANGE_PASSWORD) {
@@ -58,6 +67,11 @@ public class AdminController {
         } else {
             questionManagementController.open();
         }
+    }
+
+    // The number with the word second or seconds
+    private static String seconds(long count) {
+        return count + (count == 1 ? " second" : " seconds");
     }
 
     // Asks for a new password until the model accepts one or the administrator cancels.

@@ -2,7 +2,7 @@
 <!--
   The game is built and run in Eclipse, this file is not used to build it.
   GitHub reads this file to show the libraries of the project in its Dependency graph,
-  the SQLite driver in the lib folder and the JUnit 5 library that Eclipse adds for the tests.
+  the SQLite driver and jBCrypt in the lib folder and the JUnit 5 library that Eclipse adds for the tests.
 -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
@@ -20,11 +20,21 @@
     </properties>
 
     <dependencies>
-        <!-- The database that keeps the questions -->
+        <!-- The database that keeps the questions, encrypted.
+             Open source SQLite JDBC driver with encryption by Guillaume Villena,
+             github.com/Willena/sqlite-jdbc-crypt, Apache License 2.0,
+             built on SQLite3 Multiple Ciphers by Ulrich Telle -->
         <dependency>
-            <groupId>org.xerial</groupId>
+            <groupId>io.github.willena</groupId>
             <artifactId>sqlite-jdbc</artifactId>
-            <version>3.47.1.0</version>
+            <version>3.50.1.0</version>
+        </dependency>
+        <!-- The slow bcrypt hash of the administrator password.
+             Open source jBCrypt by Damien Miller, github.com/djmdjm/jBCrypt, ISC License -->
+        <dependency>
+            <groupId>org.mindrot</groupId>
+            <artifactId>jbcrypt</artifactId>
+            <version>0.4</version>
         </dependency>
         <!-- The unit tests in the test folder and the suite that runs them all -->
         <dependency>

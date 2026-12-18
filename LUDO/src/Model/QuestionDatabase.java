@@ -10,13 +10,27 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Properties;
+import java.util.function.Consumer;
 
 /**
  * The SQLite database that keeps the questions of the game.
  *
  * The database is one file, questions.db, inside the data folder of the game.
- * It has one table called questions with one row for every question.
- * The SQLite driver is the jar in the lib folder, and Java talks to it with JDBC.
+ * It has a table called questions with one row for every question, and AdminAccount keeps the
+ * password in a second table called admin.
+ * The SQLite driver is the jar sqlite-jdbc-crypt in the lib folder, and Java talks to it with JDBC.
+ *
+ * The whole file is encrypted, see SEC 4 in our SRS. Without the key the file looks like random
+ * bytes, so a program like DB Browser for SQLite cannot read it and cannot change the questions or
+ * the administrator password inside it. A database file of an older version of the game is not
+ * encrypted yet, so the first time it is opened it is encrypted in its place and keeps its questions.
+ *
+ * The encryption comes from two open source projects, thank you to their authors.
+ * SQLite JDBC with encryption by Guillaume Villena, github.com/Willena/sqlite-jdbc-crypt,
+ * Apache License 2.0. It is built on SQLite3 Multiple Ciphers by Ulrich Telle,
+ * github.com/utelle/SQLite3MultipleCiphers, MIT License.
+ * We use its SQLCipher mode, which encrypts every page of the file with AES 256.
  *
  * Every method opens its own connection and closes it at the end, so the file is never
  * left open and a crash cannot keep it locked.
@@ -37,8 +51,29 @@ public class QuestionDatabase {
             + "answer4 TEXT NOT NULL, "
             + "correct_answer INTEGER NOT NULL)";
 
+    // The cipher and the key of the file. The key is part of the game, so the encryption keeps other
+    // programs out, but someone who takes the JAR apart could still find the key, see the report.
+    private static final String CIPHER = "sqlcipher";
+    private static final String CIPHER_VERSION = "4";
+    private static final String DATABASE_KEY = "Team Wolf Ludo questions 2026";
+
+    // SQLite answers with this code when a file is not a database it can read, for example an
+    // encrypted file opened without the key, or a plain file opened with a key.
+    // The tests use it to tell a broken file from a file that another program holds.
+    static final int NOT_A_DATABASE = 26;
+    // SQLite answers with these codes when another program holds the file at the same moment
+    private static final int BUSY = 5;
+    private static final int LOCKED = 6;
+
+    // The copy of the last broken file that was replaced by a new database, or null.
+    // The start of the game reads it once and tells the user.
+    private static File lastReplacedCopy;
+    // Hears about every broken file that is replaced, so the game can tell the user at once, or null
+    private static Consumer<File> replacedFileListener;
+
     // The address JDBC uses to open the database file
     private final String connectionAddress;
+    private final File databaseFile;
 
     /**
      * Opens the database in the given file. A missing file and a missing table are created.
@@ -47,8 +82,17 @@ public class QuestionDatabase {
         if (databaseFile == null) {
             throw new IllegalArgumentException("The question database needs a file.");
         }
+        this.databaseFile = databaseFile;
         this.connectionAddress = "jdbc:sqlite:" + databaseFile.getAbsolutePath();
-        createTablesIfMissing();
+        try {
+            createTablesIfMissing();
+        } catch (IllegalStateException notOpened) {
+            // A plain file of an older version cannot be read with the key, so we encrypt it and try again
+            if (!encryptOldPlainFile()) {
+                throw notOpened;
+            }
+            createTablesIfMissing();
+        }
     }
 
     /**
@@ -56,32 +100,125 @@ public class QuestionDatabase {
      * A file that is not a working database, for example after a crash while saving, is moved
      * away under a new name and a new database is created in its place, see AVL 3 in our SRS.
      * The caller then fills the new database with the questions that come with the game.
+     * A file that another program holds open is not broken, so it is never replaced.
      */
     public static QuestionDatabase openDefault() {
-        File databaseFile = DataFolder.getFile(DATABASE_FILE);
+        return openOrReplace(DataFolder.getFile(DATABASE_FILE));
+    }
+
+    /**
+     * Opens the database in this file, and replaces the file with a new database when it is broken.
+     * The tests call it with a file in their own folder.
+     */
+    static QuestionDatabase openOrReplace(File databaseFile) {
         try {
-            QuestionDatabase database = new QuestionDatabase(databaseFile);
-            // Reading once shows if the file really works
-            database.countQuestions();
-            return database;
-        } catch (IllegalStateException brokenFile) {
-            File keptCopy = DataFolder.getFile("questions-broken-" + System.currentTimeMillis() + ".db");
+            // Opening the file already reads all of it, so a broken file is found here
+            return new QuestionDatabase(databaseFile);
+        } catch (IllegalStateException notOpened) {
+            // Another program, for example DB Browser for SQLite, holds the file right now.
+            // The file is fine, so we only ask the user to close that program.
+            if (isHeldByAnotherProgram(notOpened)) {
+                throw new IllegalStateException("The question database is open in another program. "
+                        + "Please close that program and try again.", notOpened);
+            }
+            File keptCopy = new File(databaseFile.getParentFile(), "questions-broken-" + System.currentTimeMillis() + ".db");
             if (!databaseFile.renameTo(keptCopy)) {
                 throw new IllegalStateException("The question database is broken. Please close the game and delete "
-                        + databaseFile.getPath(), brokenFile);
+                        + databaseFile.getPath(), notOpened);
             }
-            return new QuestionDatabase(databaseFile);
+            QuestionDatabase newDatabase = new QuestionDatabase(databaseFile);
+            if (replacedFileListener != null) {
+                replacedFileListener.accept(keptCopy);
+            } else {
+                lastReplacedCopy = keptCopy;
+            }
+            return newDatabase;
         }
     }
 
-    // Every method gets a new connection here and closes it when it is done
-    Connection connect() throws SQLException {
-        return DriverManager.getConnection(connectionAddress);
+    /**
+     * The copy of the broken file that was replaced since the last call, or null when no file was replaced.
+     * Every replaced file is reported once.
+     */
+    public static File takeReplacedCopy() {
+        File copy = lastReplacedCopy;
+        lastReplacedCopy = null;
+        return copy;
     }
 
+    /**
+     * Sets who hears about every broken file that is replaced from now on. The game sets it once at the
+     * start, so a file that breaks while the game runs is reported at once too, and not only at the start.
+     */
+    public static void whenFileIsReplaced(Consumer<File> listener) {
+        replacedFileListener = listener;
+    }
+
+    // True when the error only means that another program holds the file at this moment
+    static boolean isHeldByAnotherProgram(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLException) {
+                // The last 8 bits are the main SQLite code, the rest only adds details
+                int code = ((SQLException) cause).getErrorCode() & 0xFF;
+                if (code == BUSY || code == LOCKED) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+
+    // Every method gets a new connection here and closes it when it is done.
+    // The connection gets the cipher and the key, so SQLite reads and writes the file encrypted.
+    Connection connect() throws SQLException {
+        Properties settings = cipherSettings();
+        settings.setProperty("key", DATABASE_KEY);
+        return DriverManager.getConnection(connectionAddress, settings);
+    }
+
+    // The cipher settings without the key
+    private static Properties cipherSettings() {
+        Properties settings = new Properties();
+        settings.setProperty("cipher", CIPHER);
+        settings.setProperty("legacy", CIPHER_VERSION);
+        return settings;
+    }
+
+    // Encrypts a plain database file of an older version of the game in its place.
+    // Returns true when the file was a plain database and is now encrypted, false for any other file.
+    private boolean encryptOldPlainFile() {
+        if (!databaseFile.isFile() || databaseFile.length() == 0) {
+            return false;
+        }
+        try (Connection connection = DriverManager.getConnection(connectionAddress, cipherSettings());
+             Statement statement = connection.createStatement()) {
+            // Reading the list of tables works only when the file is a plain database
+            statement.executeQuery("SELECT COUNT(*) FROM sqlite_master").close();
+            // rekey gives the plain file a key, so SQLite encrypts every page of it
+            statement.execute("PRAGMA rekey = '" + DATABASE_KEY + "'");
+            return true;
+        } catch (SQLException notPlain) {
+            // Another program holds the old file right now. The file is fine, so it must never
+            // count as broken, and the user only has to close that program.
+            if (isHeldByAnotherProgram(notPlain)) {
+                throw new IllegalStateException("The question database could not be opened.", notPlain);
+            }
+            return false;
+        }
+    }
+
+    // Creates the table when it is missing and checks the whole file in the same connection.
+    // Every connection costs the time of turning the key into the cipher key, so one is enough here.
     private void createTablesIfMissing() {
         try (Connection connection = connect(); Statement statement = connection.createStatement()) {
             statement.execute(CREATE_QUESTION_TABLE);
+            // The quick check reads every page of the file, so damage anywhere in it is found right away,
+            // also in the table of the administrator, see AVL 3
+            try (ResultSet check = statement.executeQuery("PRAGMA quick_check")) {
+                if (!check.next() || !"ok".equals(check.getString(1))) {
+                    throw new SQLException("The question database is damaged.");
+                }
+            }
         } catch (SQLException databaseError) {
             throw new IllegalStateException("The question database could not be opened.", databaseError);
         }
