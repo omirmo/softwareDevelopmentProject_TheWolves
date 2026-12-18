@@ -149,4 +149,13 @@ class QuestionManagerTest {
 
         assertThrows(IllegalArgumentException.class, () -> manager.deleteQuestion(firstQuestion.getId()));
     }
+
+    // QM14. A new database is filled with all 54 questions that come with the game
+    @Test
+    void newDatabaseGetsAllQuestionsOfTheGame() {
+        QuestionDatabase newDatabase = new QuestionDatabase(new File(testFolder, "new.db"));
+        newDatabase.fillWhenEmpty(QuestionBank.readInitialQuestions());
+
+        assertEquals(54, newDatabase.countQuestions());
+    }
 }
