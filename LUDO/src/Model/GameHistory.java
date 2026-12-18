@@ -30,8 +30,6 @@ public class GameHistory {
 
     // A mark at the very start of the file that tells Excel the file is UTF8, so Hebrew is shown right
     private static final String UTF8_MARK = "\uFEFF";
-    // The same mark as the three bytes that are really written in the file
-    private static final byte[] UTF8_MARK_BYTES = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
 
     private final File historyFile;
     // How many rows the last reading had to skip
@@ -109,13 +107,12 @@ public class GameHistory {
         // A text editor may save the last line without a line break at its end.
         // Then the new row must start on a new line, or it would be glued to the last game and both are lost.
         boolean needsLineBreak = !newFile && oldBytes[oldBytes.length - 1] != '\n';
-        // true means the row is added at the end and the old rows stay as they are
+        // A file with text gets the row at its end and the old rows stay as they are.
+        // A file with no text is written again from the start, so the header is always its first line.
         try (Writer writer = new BufferedWriter(new OutputStreamWriter(
-                new FileOutputStream(historyFile, true), StandardCharsets.UTF_8))) {
+                new FileOutputStream(historyFile, !newFile), StandardCharsets.UTF_8))) {
             if (newFile) {
-                // The mark is written only when the file does not have it already
-                String mark = oldBytes.length == 0 ? UTF8_MARK : "";
-                writer.write(mark + GameRecord.CSV_HEADER + "\r\n");
+                writer.write(UTF8_MARK + GameRecord.CSV_HEADER + "\r\n");
             } else if (needsLineBreak) {
                 writer.write("\r\n");
             }
@@ -140,9 +137,9 @@ public class GameHistory {
         }
     }
 
-    // A file has no text when it is empty or when it holds only the UTF8 mark
+    // A file has no text when it is empty, or when it holds only the UTF8 mark, spaces and empty lines
     private static boolean hasNoText(byte[] bytes) {
-        return bytes.length == 0 || Arrays.equals(bytes, UTF8_MARK_BYTES);
+        return new String(bytes, StandardCharsets.UTF_8).replace(UTF8_MARK, "").isBlank();
     }
 
     /**

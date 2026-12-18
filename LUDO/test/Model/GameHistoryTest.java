@@ -391,4 +391,13 @@ class GameHistoryTest {
         assertThrows(IllegalArgumentException.class,
                 () -> GameRecord.fromCsvRow("4,easy,10/12/2026;18:30:05,Dana,dana,,,00:10:00"));
     }
+
+    // GH41. A file that holds only an empty line gets the header of the template as its first line
+    @Test
+    void fileWithOnlyALineBreakGetsTheHeaderFirst() throws IOException {
+        Files.writeString(historyFile.toPath(), "\r\n", StandardCharsets.UTF_8);
+        saveGameOfDanaAndOmer();
+
+        assertEquals(UTF8_MARK + GameRecord.CSV_HEADER, fileLines().get(0));
+    }
 }
