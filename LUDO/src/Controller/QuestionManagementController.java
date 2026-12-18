@@ -1,6 +1,7 @@
 package Controller;
 
 import Model.Question;
+import Model.QuestionBank;
 import Model.QuestionDatabase;
 import Model.QuestionManager;
 import View.MainWindow;
@@ -34,7 +35,12 @@ public class QuestionManagementController {
      */
     public void open() {
         try {
-            questionManager = new QuestionManager(QuestionDatabase.openDefault());
+            QuestionDatabase database = QuestionDatabase.openDefault();
+            // A new database is filled with the questions of the game first, like before a game.
+            // Without this the administrator would see an empty list, and the first new question
+            // would stop the questions of the game from ever being saved, see FR ADMIN 2.
+            database.fillWhenEmpty(QuestionBank.readInitialQuestions());
+            questionManager = new QuestionManager(database);
             refreshList();
             mainWindow.showQuestionManagementScreen();
         } catch (IllegalStateException databaseProblem) {
