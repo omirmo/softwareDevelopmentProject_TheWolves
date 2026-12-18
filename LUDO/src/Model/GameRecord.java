@@ -3,6 +3,7 @@ package Model;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
+import java.time.format.ResolverStyle;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -20,8 +21,14 @@ public final class GameRecord {
     public static final String CSV_HEADER = "gameID,difficulty,timestamp(DD/MM/YYYY; HH:MM:SS),1st_place_name,"
             + "2nd_place_name,3rd_place_name,4rd_place_name,game_duration(HH:MM:SS)";
 
-    // The template writes the day, the month and the year with slashes, then the time of day
-    public static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy;HH:mm:ss");
+    // The template writes the day, the month and the year with slashes, then the time of day.
+    // STRICT refuses a day that does not exist, like the 31st of February, instead of quietly
+    // moving it to the last day of the month. The strict form needs uuuu for the year.
+    public static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("dd/MM/uuuu;HH:mm:ss")
+            .withResolverStyle(ResolverStyle.STRICT);
+
+    // Hours of two digits or more, then minutes and seconds from 00 to 59
+    private static final String DURATION_FORM = "\\d{2,}:[0-5]\\d:[0-5]\\d";
 
     private static final int COLUMN_COUNT = 8;
     private static final int MAX_PLACES = 4;
@@ -46,8 +53,10 @@ public final class GameRecord {
                 || rankedNicknames.size() > MAX_PLACES) {
             throw new IllegalArgumentException("A saved game has between 2 and 4 players.");
         }
-        if (duration == null || !duration.matches("\\d\\d:\\d\\d:\\d\\d")) {
-            throw new IllegalArgumentException("The game length must look like 01:05:04.");
+        // A game longer than 99 hours still gets saved, so the hours may have more digits
+        if (duration == null || !duration.matches(DURATION_FORM)) {
+            throw new IllegalArgumentException("The game length must look like 01:05:04, "
+                    + "with minutes and seconds below 60.");
         }
         this.gameId = gameId;
         this.level = level;

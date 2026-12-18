@@ -319,4 +319,41 @@ class GameHistoryTest {
     void signInTheMiddleOfNicknameIsFine() {
         assertEquals("Dana=1", new Player("Dana=1", PlayerColor.RED).getNickname());
     }
+
+    // GH32. A day that does not exist, like the 31st of February, is refused and not moved to the 28th
+    @Test
+    void dayThatDoesNotExistIsRefused() {
+        assertThrows(IllegalArgumentException.class,
+                () -> GameRecord.fromCsvRow("1,easy,31/02/2026;18:30:05,Dana,Omer,,,00:12:30"));
+    }
+
+    // GH33. The 29th of February of a leap year is a real day and is read as it is
+    @Test
+    void leapDayIsRead() {
+        GameRecord game = GameRecord.fromCsvRow("1,easy,29/02/2028;18:30:05,Dana,Omer,,,00:12:30");
+
+        assertEquals(LocalDateTime.of(2028, 2, 29, 18, 30, 5), game.getEndTime());
+    }
+
+    // GH34. A game length with 99 minutes is refused, because minutes go only up to 59
+    @Test
+    void gameLengthWithTooManyMinutesIsRefused() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new GameRecord(1, DifficultyLevel.EASY, endTime, List.of("Dana", "Omer"), "00:99:00"));
+    }
+
+    // GH35. A game length with 99 seconds is refused, because seconds go only up to 59
+    @Test
+    void gameLengthWithTooManySecondsIsRefused() {
+        assertThrows(IllegalArgumentException.class,
+                () -> new GameRecord(1, DifficultyLevel.EASY, endTime, List.of("Dana", "Omer"), "00:00:99"));
+    }
+
+    // GH36. A game of more than 99 hours is still saved and read back with its full length
+    @Test
+    void veryLongGameIsSavedAndRead() {
+        history.saveFinishedGame(DifficultyLevel.EASY, List.of(dana, omer), "100:00:00", endTime);
+
+        assertEquals("100:00:00", history.loadGames().get(0).getDuration());
+    }
 }
