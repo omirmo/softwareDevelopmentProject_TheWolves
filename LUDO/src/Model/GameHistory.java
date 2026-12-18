@@ -207,10 +207,16 @@ public class GameHistory {
         return highestId + 1;
     }
 
-    // All the lines of the file as they are written in it
+    // All the lines of the file as they are written in it. Bytes that are not UTF8, for example from an
+    // editor that saved the file in another code, become the replacement sign, so one bad row never hides
+    // the whole history. A row with that sign is then skipped as a broken row.
     private List<String> readLines() {
         try {
-            return Files.readAllLines(historyFile.toPath(), StandardCharsets.UTF_8);
+            String text = new String(Files.readAllBytes(historyFile.toPath()), StandardCharsets.UTF_8);
+            if (text.isEmpty()) {
+                return List.of();
+            }
+            return Arrays.asList(text.split("\\R"));
         } catch (IOException readError) {
             throw new IllegalStateException("The game history could not be read.", readError);
         }

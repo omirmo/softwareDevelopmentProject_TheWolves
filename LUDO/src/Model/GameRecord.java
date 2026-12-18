@@ -116,6 +116,19 @@ public final class GameRecord {
         return row.toString();
     }
 
+    // Java puts this sign where a byte of the file was not UTF8
+    private static final char UNREADABLE_SIGN = '\uFFFD';
+
+    // True when the list has this nickname, small and capital letters do not count
+    private static boolean containsIgnoringCase(List<String> nicknames, String nickname) {
+        for (String other : nicknames) {
+            if (other.equalsIgnoreCase(nickname)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /**
      * Reads one row of the history file. A row that does not follow the template throws an
      * IllegalArgumentException, so the history can skip it and still show the other games.
@@ -136,9 +149,18 @@ public final class GameRecord {
             List<String> nicknames = new ArrayList<>();
             for (int place = 0; place < MAX_PLACES; place++) {
                 String nickname = columns[3 + place].trim();
-                if (!nickname.isEmpty()) {
-                    nicknames.add(nickname);
+                if (nickname.isEmpty()) {
+                    continue;
                 }
+                // The places are filled from the first one, so a name after an empty place would move up.
+                // A name twice, or a sign of a byte that could not be read, is not a real game either.
+                if (nicknames.size() != place) {
+                    throw new IllegalArgumentException("A row has an empty place before a filled place.");
+                }
+                if (nickname.indexOf(UNREADABLE_SIGN) >= 0 || containsIgnoringCase(nicknames, nickname)) {
+                    throw new IllegalArgumentException("A row has a nickname that cannot be right.");
+                }
+                nicknames.add(nickname);
             }
             return new GameRecord(gameId, level, endTime, nicknames, columns[7].trim());
         } catch (DateTimeParseException wrongTime) {

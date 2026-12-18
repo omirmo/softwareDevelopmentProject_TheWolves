@@ -367,4 +367,28 @@ class GameHistoryTest {
 
         assertSame(noa, GameSession.standingOf(List.of(dana, omer, noa), List.of()).get(0));
     }
+
+    // GH38. A row with a byte that is not UTF8 is skipped, and the other games are still shown
+    @Test
+    void rowWithABadByteIsSkipped() throws IOException {
+        saveGameOfDanaAndOmer();
+        Files.write(historyFile.toPath(), new byte[] {'2', ',', 'e', 'a', 's', 'y', ',', (byte) 0xFF, '\r', '\n'},
+                StandardOpenOption.APPEND);
+
+        assertEquals(1, history.loadGames().size());
+    }
+
+    // GH39. A row with an empty place before a filled place is not a real game, so it is refused
+    @Test
+    void rowWithAGapInThePlacesIsRefused() {
+        assertThrows(IllegalArgumentException.class,
+                () -> GameRecord.fromCsvRow("4,easy,10/12/2026;18:30:05,Dana,,Noa,,00:10:00"));
+    }
+
+    // GH40. A row with the same nickname in two places is not a real game, so it is refused
+    @Test
+    void rowWithTheSameNicknameTwiceIsRefused() {
+        assertThrows(IllegalArgumentException.class,
+                () -> GameRecord.fromCsvRow("4,easy,10/12/2026;18:30:05,Dana,dana,,,00:10:00"));
+    }
 }
