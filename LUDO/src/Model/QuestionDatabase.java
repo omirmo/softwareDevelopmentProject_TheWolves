@@ -17,10 +17,11 @@ import java.util.function.Consumer;
  * The SQLite database that keeps the questions of the game.
  *
  * The database is one file, questions.db, inside the data folder of the game.
- * It has one table called questions with one row for every question.
- * The SQLite driver is the jar in the lib folder, and Java talks to it with JDBC.
+ * It has a table called questions with one row for every question, and AdminAccount keeps the
+ * password in a second table called admin.
+ * The SQLite driver is the jar sqlite-jdbc-crypt in the lib folder, and Java talks to it with JDBC.
  *
- * The whole file is encrypted, see SEC 3 in our SRS. Without the key the file looks like random
+ * The whole file is encrypted, see SEC 4 in our SRS. Without the key the file looks like random
  * bytes, so a program like DB Browser for SQLite cannot read it and cannot change the questions or
  * the administrator password inside it. A database file of an older version of the game is not
  * encrypted yet, so the first time it is opened it is encrypted in its place and keeps its questions.
@@ -57,7 +58,8 @@ public class QuestionDatabase {
     private static final String DATABASE_KEY = "Team Wolf Ludo questions 2026";
 
     // SQLite answers with this code when a file is not a database it can read, for example an
-    // encrypted file opened without the key, or a plain file opened with a key
+    // encrypted file opened without the key, or a plain file opened with a key.
+    // The tests use it to tell a broken file from a file that another program holds.
     static final int NOT_A_DATABASE = 26;
     // SQLite answers with these codes when another program holds the file at the same moment
     private static final int BUSY = 5;

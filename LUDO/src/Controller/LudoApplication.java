@@ -13,8 +13,9 @@ import java.util.Random;
 /**
  * The entry point of the application. Running the JAR starts here.
  *
- * Its only job is to create the window, the controllers and the source of random numbers,
- * and to connect them. It sits in the Controller package because connecting the Model and
+ * Its job is to create the window, the controllers and the source of random numbers,
+ * and to connect them. At the start it also makes sure the data folder exists and opens the
+ * question database once, so a damaged file is reported right away. It sits in the Controller package because connecting the Model and
  * the View is the job of a controller. Keeping all of this wiring in one place makes it easy
  * to see how the three parts fit together.
  */

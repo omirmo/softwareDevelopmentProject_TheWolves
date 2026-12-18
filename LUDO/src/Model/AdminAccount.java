@@ -21,14 +21,11 @@ import org.mindrot.jbcrypt.BCrypt;
  *
  * The password is kept in the table admin of the question database, in one row.
  * A new database gets the default password written below.
- * 
- * A salted hash keeps the password safe without saving the password itself
- * Before hashing we add a random text called a salt, so two equal passwords get different hashes
- * At login we hash the typed password with the same salt and compare it with the saved hash
  *
- * bcrypt is slow on purpose. One hash takes about a quarter of a second, so guessing millions of
- * passwords would take years, while one login still feels instant. The salt is kept inside the
- * bcrypt hash itself. Older versions of the game saved one fast SHA 256 hash instead. Such a hash
+ * bcrypt adds a random text called a salt before hashing, so two equal passwords get different
+ * hashes, and the salt is kept inside the bcrypt hash itself.
+ * bcrypt is slow on purpose. One hash takes about a quarter of a second, so guessing many
+ * passwords takes a very long time, while one login still feels instant. Older versions of the game saved one fast SHA 256 hash instead. Such a hash
  * still works once, and the first right login saves the password again as a bcrypt hash.
  *
  * bcrypt comes from the open source project jBCrypt by Damien Miller, thank you to its author.
