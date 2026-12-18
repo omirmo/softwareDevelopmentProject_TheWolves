@@ -110,10 +110,8 @@ public class QuestionDatabase {
      */
     static QuestionDatabase openOrReplace(File databaseFile) {
         try {
-            QuestionDatabase database = new QuestionDatabase(databaseFile);
-            // Reading once shows if the file really works
-            database.countQuestions();
-            return database;
+            // Opening the file already reads all of it, so a broken file is found here
+            return new QuestionDatabase(databaseFile);
         } catch (IllegalStateException notOpened) {
             // Another program, for example DB Browser for SQLite, holds the file right now.
             // The file is fine, so we only ask the user to close that program.
@@ -207,9 +205,18 @@ public class QuestionDatabase {
         }
     }
 
+    // Creates the table when it is missing and checks the whole file in the same connection.
+    // Every connection costs the time of turning the key into the cipher key, so one is enough here.
     private void createTablesIfMissing() {
         try (Connection connection = connect(); Statement statement = connection.createStatement()) {
             statement.execute(CREATE_QUESTION_TABLE);
+            // The quick check reads every page of the file, so damage anywhere in it is found right away,
+            // also in the table of the administrator, see AVL 3
+            try (ResultSet check = statement.executeQuery("PRAGMA quick_check")) {
+                if (!check.next() || !"ok".equals(check.getString(1))) {
+                    throw new SQLException("The question database is damaged.");
+                }
+            }
         } catch (SQLException databaseError) {
             throw new IllegalStateException("The question database could not be opened.", databaseError);
         }
