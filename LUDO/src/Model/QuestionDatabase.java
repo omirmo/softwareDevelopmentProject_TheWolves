@@ -58,6 +58,13 @@ public class QuestionDatabase {
     // SQLite answers with this code when a file is not a database it can read, for example an
     // encrypted file opened without the key, or a plain file opened with a key
     static final int NOT_A_DATABASE = 26;
+    // SQLite answers with these codes when another program holds the file at the same moment
+    private static final int BUSY = 5;
+    private static final int LOCKED = 6;
+
+    // The copy of the last broken file that was replaced by a new database, or null.
+    // The start of the game reads it once and tells the user.
+    private static File lastReplacedCopy;
 
     // The address JDBC uses to open the database file
     private final String connectionAddress;
@@ -88,22 +95,61 @@ public class QuestionDatabase {
      * A file that is not a working database, for example after a crash while saving, is moved
      * away under a new name and a new database is created in its place, see AVL 3 in our SRS.
      * The caller then fills the new database with the questions that come with the game.
+     * A file that another program holds open is not broken, so it is never replaced.
      */
     public static QuestionDatabase openDefault() {
-        File databaseFile = DataFolder.getFile(DATABASE_FILE);
+        return openOrReplace(DataFolder.getFile(DATABASE_FILE));
+    }
+
+    /**
+     * Opens the database in this file, and replaces the file with a new database when it is broken.
+     * The tests call it with a file in their own folder.
+     */
+    static QuestionDatabase openOrReplace(File databaseFile) {
         try {
             QuestionDatabase database = new QuestionDatabase(databaseFile);
             // Reading once shows if the file really works
             database.countQuestions();
             return database;
-        } catch (IllegalStateException brokenFile) {
-            File keptCopy = DataFolder.getFile("questions-broken-" + System.currentTimeMillis() + ".db");
+        } catch (IllegalStateException notOpened) {
+            // Another program, for example DB Browser for SQLite, holds the file right now.
+            // The file is fine, so we only ask the user to close that program.
+            if (isHeldByAnotherProgram(notOpened)) {
+                throw new IllegalStateException("The question database is open in another program. "
+                        + "Please close that program and try again.", notOpened);
+            }
+            File keptCopy = new File(databaseFile.getParentFile(), "questions-broken-" + System.currentTimeMillis() + ".db");
             if (!databaseFile.renameTo(keptCopy)) {
                 throw new IllegalStateException("The question database is broken. Please close the game and delete "
-                        + databaseFile.getPath(), brokenFile);
+                        + databaseFile.getPath(), notOpened);
             }
+            lastReplacedCopy = keptCopy;
             return new QuestionDatabase(databaseFile);
         }
+    }
+
+    /**
+     * The copy of the broken file that was replaced since the last call, or null when no file was replaced.
+     * Every replaced file is reported once.
+     */
+    public static File takeReplacedCopy() {
+        File copy = lastReplacedCopy;
+        lastReplacedCopy = null;
+        return copy;
+    }
+
+    // True when the error only means that another program holds the file at this moment
+    static boolean isHeldByAnotherProgram(Throwable error) {
+        for (Throwable cause = error; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLException) {
+                // The last 8 bits are the main SQLite code, the rest only adds details
+                int code = ((SQLException) cause).getErrorCode() & 0xFF;
+                if (code == BUSY || code == LOCKED) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     // Every method gets a new connection here and closes it when it is done.

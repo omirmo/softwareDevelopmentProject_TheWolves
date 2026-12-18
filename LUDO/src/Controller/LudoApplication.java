@@ -1,11 +1,13 @@
 package Controller;
 
 import Model.DataFolder;
+import Model.QuestionDatabase;
 import View.MainWindow;
 
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
+import java.io.File;
 import java.util.Random;
 
 /**
@@ -46,16 +48,39 @@ public final class LudoApplication {
 
         // An error that nobody expected shows a message and the game keeps running, see REL 1 in our SRS
         Thread.setDefaultUncaughtExceptionHandler((thread, error) -> showUnexpectedError(mainWindow, error));
-        checkDataFolder(mainWindow);
+        if (checkDataFolder(mainWindow)) {
+            checkQuestionDatabase(mainWindow);
+        }
     }
 
     // The question database and the history are saved in the data folder, so we make sure it exists
     // right at the start. When it cannot be created the player still sees the menu and a clear message.
-    private static void checkDataFolder(MainWindow mainWindow) {
+    // Returns true when the folder is ready.
+    private static boolean checkDataFolder(MainWindow mainWindow) {
         try {
             DataFolder.getFolder();
+            return true;
         } catch (IllegalStateException noFolder) {
             mainWindow.showErrorMessage(noFolder.getMessage());
+            return false;
+        }
+    }
+
+    // Opens the question database once at the start. A broken file, or a file that another program
+    // changed, is replaced by a new database. Then the administrator password is the default one again,
+    // so the user must hear about it right away and not find out by chance.
+    private static void checkQuestionDatabase(MainWindow mainWindow) {
+        try {
+            QuestionDatabase.openDefault();
+        } catch (IllegalStateException databaseProblem) {
+            mainWindow.showErrorMessage(databaseProblem.getMessage());
+            return;
+        }
+        File keptCopy = QuestionDatabase.takeReplacedCopy();
+        if (keptCopy != null) {
+            mainWindow.showErrorMessage("The question database was damaged or changed by another program, so the game "
+                    + "started a new one with the questions of the game. The administrator password is the default "
+                    + "password again. The old file was kept as " + keptCopy.getName() + ".");
         }
     }
 

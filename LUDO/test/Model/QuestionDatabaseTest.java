@@ -9,6 +9,7 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -17,6 +18,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
@@ -37,6 +39,8 @@ class QuestionDatabaseTest {
     @BeforeEach
     void chooseFile() {
         databaseFile = new File(testFolder, "questions.db");
+        // A replaced file of an earlier test must not be reported in this test
+        QuestionDatabase.takeReplacedCopy();
     }
 
     // A question of the easy level with four answers, the first answer is the right one
@@ -108,5 +112,61 @@ class QuestionDatabaseTest {
         new QuestionDatabase(databaseFile);
 
         assertNotEquals(PLAIN_SQLITE_START, fileStart());
+    }
+
+    // QD06. A file that is not a database at all is replaced by a new empty database
+    @Test
+    void brokenFileIsReplacedByAnEmptyDatabase() throws IOException {
+        Files.writeString(databaseFile.toPath(), "this is not a database, only some text");
+
+        assertEquals(0, QuestionDatabase.openOrReplace(databaseFile).countQuestions());
+    }
+
+    // QD07. The broken file is kept under a new name, so nothing is lost
+    @Test
+    void brokenFileIsKeptAsACopy() throws IOException {
+        Files.writeString(databaseFile.toPath(), "this is not a database, only some text");
+        QuestionDatabase.openOrReplace(databaseFile);
+
+        assertEquals("questions-broken-", QuestionDatabase.takeReplacedCopy().getName().substring(0, 17));
+    }
+
+    // QD08. A working file is never replaced
+    @Test
+    void workingFileIsNotReplaced() {
+        new QuestionDatabase(databaseFile).addQuestion(question("What is a review?"));
+        QuestionDatabase.openOrReplace(databaseFile);
+
+        assertNull(QuestionDatabase.takeReplacedCopy());
+    }
+
+    // QD09. The SQLite answer busy means another program holds the file
+    @Test
+    void busyAnswerMeansAnotherProgram() {
+        IllegalStateException error = new IllegalStateException("not opened", new SQLException("busy", null, 5));
+
+        assertEquals(true, QuestionDatabase.isHeldByAnotherProgram(error));
+    }
+
+    // QD10. The SQLite answer not a database means a broken file, not another program
+    @Test
+    void notADatabaseAnswerIsNotAnotherProgram() {
+        IllegalStateException error = new IllegalStateException("not opened",
+                new SQLException("not a database", null, QuestionDatabase.NOT_A_DATABASE));
+
+        assertEquals(false, QuestionDatabase.isHeldByAnotherProgram(error));
+    }
+
+    // QD11. While another program holds the file, opening it gives a message and does not replace it
+    @Test
+    void fileHeldByAnotherProgramIsNotReplaced() throws SQLException {
+        QuestionDatabase database = new QuestionDatabase(databaseFile);
+        database.addQuestion(question("What is a review?"));
+        try (Connection otherProgram = database.connect(); Statement statement = otherProgram.createStatement()) {
+            // An exclusive transaction keeps every other connection out until it ends
+            statement.execute("BEGIN EXCLUSIVE");
+
+            assertThrows(IllegalStateException.class, () -> QuestionDatabase.openOrReplace(databaseFile));
+        }
     }
 }
