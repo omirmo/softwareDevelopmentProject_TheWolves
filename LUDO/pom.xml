@@ -20,11 +20,13 @@
     </properties>
 
     <dependencies>
-        <!-- The database that keeps the questions -->
+        <!-- The database that keeps the questions, encrypted.
+             Open source SQLite JDBC driver with SQLite3 Multiple Ciphers by Guillaume Villena,
+             github.com/Willena/sqlite-jdbc-crypt, Apache License 2.0 -->
         <dependency>
-            <groupId>org.xerial</groupId>
+            <groupId>io.github.willena</groupId>
             <artifactId>sqlite-jdbc</artifactId>
-            <version>3.47.1.0</version>
+            <version>3.50.1.0</version>
         </dependency>
         <!-- The unit tests in the test folder and the suite that runs them all -->
         <dependency>

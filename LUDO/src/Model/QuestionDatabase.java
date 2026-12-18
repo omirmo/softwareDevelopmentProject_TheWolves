@@ -10,6 +10,7 @@ import java.sql.Statement;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Properties;
 
 /**
  * The SQLite database that keeps the questions of the game.
@@ -17,6 +18,17 @@ import java.util.Locale;
  * The database is one file, questions.db, inside the data folder of the game.
  * It has one table called questions with one row for every question.
  * The SQLite driver is the jar in the lib folder, and Java talks to it with JDBC.
+ *
+ * The whole file is encrypted, see SEC 3 in our SRS. Without the key the file looks like random
+ * bytes, so a program like DB Browser for SQLite cannot read it and cannot change the questions or
+ * the administrator password inside it. A database file of an older version of the game is not
+ * encrypted yet, so the first time it is opened it is encrypted in its place and keeps its questions.
+ *
+ * The encryption comes from two open source projects, thank you to their authors.
+ * SQLite JDBC with encryption by Guillaume Villena, github.com/Willena/sqlite-jdbc-crypt,
+ * Apache License 2.0. It is built on SQLite3 Multiple Ciphers by Ulrich Telle,
+ * github.com/utelle/SQLite3MultipleCiphers, MIT License.
+ * We use its SQLCipher mode, which encrypts every page of the file with AES 256.
  *
  * Every method opens its own connection and closes it at the end, so the file is never
  * left open and a crash cannot keep it locked.
@@ -37,8 +49,19 @@ public class QuestionDatabase {
             + "answer4 TEXT NOT NULL, "
             + "correct_answer INTEGER NOT NULL)";
 
+    // The cipher and the key of the file. The key is part of the game, so the encryption keeps other
+    // programs out, but someone who takes the JAR apart could still find the key, see the report.
+    private static final String CIPHER = "sqlcipher";
+    private static final String CIPHER_VERSION = "4";
+    private static final String DATABASE_KEY = "Team Wolf Ludo questions 2026";
+
+    // SQLite answers with this code when a file is not a database it can read, for example an
+    // encrypted file opened without the key, or a plain file opened with a key
+    static final int NOT_A_DATABASE = 26;
+
     // The address JDBC uses to open the database file
     private final String connectionAddress;
+    private final File databaseFile;
 
     /**
      * Opens the database in the given file. A missing file and a missing table are created.
@@ -47,8 +70,17 @@ public class QuestionDatabase {
         if (databaseFile == null) {
             throw new IllegalArgumentException("The question database needs a file.");
         }
+        this.databaseFile = databaseFile;
         this.connectionAddress = "jdbc:sqlite:" + databaseFile.getAbsolutePath();
-        createTablesIfMissing();
+        try {
+            createTablesIfMissing();
+        } catch (IllegalStateException notOpened) {
+            // A plain file of an older version cannot be read with the key, so we encrypt it and try again
+            if (!encryptOldPlainFile()) {
+                throw notOpened;
+            }
+            createTablesIfMissing();
+        }
     }
 
     /**
@@ -74,9 +106,38 @@ public class QuestionDatabase {
         }
     }
 
-    // Every method gets a new connection here and closes it when it is done
+    // Every method gets a new connection here and closes it when it is done.
+    // The connection gets the cipher and the key, so SQLite reads and writes the file encrypted.
     Connection connect() throws SQLException {
-        return DriverManager.getConnection(connectionAddress);
+        Properties settings = cipherSettings();
+        settings.setProperty("key", DATABASE_KEY);
+        return DriverManager.getConnection(connectionAddress, settings);
+    }
+
+    // The cipher settings without the key
+    private static Properties cipherSettings() {
+        Properties settings = new Properties();
+        settings.setProperty("cipher", CIPHER);
+        settings.setProperty("legacy", CIPHER_VERSION);
+        return settings;
+    }
+
+    // Encrypts a plain database file of an older version of the game in its place.
+    // Returns true when the file was a plain database and is now encrypted, false for any other file.
+    private boolean encryptOldPlainFile() {
+        if (!databaseFile.isFile() || databaseFile.length() == 0) {
+            return false;
+        }
+        try (Connection connection = DriverManager.getConnection(connectionAddress, cipherSettings());
+             Statement statement = connection.createStatement()) {
+            // Reading the list of tables works only when the file is a plain database
+            statement.executeQuery("SELECT COUNT(*) FROM sqlite_master").close();
+            // rekey gives the plain file a key, so SQLite encrypts every page of it
+            statement.execute("PRAGMA rekey = '" + DATABASE_KEY + "'");
+            return true;
+        } catch (SQLException notPlain) {
+            return false;
+        }
     }
 
     private void createTablesIfMissing() {
