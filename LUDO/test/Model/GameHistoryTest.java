@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 /**
  * Unit tests of GameHistory, the CSV file that keeps every finished game.
@@ -355,5 +356,15 @@ class GameHistoryTest {
         history.saveFinishedGame(DifficultyLevel.EASY, List.of(dana, omer), "100:00:00", endTime);
 
         assertEquals("100:00:00", history.loadGames().get(0).getDuration());
+    }
+
+    // GH37. When a game is stopped, the player whose pieces got further gets the better place
+    @Test
+    void stoppedGameGivesTheFirstPlaceToTheFurthestPlayer() {
+        GamePiece pieceOfNoa = noa.getPieces().get(0);
+        pieceOfNoa.moveFromCastleToStartTile();
+        pieceOfNoa.moveForwardOnRoute(5);
+
+        assertSame(noa, GameSession.standingOf(List.of(dana, omer, noa), List.of()).get(0));
     }
 }

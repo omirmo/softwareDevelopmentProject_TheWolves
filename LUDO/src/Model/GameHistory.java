@@ -88,7 +88,8 @@ public class GameHistory {
     }
 
     /**
-     * Saves a finished game as a new row and returns it. The new game gets the next free id.
+     * Saves a game as a new row and returns it, a game played to the end or a game that was stopped.
+     * The new game gets the next free id.
      * A missing file is created first with the header row of the template, see AVL 3.
      */
     public GameRecord saveFinishedGame(DifficultyLevel level, List<Player> ranking, String duration,

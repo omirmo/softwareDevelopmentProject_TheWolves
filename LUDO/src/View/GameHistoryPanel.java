@@ -81,7 +81,7 @@ public class GameHistoryPanel extends JPanel {
         historyTable.setRowHeight(24);
         historyTable.getColumnModel().getColumn(0).setMaxWidth(60);
         historyTable.setRowSorter(createSorter());
-        JLabel emptyLabel = new JLabel("No games yet. A game is saved here when it is played to the end.",
+        JLabel emptyLabel = new JLabel("No games yet. A game is saved here when it ends or when it is stopped.",
                 JLabel.CENTER);
         emptyLabel.setFont(emptyLabel.getFont().deriveFont(18f));
         middle.add(new JScrollPane(historyTable), TABLE_CARD);

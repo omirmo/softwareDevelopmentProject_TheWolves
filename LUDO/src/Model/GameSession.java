@@ -1,6 +1,7 @@
 package Model;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -215,6 +216,42 @@ public class GameSession {
      */
     public List<Player> getRanking() {
         return List.copyOf(ranking);
+    }
+
+    /**
+     * The places of the players right now, used when a game is stopped before its end.
+     * The players who finished come first in their order. The others follow by how many pieces they
+     * finished and then by how far their pieces got on the route, so the row in the history shows
+     * the game up to the point where it was stopped.
+     */
+    public List<Player> getStandingNow() {
+        return standingOf(players, ranking);
+    }
+
+    // The places of these players when the given ones already finished, in their finishing order
+    static List<Player> standingOf(List<Player> players, List<Player> finished) {
+        List<Player> standing = new ArrayList<>(finished);
+        List<Player> stillPlaying = new ArrayList<>();
+        for (Player player : players) {
+            if (!finished.contains(player)) {
+                stillPlaying.add(player);
+            }
+        }
+        stillPlaying.sort(Comparator.comparingInt(Player::countFinishedPieces)
+                .thenComparingInt(GameSession::stepsOnTheRoute).reversed());
+        standing.addAll(stillPlaying);
+        return List.copyOf(standing);
+    }
+
+    // How far all the pieces of a player got on the route together, a piece in the castle counts 0
+    private static int stepsOnTheRoute(Player player) {
+        int steps = 0;
+        for (GamePiece piece : player.getPieces()) {
+            if (piece.isOnBoard()) {
+                steps += piece.getRoutePosition();
+            }
+        }
+        return steps;
     }
 
     public boolean isGameOver() {
