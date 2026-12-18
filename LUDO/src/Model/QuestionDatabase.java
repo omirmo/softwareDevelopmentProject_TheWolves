@@ -182,6 +182,11 @@ public class QuestionDatabase {
             statement.execute("PRAGMA rekey = '" + DATABASE_KEY + "'");
             return true;
         } catch (SQLException notPlain) {
+            // Another program holds the old file right now. The file is fine, so it must never
+            // count as broken, and the user only has to close that program.
+            if (isHeldByAnotherProgram(notPlain)) {
+                throw new IllegalStateException("The question database could not be opened.", notPlain);
+            }
             return false;
         }
     }

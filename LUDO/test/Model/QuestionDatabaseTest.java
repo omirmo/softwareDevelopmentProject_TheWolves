@@ -169,4 +169,26 @@ class QuestionDatabaseTest {
             assertThrows(IllegalStateException.class, () -> QuestionDatabase.openOrReplace(databaseFile));
         }
     }
+
+    // QD12. An old plain file that another program is reading is not taken for a broken file, the user is
+    // asked to close that program
+    @Test
+    void oldPlainFileReadByAnotherProgramIsNotBroken() throws SQLException {
+        makeOldPlainFile();
+        String message = null;
+        try (Connection otherProgram = DriverManager.getConnection("jdbc:sqlite:" + databaseFile.getAbsolutePath());
+             Statement statement = otherProgram.createStatement()) {
+            // A reading transaction keeps the file shared, so nobody can change it until it ends
+            statement.execute("BEGIN");
+            statement.executeQuery("SELECT COUNT(*) FROM questions").close();
+            try {
+                QuestionDatabase.openOrReplace(databaseFile);
+            } catch (IllegalStateException problem) {
+                message = problem.getMessage();
+            }
+        }
+
+        assertEquals("The question database is open in another program. Please close that program and try again.",
+                message);
+    }
 }
