@@ -1,6 +1,8 @@
 package Model;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * One multiple choice question of the question bank.
@@ -33,15 +35,22 @@ public final class Question {
         if (options == null || options.size() != OPTION_COUNT) {
             throw new IllegalArgumentException("A question must have exactly " + OPTION_COUNT + " answers.");
         }
+        // The answers are kept without spaces at their ends, like the question text
+        List<String> trimmedOptions = new ArrayList<>();
+        List<String> comparedOptions = new ArrayList<>();
         for (int index = 0; index < OPTION_COUNT; index++) {
             String option = options.get(index);
             if (option == null || option.isBlank()) {
                 throw new IllegalArgumentException("Every one of the four answers needs a text.");
             }
-            // Two equal answers would make the question unfair, so every answer must be different
-            if (options.subList(0, index).contains(option)) {
+            // Two equal answers would make the question unfair, so every answer must be different.
+            // Paris and paris, or New York with one space and with two spaces, are the same answer.
+            String compared = comparableText(option);
+            if (comparedOptions.contains(compared)) {
                 throw new IllegalArgumentException("The question has the same answer twice.");
             }
+            comparedOptions.add(compared);
+            trimmedOptions.add(option.trim());
         }
         if (correctOptionIndex < 0 || correctOptionIndex >= OPTION_COUNT) {
             throw new IllegalArgumentException("One of the four answers must be marked as correct.");
@@ -51,12 +60,21 @@ public final class Question {
         }
         this.id = id;
         this.text = text.trim();
-        this.options = List.copyOf(options);
+        this.options = List.copyOf(trimmedOptions);
         this.correctOptionIndex = correctOptionIndex;
         this.difficulty = difficulty;
     }
 
-    
+    /**
+     * The text the way the checks for repeats see it. Capital letters, spaces at the ends, two spaces
+     * in a row and a space before a question mark or a period do not make two texts different.
+     */
+    public static String comparableText(String text) {
+        String oneSpace = text.trim().replaceAll("\\s+", " ");
+        String noSpaceBeforeSign = oneSpace.replaceAll(" ([?.!,])", "$1");
+        return noSpaceBeforeSign.toLowerCase(Locale.ROOT);
+    }
+
     // getters and toString:
     public int getId() {
         return id;

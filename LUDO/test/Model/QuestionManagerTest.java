@@ -4,11 +4,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import Model.Question;
-import Model.QuestionDatabase;
-import Model.QuestionDifficulty;
-import Model.QuestionManager;
-
 import java.io.File;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -16,6 +11,7 @@ import java.sql.Statement;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
  * Unit tests of the rules of the question management, in Question, QuestionManager and the
@@ -51,6 +47,67 @@ class QuestionManagerTest {
         }
     }
 
+    // QM01. Two answers that differ only by capital letters are the same answer, so the question is refused
+    @Test
+    void answersDifferingByCapitalsAreRefused() {
+        assertThrows(IllegalArgumentException.class, () -> new Question(0, "Which city is in France?",
+                List.of("Paris", "paris", "Rome", "Oslo"), 0, QuestionDifficulty.EASY));
+    }
+
+    // QM02. Two answers that differ only by a second space are the same answer, so the question is refused
+    @Test
+    void answersDifferingBySpacesAreRefused() {
+        assertThrows(IllegalArgumentException.class, () -> new Question(0, "Which city is in the USA?",
+                List.of("New York", "New  York", "Rome", "Oslo"), 0, QuestionDifficulty.EASY));
+    }
+
+    // QM03. Spaces at the ends of an answer are removed before it is saved
+    @Test
+    void spacesAroundAnAnswerAreRemoved() {
+        Question question = new Question(0, "Which city is in Italy?", List.of(" Rome ", "Paris", "Oslo", "Bern"),
+                0, QuestionDifficulty.EASY);
+
+        assertEquals("Rome", question.getOptions().get(0));
+    }
+
+    // QM04. The same question text in other capital letters is refused
+    @Test
+    void sameTextInCapitalsIsRefused() {
+        assertThrows(IllegalArgumentException.class,
+                () -> manager.addQuestion("WHAT DOES MVC STAND FOR?", ANSWERS, 0, QuestionDifficulty.MEDIUM));
+    }
+
+    // QM05. The same question text with two spaces between words is refused
+    @Test
+    void sameTextWithTwoSpacesIsRefused() {
+        assertThrows(IllegalArgumentException.class,
+                () -> manager.addQuestion("What does  MVC stand for?", ANSWERS, 0, QuestionDifficulty.MEDIUM));
+    }
+
+    // QM06. The same question text with a space before the question mark is refused
+    @Test
+    void sameTextWithSpaceBeforeQuestionMarkIsRefused() {
+        assertThrows(IllegalArgumentException.class,
+                () -> manager.addQuestion("What does MVC stand for ?", ANSWERS, 0, QuestionDifficulty.MEDIUM));
+    }
+
+    // QM07. A question with a new text is saved
+    @Test
+    void newTextIsSaved() {
+        manager.addQuestion("What does SRS stand for?", ANSWERS, 0, QuestionDifficulty.MEDIUM);
+
+        assertEquals(2, database.countQuestions());
+    }
+
+    // QM08. A question may keep its own text when it is edited
+    @Test
+    void questionMayKeepItsOwnText() {
+        Question changed = manager.updateQuestion(firstQuestion.getId(), "What does MVC stand for?", ANSWERS, 1,
+                QuestionDifficulty.EASY);
+
+        assertEquals(1, changed.getCorrectOptionIndex());
+    }
+
     // QM09. A row with a correct answer of 7 is skipped, and the good question is still read
     @Test
     void brokenRowIsSkipped() throws SQLException {
@@ -74,5 +131,22 @@ class QuestionManagerTest {
         writeRow("hard ", "A question with a careless level", 1);
 
         assertEquals(QuestionDifficulty.HARD, database.loadAllQuestions().get(1).getDifficulty());
+    }
+
+    // QM12. The only easy question cannot move to another level
+    @Test
+    void lastQuestionOfALevelCannotMove() {
+        assertThrows(IllegalArgumentException.class, () -> manager.updateQuestion(firstQuestion.getId(),
+                "What does MVC stand for?", ANSWERS, 0, QuestionDifficulty.HARD));
+    }
+
+    // QM13. A bank of only 30 questions cannot lose one more
+    @Test
+    void bankKeepsAtLeast30Questions() {
+        for (int number = 2; number <= QuestionManager.MIN_QUESTIONS; number++) {
+            manager.addQuestion("Question number " + number + "?", ANSWERS, 0, QuestionDifficulty.values()[number % 3]);
+        }
+
+        assertThrows(IllegalArgumentException.class, () -> manager.deleteQuestion(firstQuestion.getId()));
     }
 }
