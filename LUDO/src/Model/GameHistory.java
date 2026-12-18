@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -29,6 +30,8 @@ public class GameHistory {
 
     // A mark at the very start of the file that tells Excel the file is UTF8, so Hebrew is shown right
     private static final String UTF8_MARK = "\uFEFF";
+    // The same mark as the three bytes that are really written in the file
+    private static final byte[] UTF8_MARK_BYTES = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
 
     private final File historyFile;
     // How many rows the last reading had to skip
@@ -103,13 +106,22 @@ public class GameHistory {
             nicknames.add(player.getNickname());
         }
         GameRecord record = new GameRecord(findNextGameId(), level, endTime, nicknames, duration);
-        // An empty file needs the header too, for example after someone cleared it in a text editor
-        boolean newFile = !historyFile.exists() || historyFile.length() == 0;
+        byte[] oldBytes = readOldBytes();
+        // A file with no text needs the header too, for example after someone cleared it in a text editor.
+        // Some editors leave only the UTF8 mark in a cleared file, so that file has no text either.
+        boolean newFile = hasNoText(oldBytes);
+        // A text editor may save the last line without a line break at its end.
+        // Then the new row must start on a new line, or it would be glued to the last game and both are lost.
+        boolean needsLineBreak = !newFile && oldBytes[oldBytes.length - 1] != '\n';
         // true means the row is added at the end and the old rows stay as they are
         try (Writer writer = new BufferedWriter(new OutputStreamWriter(
                 new FileOutputStream(historyFile, true), StandardCharsets.UTF_8))) {
             if (newFile) {
-                writer.write(UTF8_MARK + GameRecord.CSV_HEADER + "\r\n");
+                // The mark is written only when the file does not have it already
+                String mark = oldBytes.length == 0 ? UTF8_MARK : "";
+                writer.write(mark + GameRecord.CSV_HEADER + "\r\n");
+            } else if (needsLineBreak) {
+                writer.write("\r\n");
             }
             writer.write(record.toCsvRow() + "\r\n");
         } catch (IOException saveError) {
@@ -117,6 +129,24 @@ public class GameHistory {
                     + "Maybe the file is open in another program.", saveError);
         }
         return record;
+    }
+
+    // The bytes the file has now, or no bytes when there is no file yet
+    private byte[] readOldBytes() {
+        if (!historyFile.exists()) {
+            return new byte[0];
+        }
+        try {
+            return Files.readAllBytes(historyFile.toPath());
+        } catch (IOException readError) {
+            throw new IllegalStateException("The game could not be saved in the history. "
+                    + "Maybe the file is open in another program.", readError);
+        }
+    }
+
+    // A file has no text when it is empty or when it holds only the UTF8 mark
+    private static boolean hasNoText(byte[] bytes) {
+        return bytes.length == 0 || Arrays.equals(bytes, UTF8_MARK_BYTES);
     }
 
     /**

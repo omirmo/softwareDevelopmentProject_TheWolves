@@ -33,6 +33,9 @@ class GameHistoryTest {
     private final Player noa = new Player("Noa", PlayerColor.GREEN);
     // A fixed end time, so the expected rows are always the same
     private final LocalDateTime endTime = LocalDateTime.of(2026, 12, 10, 18, 30, 5);
+    // The UTF8 mark at the start of the file, as one character and as the three bytes in the file
+    private static final String UTF8_MARK = String.valueOf((char) 0xFEFF);
+    private static final byte[] UTF8_MARK_BYTES = {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF};
 
     @BeforeEach
     void createHistory() {
@@ -48,6 +51,12 @@ class GameHistoryTest {
     // Saves a game of two players, so a test can start from a history with one game
     private GameRecord saveGameOfDanaAndOmer() {
         return history.saveFinishedGame(DifficultyLevel.EASY, List.of(dana, omer), "00:12:30", endTime);
+    }
+
+    // Saves the file again without the line break at the end of its last line, the way some editors do
+    private void removeLastLineBreak() throws IOException {
+        String text = Files.readString(historyFile.toPath(), StandardCharsets.UTF_8);
+        Files.writeString(historyFile.toPath(), text.stripTrailing(), StandardCharsets.UTF_8);
     }
 
     // Saves a good game, a broken row and another good game
@@ -91,7 +100,7 @@ class GameHistoryTest {
     void newFileStartsWithTheHeaderOfTheTemplate() throws IOException {
         saveGameOfDanaAndOmer();
 
-        assertEquals("﻿" + GameRecord.CSV_HEADER, fileLines().get(0));
+        assertEquals(UTF8_MARK + GameRecord.CSV_HEADER, fileLines().get(0));
     }
 
     // GH05. A second game gets the next id, 2
@@ -150,7 +159,7 @@ class GameHistoryTest {
     // GH11. A Hebrew nickname is saved in UTF8 and read back exactly as it was typed
     @Test
     void hebrewNicknameIsKeptExactly() {
-        // The letters of the Hebrew name Dana, written as unicode escapes
+        // The Hebrew name Dana, the file keeps it in UTF8
         Player hebrewDana = new Player("דנה", PlayerColor.YELLOW);
         history.saveFinishedGame(DifficultyLevel.EASY, List.of(hebrewDana, omer), "00:10:00", endTime);
 
@@ -212,7 +221,7 @@ class GameHistoryTest {
 
         saveGameOfDanaAndOmer();
 
-        assertEquals("﻿" + GameRecord.CSV_HEADER, fileLines().get(0));
+        assertEquals(UTF8_MARK + GameRecord.CSV_HEADER, fileLines().get(0));
     }
 
     // GH21. The game saved into the empty file is read back as a game, not skipped as a header
@@ -223,5 +232,48 @@ class GameHistoryTest {
         saveGameOfDanaAndOmer();
 
         assertEquals(1, history.loadGames().size());
+    }
+
+    // GH22. A game saved after a last line without a line break is not glued to that line
+    @Test
+    void lastLineWithoutLineBreakKeepsBothGames() throws IOException {
+        saveGameOfDanaAndOmer();
+        removeLastLineBreak();
+
+        saveGameOfDanaAndOmer();
+
+        assertEquals(2, history.loadGames().size());
+    }
+
+    // GH23. After a last line without a line break no row is broken
+    @Test
+    void lastLineWithoutLineBreakSkipsNoRows() throws IOException {
+        saveGameOfDanaAndOmer();
+        removeLastLineBreak();
+        saveGameOfDanaAndOmer();
+
+        history.loadGames();
+
+        assertEquals(0, history.getSkippedRowCount());
+    }
+
+    // GH24. A file that holds only the UTF8 mark keeps the first game that is saved into it
+    @Test
+    void fileWithOnlyTheMarkKeepsTheFirstGame() throws IOException {
+        Files.write(historyFile.toPath(), UTF8_MARK_BYTES);
+
+        saveGameOfDanaAndOmer();
+
+        assertEquals(1, history.loadGames().size());
+    }
+
+    // GH25. A file that holds only the UTF8 mark gets the header with one mark and not two
+    @Test
+    void fileWithOnlyTheMarkGetsOneMark() throws IOException {
+        Files.write(historyFile.toPath(), UTF8_MARK_BYTES);
+
+        saveGameOfDanaAndOmer();
+
+        assertEquals(UTF8_MARK + GameRecord.CSV_HEADER, fileLines().get(0));
     }
 }
