@@ -25,6 +25,8 @@ public class QuestionDatabase {
 
     public static final String DATABASE_FILE = "questions.db";
 
+    // The game had 48 questions before the six questions on architectures were added
+    private static final int QUESTIONS_OF_THE_FIRST_VERSION = 48;
     // How many rows the last reading skipped because they were not valid questions
     private int skippedRowCount = 0;
 
@@ -164,11 +166,13 @@ public class QuestionDatabase {
 
     /**
      * Fills an empty database with the questions that come with the game.
-     * A database that already has questions is left as it is, so the changes of the administrator stay.
+     * A database that already has questions keeps the changes of the administrator. It only gets the
+     * questions that were added to the game after the version that made it, see addLaterQuestions.
      * All the questions are saved together, so a failure in the middle saves none of them.
      */
     public void fillWhenEmpty(List<Question> initialQuestions) {
         if (countQuestions() > 0) {
+            addLaterQuestions(initialQuestions);
             return;
         }
         try (Connection connection = connect()) {
@@ -177,6 +181,7 @@ public class QuestionDatabase {
                 for (Question question : initialQuestions) {
                     insertQuestion(connection, question);
                 }
+                saveReceivedCount(connection, initialQuestions.size());
                 connection.commit();
             } catch (SQLException saveError) {
                 connection.rollback();
@@ -184,6 +189,82 @@ public class QuestionDatabase {
             }
         } catch (SQLException databaseError) {
             throw new IllegalStateException("The first questions could not be saved in the database.", databaseError);
+        }
+    }
+
+    /**
+     * A database of an older version of the game got only the questions the game had then.
+     * The questions that were added to the game later are added once, unless a question with the
+     * same text is already there. The file then remembers how many questions of the game it got,
+     * so a question that the administrator deletes later never comes back.
+     */
+    private void addLaterQuestions(List<Question> initialQuestions) {
+        try (Connection connection = connect()) {
+            List<String> textsInDatabase = readComparableTexts(connection);
+            int received = Math.min(readReceivedCount(connection), initialQuestions.size());
+            // A file of an older version has 0 there. It got the first 48 questions, unless the question
+            // management made it before any game was played, then it never got the questions of the game.
+            if (received == 0 && hasAnyOf(textsInDatabase, initialQuestions)) {
+                received = Math.min(QUESTIONS_OF_THE_FIRST_VERSION, initialQuestions.size());
+            }
+            if (received == initialQuestions.size()) {
+                return;
+            }
+            connection.setAutoCommit(false);
+            try {
+                for (Question question : initialQuestions.subList(received, initialQuestions.size())) {
+                    if (!textsInDatabase.contains(Question.comparableText(question.getText()))) {
+                        insertQuestion(connection, question);
+                    }
+                }
+                saveReceivedCount(connection, initialQuestions.size());
+                connection.commit();
+            } catch (SQLException saveError) {
+                connection.rollback();
+                throw saveError;
+            }
+        } catch (SQLException databaseError) {
+            throw new IllegalStateException("The new questions of the game could not be saved in the database.",
+                    databaseError);
+        }
+    }
+
+    // The texts of all the questions in the file, the way the checks for repeats see them
+    private static List<String> readComparableTexts(Connection connection) throws SQLException {
+        List<String> texts = new ArrayList<>();
+        try (Statement statement = connection.createStatement();
+             ResultSet rows = statement.executeQuery("SELECT text FROM questions")) {
+            while (rows.next()) {
+                texts.add(Question.comparableText(rows.getString(1)));
+            }
+        }
+        return texts;
+    }
+
+    // True when one of the first questions of the game is in the file
+    private static boolean hasAnyOf(List<String> textsInDatabase, List<Question> initialQuestions) {
+        int firstCount = Math.min(QUESTIONS_OF_THE_FIRST_VERSION, initialQuestions.size());
+        for (Question question : initialQuestions.subList(0, firstCount)) {
+            if (textsInDatabase.contains(Question.comparableText(question.getText()))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // How many questions of the game this file got. SQLite keeps the number inside the file as its
+    // user version, and a file of an older version of the game has 0 there.
+    private static int readReceivedCount(Connection connection) throws SQLException {
+        try (Statement statement = connection.createStatement();
+             ResultSet result = statement.executeQuery("PRAGMA user_version")) {
+            return result.next() ? result.getInt(1) : 0;
+        }
+    }
+
+    // Remembers in the file how many questions of the game it got
+    private static void saveReceivedCount(Connection connection, int count) throws SQLException {
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("PRAGMA user_version = " + count);
         }
     }
 

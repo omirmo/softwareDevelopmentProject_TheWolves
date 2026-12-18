@@ -158,4 +158,49 @@ class QuestionManagerTest {
 
         assertEquals(54, newDatabase.countQuestions());
     }
+
+    // QM15. A database of an older version of the game got the first 48 questions, so it gets the six newer ones once,
+    // and a first question that the administrator deleted there stays deleted
+    @Test
+    void olderDatabaseGetsTheNewerQuestions() throws SQLException {
+        QuestionDatabase olderDatabase = new QuestionDatabase(new File(testFolder, "older.db"));
+        olderDatabase.fillWhenEmpty(QuestionBank.readInitialQuestions().subList(0, 48));
+        olderDatabase.deleteQuestion(olderDatabase.loadAllQuestions().get(0).getId());
+        markAsOlderVersion(olderDatabase);
+
+        olderDatabase.fillWhenEmpty(QuestionBank.readInitialQuestions());
+
+        assertEquals(53, olderDatabase.countQuestions());
+    }
+
+    // QM16. A question of the game that the administrator deleted does not come back when the game starts again
+    @Test
+    void deletedQuestionOfTheGameStaysDeleted() {
+        QuestionDatabase newDatabase = new QuestionDatabase(new File(testFolder, "new.db"));
+        newDatabase.fillWhenEmpty(QuestionBank.readInitialQuestions());
+        newDatabase.deleteQuestion(newDatabase.loadAllQuestions().get(53).getId());
+
+        newDatabase.fillWhenEmpty(QuestionBank.readInitialQuestions());
+
+        assertEquals(53, newDatabase.countQuestions());
+    }
+
+    // QM17. A database that the question management of an older version made before any game got no
+    // questions of the game, so it gets all of them next to the question of the administrator
+    @Test
+    void olderDatabaseWithoutTheQuestionsOfTheGameGetsAllOfThem() {
+        QuestionDatabase adminFirst = new QuestionDatabase(new File(testFolder, "admin-first.db"));
+        new QuestionManager(adminFirst).addQuestion("Which pattern do the surprises of our game use?",
+                List.of("Strategy", "Singleton", "Builder", "Adapter"), 0, QuestionDifficulty.EASY);
+        adminFirst.fillWhenEmpty(QuestionBank.readInitialQuestions());
+
+        assertEquals(55, adminFirst.countQuestions());
+    }
+
+    // Writes 0 as the user version of the file, like a database of the game before this version
+    private static void markAsOlderVersion(QuestionDatabase database) throws SQLException {
+        try (Connection connection = database.connect(); Statement statement = connection.createStatement()) {
+            statement.execute("PRAGMA user_version = 0");
+        }
+    }
 }
