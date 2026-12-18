@@ -278,4 +278,21 @@ class AdminAccountTest {
 
         assertEquals("$2a$", storedHash().substring(0, 4));
     }
+
+    // AA29. A right password starts the count of wrong tries again, also after the game was closed
+    @Test
+    void rightPasswordClearsTheWrongTriesForTheNextStart() {
+        typeWrongPassword(2);
+        account.tryLogin(AdminAccount.DEFAULT_PASSWORD, START);
+        AdminAccount afterRestart = new AdminAccount(database);
+        afterRestart.tryLogin("wrongpass", START);
+
+        assertEquals(false, afterRestart.isLocked(START));
+    }
+
+    // AA30. A new password with an invisible zero width space is refused
+    @Test
+    void newPasswordWithAnInvisibleSignIsRefused() {
+        assertThrows(IllegalArgumentException.class, () -> account.changePassword("wolfpack\u200B2027"));
+    }
 }

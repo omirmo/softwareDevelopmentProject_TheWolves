@@ -120,8 +120,9 @@ public class AdminAccount {
      * Replaces the password with a new one. A new password needs at least 8 characters, no spaces,
      * and it cannot be the default password. A password that breaks a rule is not saved and the
      * message says which rule it broke.
-     * Every kind of space counts, a tab and the wide spaces of a word processor too, because the
-     * user cannot see them and would not be able to type the password again.
+     * Every kind of space counts, a tab and the wide spaces of a word processor too, and so do the
+     * invisible signs like a zero width space, because the user cannot see them and would not be able
+     * to type the password again.
      * The default password in capital letters is still the default password.
      */
     public void changePassword(String newPassword) {
@@ -137,11 +138,13 @@ public class AdminAccount {
         savePassword(newPassword);
     }
 
-    // True when the text has a space of any kind, a tab or a new line
+    // True when the text has a space of any kind, a tab, a new line or an invisible sign.
+    // A zero width space and the UTF8 mark are invisible signs of the kind Java calls FORMAT.
     private static boolean hasAnySpace(String text) {
         for (int i = 0; i < text.length(); i++) {
             char letter = text.charAt(i);
-            if (Character.isWhitespace(letter) || Character.isSpaceChar(letter)) {
+            if (Character.isWhitespace(letter) || Character.isSpaceChar(letter)
+                    || Character.getType(letter) == Character.FORMAT) {
                 return true;
             }
         }
