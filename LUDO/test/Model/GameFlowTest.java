@@ -20,6 +20,11 @@ import static org.junit.jupiter.api.Assertions.assertSame;
  */
 class GameFlowTest {
 
+    // How far the surprise E2 moves the chosen piece back in these tests
+    private static final int STEPS_BACK = 3;
+    // Where the piece of the other player stands before it is moved back
+    private static final int START_POSITION = 10;
+
     private GameSession game;
     private Player chooser;
     private Player owner;
@@ -55,6 +60,25 @@ class GameFlowTest {
         }
     }
 
+    // Puts a piece of the other player on the board and lets the chooser move it back with E2
+    private void pushPieceOfOwnerBack() {
+        pieceOfOwner.moveFromCastleToStartTile();
+        pieceOfOwner.moveForwardOnRoute(START_POSITION);
+        game.askToChooseOpponentPiece(STEPS_BACK, STEPS_BACK);
+        events.clear();
+        game.chooseOpponentPiece(pieceOfOwner);
+    }
+
+    // The first event of this type, or null when there is none
+    private GameEvent firstEventOf(GameEventType type) {
+        for (GameEvent event : events) {
+            if (event.getType() == type) {
+                return event;
+            }
+        }
+        return null;
+    }
+
     // GF01. The surprise E5 sends one message for the list and no second surprise popup
     @Test
     void missNextTurnSendsOneListMessage() {
@@ -87,5 +111,32 @@ class GameFlowTest {
         finishAllPiecesOfChooser();
 
         assertSame(chooser, game.getRanking().get(0));
+    }
+
+    // GF05. After E2 the message names the player who chose and the player whose piece moved back
+    @Test
+    void pushBackMessageNamesBothPlayers() {
+        pushPieceOfOwnerBack();
+
+        assertEquals(chooser.getNickname() + " moved " + pieceOfOwner + " of " + owner.getNickname()
+                + " back " + STEPS_BACK + " squares.", firstEventOf(GameEventType.PIECE_MOVED).getMessage());
+    }
+
+    // GF06. The piece chosen for E2 moves back the steps it was given, half the die rounded up
+    @Test
+    void pushedPieceMovesBackTheSteps() {
+        pushPieceOfOwnerBack();
+
+        assertEquals(START_POSITION - STEPS_BACK, pieceOfOwner.getRoutePosition());
+    }
+
+    // GF07. After E2 the move of the chooser is over and the turn passed to the next player
+    @Test
+    void turnPassesAfterPushBack() {
+        Player next = game.getNextPlayer();
+
+        pushPieceOfOwnerBack();
+
+        assertSame(next, game.getCurrentPlayer());
     }
 }

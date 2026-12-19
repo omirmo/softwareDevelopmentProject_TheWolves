@@ -575,7 +575,11 @@ public class GameSession {
         }
         PieceMove move = new BackwardMove(board, players, piece, opponentStepsBack);
         MoveResult result = move.perform();
-        announceMove(getCurrentPlayer(), result, false);
+        // The piece belongs to another player, so the message names both players, who chose and whose piece moved
+        Player chooser = getCurrentPlayer();
+        announce(GameEventType.PIECE_MOVED, chooser, chooser.getNickname() + " moved " + piece + " of "
+                + findOwner(piece).getNickname() + " back " + opponentStepsBack + " squares.");
+        announceBlockAndCapture(chooser, result);
         endMove();
         return result;
     }
@@ -649,6 +653,12 @@ public class GameSession {
         } else {
             announce(GameEventType.PIECE_MOVED, player, player.getNickname() + " moved " + piece + ".");
         }
+        announceBlockAndCapture(player, result);
+    }
+
+    // Tells about a block that stopped the piece and about a piece it captured
+    private void announceBlockAndCapture(Player player, MoveResult result) {
+        GamePiece piece = result.getPiece();
         if (result.stoppedBeforeBlock()) {
             announce(GameEventType.BLOCK_STOPPED_PIECE, player, "A block stopped " + piece + " before it walked all its steps.");
         }
@@ -656,5 +666,15 @@ public class GameSession {
             announce(GameEventType.PIECE_CAPTURED, player, piece + " captured " + result.getCapturedPiece()
                     + ", which goes back to its castle.");
         }
+    }
+
+    // The player whose color the piece has
+    private Player findOwner(GamePiece piece) {
+        for (Player player : players) {
+            if (player.getColor() == piece.getOwnerColor()) {
+                return player;
+            }
+        }
+        throw new IllegalArgumentException("The piece does not belong to a player of this game.");
     }
 }
