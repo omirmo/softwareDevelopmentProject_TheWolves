@@ -156,7 +156,7 @@ class QuestionManagerTest {
         QuestionDatabase newDatabase = new QuestionDatabase(new File(testFolder, "new.db"));
         newDatabase.fillWhenEmpty(QuestionBank.readInitialQuestions());
 
-        assertEquals(54, newDatabase.countQuestions());
+        assertEquals(57, newDatabase.countQuestions());
     }
 
     // QM15. A database of an older version of the game got the first 48 questions, so it gets the six newer ones once,
@@ -170,7 +170,7 @@ class QuestionManagerTest {
 
         olderDatabase.fillWhenEmpty(QuestionBank.readInitialQuestions());
 
-        assertEquals(53, olderDatabase.countQuestions());
+        assertEquals(56, olderDatabase.countQuestions());
     }
 
     // QM16. A question of the game that the administrator deleted does not come back when the game starts again
@@ -178,11 +178,11 @@ class QuestionManagerTest {
     void deletedQuestionOfTheGameStaysDeleted() {
         QuestionDatabase newDatabase = new QuestionDatabase(new File(testFolder, "new.db"));
         newDatabase.fillWhenEmpty(QuestionBank.readInitialQuestions());
-        newDatabase.deleteQuestion(newDatabase.loadAllQuestions().get(53).getId());
+        newDatabase.deleteQuestion(newDatabase.loadAllQuestions().get(56).getId());
 
         newDatabase.fillWhenEmpty(QuestionBank.readInitialQuestions());
 
-        assertEquals(53, newDatabase.countQuestions());
+        assertEquals(56, newDatabase.countQuestions());
     }
 
     // QM17. A database that the question management of an older version made before any game got no
@@ -194,7 +194,7 @@ class QuestionManagerTest {
                 List.of("Strategy", "Singleton", "Builder", "Adapter"), 0, QuestionDifficulty.EASY);
         adminFirst.fillWhenEmpty(QuestionBank.readInitialQuestions());
 
-        assertEquals(55, adminFirst.countQuestions());
+        assertEquals(58, adminFirst.countQuestions());
     }
 
     // Writes 0 as the user version of the file, like a database of the game before this version

@@ -23,6 +23,7 @@ import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Ellipse2D;
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -52,6 +53,32 @@ public class BoardPanel extends JPanel {
         PieceOnScreen(GamePiece piece, Rectangle area) {
             this.piece = piece;
             this.area = area;
+        }
+
+        // Only a click on the round piece counts, not one on the corners of the box around it
+        boolean isHitBy(Point clickPoint) {
+            return new Ellipse2D.Double(area.x, area.y, area.width, area.height).contains(clickPoint);
+        }
+    }
+
+    // How big a piece is when it stands alone on its square, as a part of the square
+    private static final double FULL_PIECE_SIZE = 0.7;
+    // A piece that shares its square fills this part of its cell of the grid, the rest is a gap
+    private static final double GRID_PIECE_PART = 0.9;
+
+    /**
+     * Where one piece stands inside its square and how big it is, all as parts of one square.
+     * Right and down move the middle of the piece away from the middle of the square.
+     */
+    static final class PiecePlace {
+        final double right;
+        final double down;
+        final double size;
+
+        PiecePlace(double right, double down, double size) {
+            this.right = right;
+            this.down = down;
+            this.size = size;
         }
     }
 
@@ -112,13 +139,13 @@ public class BoardPanel extends JPanel {
         if (pieceClickListener == null) {
             return;
         }
-        // Pieces of different players can share a square and overlap on the screen. If the
-        // click hits several pieces, we prefer one with a black ring, because that is the
-        // piece the player most likely meant. Otherwise we take the piece drawn on top.
+        // Pieces that share a square stand side by side, so a click hits one piece only.
+        // If a click ever hits more than one, we prefer one with a black ring, because that is
+        // the piece the player most likely meant. Otherwise we take the piece drawn last.
         GamePiece clickedPiece = null;
         for (int index = piecesOnScreen.size() - 1; index >= 0; index--) {
             PieceOnScreen pieceOnScreen = piecesOnScreen.get(index);
-            if (!pieceOnScreen.area.contains(clickPoint)) {
+            if (!pieceOnScreen.isHitBy(clickPoint)) {
                 continue;
             }
             if (highlightedPieces.contains(pieceOnScreen.piece)) {
@@ -228,19 +255,60 @@ public class BoardPanel extends JPanel {
     }
 
     private void drawPieces(Graphics2D pen) {
-        // Counts how many pieces we already drew on each spot, so pieces that share a square
-        // are moved a little to the side and do not hide each other
+        // First we count the pieces on every spot, so the pieces that share a square can stand
+        // side by side inside it and never hide each other
         Map<String, Integer> piecesPerSpot = new HashMap<>();
         for (Player player : players) {
             for (GamePiece piece : player.getPieces()) {
-                Point2D.Double spot = findSpotOfPiece(piece);
-                String spotKey = spot.x + " " + spot.y;
-                int alreadyThere = piecesPerSpot.getOrDefault(spotKey, 0);
-                piecesPerSpot.put(spotKey, alreadyThere + 1);
-                double shift = 0.15 * alreadyThere;
-                drawPiece(pen, piece, spot.x + shift, spot.y + shift);
+                piecesPerSpot.merge(spotKey(findSpotOfPiece(piece)), 1, Integer::sum);
             }
         }
+        // Then every piece is drawn in its own place of its spot
+        Map<String, Integer> piecesDrawn = new HashMap<>();
+        for (Player player : players) {
+            for (GamePiece piece : player.getPieces()) {
+                Point2D.Double spot = findSpotOfPiece(piece);
+                String key = spotKey(spot);
+                int index = piecesDrawn.getOrDefault(key, 0);
+                piecesDrawn.put(key, index + 1);
+                PiecePlace place = placesInSquare(piecesPerSpot.get(key)).get(index);
+                drawPiece(pen, piece, spot.x + place.right, spot.y + place.down, place.size);
+            }
+        }
+    }
+
+    // The same spot always gives the same text, so the text can be a key of a map
+    private static String spotKey(Point2D.Double spot) {
+        return spot.x + " " + spot.y;
+    }
+
+    /**
+     * Places the given number of pieces that share one square, so no piece hides another.
+     * One piece stands in the middle at its full size. More pieces fill a grid inside the square,
+     * two to four pieces a grid of 2 by 2, up to nine a grid of 3 by 3, and so on.
+     * Each piece is a little smaller than its cell of the grid, so there is a gap between them.
+     */
+    static List<PiecePlace> placesInSquare(int count) {
+        if (count < 1) {
+            throw new IllegalArgumentException("A square needs at least one piece to place.");
+        }
+        List<PiecePlace> places = new ArrayList<>();
+        if (count == 1) {
+            places.add(new PiecePlace(0, 0, FULL_PIECE_SIZE));
+            return places;
+        }
+        int columns = (int) Math.ceil(Math.sqrt(count));
+        int rows = (count + columns - 1) / columns;
+        double cell = 1.0 / columns;
+        for (int index = 0; index < count; index++) {
+            int column = index % columns;
+            int row = index / columns;
+            // The rows of the grid stand in the middle of the square, also when they do not fill it
+            double right = (column + 0.5) * cell - 0.5;
+            double down = (row + 0.5) * cell - rows * cell / 2;
+            places.add(new PiecePlace(right, down, cell * GRID_PIECE_PART));
+        }
+        return places;
     }
 
     // Finds the middle of the place where the piece stands, in cell units
@@ -261,8 +329,8 @@ public class BoardPanel extends JPanel {
         return new Point2D.Double(cell.x + 0.5, cell.y + 0.5);
     }
 
-    private void drawPiece(Graphics2D pen, GamePiece piece, double centerX, double centerY) {
-        int diameter = (int) (cellSize * 0.7);
+    private void drawPiece(Graphics2D pen, GamePiece piece, double centerX, double centerY, double size) {
+        int diameter = (int) (cellSize * size);
         int left = boardCorner.x + (int) (centerX * cellSize) - diameter / 2;
         int top = boardCorner.y + (int) (centerY * cellSize) - diameter / 2;
         Rectangle area = new Rectangle(left, top, diameter, diameter);

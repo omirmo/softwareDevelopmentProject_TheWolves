@@ -3,6 +3,7 @@ package Controller;
 import Model.DataFolder;
 import Model.QuestionDatabase;
 import View.MainWindow;
+import View.TextDirection;
 
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
@@ -109,5 +110,7 @@ public final class LudoApplication {
         } catch (ReflectiveOperationException | UnsupportedLookAndFeelException ignored) {
             // Keeping the default look is fine
         }
+        // Labels and popups keep an English sentence with a Hebrew nickname in the right order
+        TextDirection.useLeftToRightInLabels();
     }
 }

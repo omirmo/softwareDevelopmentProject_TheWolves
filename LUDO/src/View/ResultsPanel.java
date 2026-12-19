@@ -101,8 +101,8 @@ public class ResultsPanel extends JPanel {
         colorSquare.setBackground(ColorPalette.colorFor(player.getColor()));
         colorSquare.setBorder(BorderFactory.createLineBorder(Color.DARK_GRAY));
         colorSquare.setPreferredSize(new Dimension(22, 22));
-        JLabel text = new JLabel(TextDirection.leftToRight(
-                PLACE_NAMES[place] + "    " + player.getNickname() + "  (" + player.getColor().getDisplayName() + ")"));
+        JLabel text = new JLabel(
+                PLACE_NAMES[place] + "    " + player.getNickname() + "  (" + player.getColor().getDisplayName() + ")");
         // The winner is written a little bigger
         float size = place == 0 ? 24f : 20f;
         text.setFont(text.getFont().deriveFont(place == 0 ? Font.BOLD : Font.PLAIN, size));
