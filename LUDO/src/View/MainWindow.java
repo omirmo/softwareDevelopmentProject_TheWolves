@@ -7,6 +7,9 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import java.awt.CardLayout;
 import java.awt.Dimension;
+import java.awt.Toolkit;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 
 /**
  * The one window of the application.
@@ -50,13 +53,37 @@ public class MainWindow extends JFrame {
         screenContainer.add(questionManagementPanel, QUESTION_MANAGEMENT_SCREEN);
         setContentPane(screenContainer);
 
-        // The SRS asks that everything fits on a 1280 by 720 screen, so the window starts a bit
-        // smaller than that to leave room for the taskbar. The screens grow if the window grows.
-        setSize(new Dimension(1200, 680));
+        // The SRS asks that everything fits on a 1280 by 720 screen, so on such a screen the window
+        // starts at 1200 by 680 to leave room for the taskbar. A bigger screen gets a bigger window,
+        // for example 2400 by 1360 on a 4K screen, so the game is not a small box in the middle.
+        Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
+        setSize(UiScale.startSize(screen.width, screen.height));
         setMinimumSize(new Dimension(900, 600));
         // Passing null puts the window in the middle of the screen
         setLocationRelativeTo(null);
+        // When the window grows or goes to full screen, the text and the buttons grow with it
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent event) {
+                scaleScreens();
+            }
+        });
         showMainMenuScreen();
+    }
+
+    // Scales every screen to the size of the window right now, see UiScale
+    private void scaleScreens() {
+        float factor = UiScale.factorFor(getWidth(), getHeight());
+        UiScale.setCurrentFactor(factor);
+        UiScale.apply(screenContainer, factor);
+        screenContainer.revalidate();
+        screenContainer.repaint();
+    }
+
+    // Shows one screen. Some screens build new rows when they open, so they are scaled again here.
+    private void showScreen(String screenName) {
+        screenLayout.show(screenContainer, screenName);
+        scaleScreens();
     }
 
     public MainMenuPanel getMainMenuPanel() {
@@ -84,27 +111,27 @@ public class MainWindow extends JFrame {
     }
 
     public void showMainMenuScreen() {
-        screenLayout.show(screenContainer, MAIN_MENU_SCREEN);
+        showScreen(MAIN_MENU_SCREEN);
     }
 
     public void showGameSetupScreen() {
-        screenLayout.show(screenContainer, GAME_SETUP_SCREEN);
+        showScreen(GAME_SETUP_SCREEN);
     }
 
     public void showGameScreen() {
-        screenLayout.show(screenContainer, GAME_SCREEN);
+        showScreen(GAME_SCREEN);
     }
 
     public void showResultsScreen() {
-        screenLayout.show(screenContainer, RESULTS_SCREEN);
+        showScreen(RESULTS_SCREEN);
     }
 
     public void showGameHistoryScreen() {
-        screenLayout.show(screenContainer, GAME_HISTORY_SCREEN);
+        showScreen(GAME_HISTORY_SCREEN);
     }
 
     public void showQuestionManagementScreen() {
-        screenLayout.show(screenContainer, QUESTION_MANAGEMENT_SCREEN);
+        showScreen(QUESTION_MANAGEMENT_SCREEN);
     }
 
     /**

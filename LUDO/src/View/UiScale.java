@@ -39,6 +39,12 @@ public final class UiScale {
     private static final String FIRST_ROW_HEIGHT = "wolf.firstRowHeight";
     private static final String FIRST_TITLE_FONT = "wolf.firstTitleFont";
 
+    // The factor of the main window right now. The small windows that open on top of it use it too.
+    private static float currentFactor = 1f;
+    // The first fonts of the message popups, kept so they can be scaled again and again
+    private static Font firstMessageFont;
+    private static Font firstMessageButtonFont;
+
     // Nobody should create an object of this class, it only has static methods
     private UiScale() {
     }
@@ -78,6 +84,31 @@ public final class UiScale {
     // A factor below 1 or above 3 is moved to the nearest end
     private static float keepInRange(float factor) {
         return Math.max(1f, Math.min(MAX_FACTOR, factor));
+    }
+
+    /**
+     * The factor of the main window right now, for the small windows that open on top of it.
+     */
+    public static float getCurrentFactor() {
+        return currentFactor;
+    }
+
+    /**
+     * Remembers the factor of the main window and scales the message popups with it.
+     * JOptionPane reads its fonts when a popup opens, so the next popup already has the new size.
+     */
+    public static void setCurrentFactor(float factor) {
+        currentFactor = factor;
+        if (firstMessageFont == null) {
+            firstMessageFont = UIManager.getFont("OptionPane.messageFont");
+            firstMessageButtonFont = UIManager.getFont("OptionPane.buttonFont");
+        }
+        if (firstMessageFont != null) {
+            UIManager.put("OptionPane.messageFont", scaled(firstMessageFont, factor));
+        }
+        if (firstMessageButtonFont != null) {
+            UIManager.put("OptionPane.buttonFont", scaled(firstMessageButtonFont, factor));
+        }
     }
 
     /**
