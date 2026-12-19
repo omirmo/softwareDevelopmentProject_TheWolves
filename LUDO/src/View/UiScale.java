@@ -179,21 +179,26 @@ public final class UiScale {
         return first;
     }
 
-    // A maximum size of the largest whole number means no limit, so it is never scaled
+    // Swing uses a very large size, 32767 or more, to mean no limit, so it is never scaled
     private static boolean isHuge(Dimension size) {
         return size.width >= Short.MAX_VALUE || size.height >= Short.MAX_VALUE;
     }
 
+    // The same font, its size multiplied by the factor
     private static Font scaled(Font font, float factor) {
         return font.deriveFont(font.getSize2D() * factor);
     }
 
+    // The same size, its width and height multiplied by the factor
     private static Dimension scaled(Dimension size, float factor) {
         return new Dimension(Math.round(size.width * factor), Math.round(size.height * factor));
     }
 
-    // A space that may stretch without a limit keeps its limit
+    // A space that may stretch without a limit keeps that limit, and only that side. A tall space
+    // has no limit on its width but a fixed height, and the height must still grow with the rest.
     private static Dimension scaledUnlessHuge(Dimension size, float factor) {
-        return isHuge(size) ? size : scaled(size, factor);
+        int width = size.width >= Short.MAX_VALUE ? size.width : Math.round(size.width * factor);
+        int height = size.height >= Short.MAX_VALUE ? size.height : Math.round(size.height * factor);
+        return new Dimension(width, height);
     }
 }

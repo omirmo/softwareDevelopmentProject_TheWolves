@@ -228,4 +228,14 @@ public class UiScaleTest {
 
         assertEquals(2f, UiScale.getCurrentFactor());
     }
+
+    // UI24. A tall empty space keeps its largest height equal to its height when it grows
+    @Test
+    void tallSpaceKeepsItsSizesInOrder() {
+        Component space = Box.createVerticalStrut(10);
+
+        UiScale.apply(space, 2f);
+
+        assertEquals(20, space.getMaximumSize().height);
+    }
 }
