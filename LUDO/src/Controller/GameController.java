@@ -56,6 +56,19 @@ public class GameController implements GameEventListener {
         gamePanel.addRollDiceListener(event -> rollDiceForCurrentPlayer());
         gamePanel.addExitGameListener(event -> askToLeaveGame());
         gamePanel.getBoardPanel().addPieceClickListener(this::moveChosenPiece);
+        mainWindow.setCloseRequest(this::askToCloseWindow);
+    }
+
+    // The X of the window during a game asks the same question as the Exit game button.
+    // When the players choose to stay, the window stays open.
+    private void askToCloseWindow() {
+        if (currentGame != null && !currentGame.isGameOver()) {
+            askToLeaveGame();
+            if (currentGame != null) {
+                return;
+            }
+        }
+        mainWindow.closeWindow();
     }
 
     /**

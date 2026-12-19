@@ -19,8 +19,10 @@ import java.awt.ComponentOrientation;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.Toolkit;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.JScrollPane;
 
 /**
  * The question window, screen S4 of the SRS and of our prototype.
@@ -68,7 +70,9 @@ public class QuestionDialog extends JDialog {
             optionButtons.add(optionButton);
             center.add(optionButton);
         }
-        content.add(center, BorderLayout.CENTER);
+        // A very long answer must never push the Answer button off the screen, so the answers sit in an
+        // area that scrolls when the window is not big enough for them
+        content.add(new JScrollPane(center), BorderLayout.CENTER);
 
         // The button stays off until an answer is chosen, so an empty answer is impossible
         answerButton.setEnabled(false);
@@ -79,7 +83,12 @@ public class QuestionDialog extends JDialog {
 
         setContentPane(content);
         setMinimumSize(new Dimension(520, 300));
+        // The window grows with the main window, so its text is as easy to read as the screens
+        UiScale.apply(getContentPane(), UiScale.getCurrentFactor());
         pack();
+        // The window is never bigger than nine tenths of the screen, so the Answer button stays in sight
+        Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
+        setSize(Math.min(getWidth(), screen.width * 9 / 10), Math.min(getHeight(), screen.height * 9 / 10));
         setLocationRelativeTo(owner);
     }
 

@@ -7,6 +7,11 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import java.awt.CardLayout;
 import java.awt.Dimension;
+import java.awt.Toolkit;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 
 /**
  * The one window of the application.
@@ -37,10 +42,20 @@ public class MainWindow extends JFrame {
     private final ResultsPanel resultsPanel = new ResultsPanel();
     private final GameHistoryPanel gameHistoryPanel = new GameHistoryPanel();
     private final QuestionManagementPanel questionManagementPanel = new QuestionManagementPanel();
+    // What the X of the window does, the game controller replaces it
+    private Runnable closeRequest = this::closeWindow;
 
     public MainWindow(String windowTitle) {
         super(windowTitle);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        // The X of the window asks first while a game runs, like the Exit game button, see FR MENU 4.
+        // So the window does not close by itself, the controller decides.
+        setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent event) {
+                closeRequest.run();
+            }
+        });
 
         screenContainer.add(mainMenuPanel, MAIN_MENU_SCREEN);
         screenContainer.add(gameSetupPanel, GAME_SETUP_SCREEN);
@@ -50,13 +65,37 @@ public class MainWindow extends JFrame {
         screenContainer.add(questionManagementPanel, QUESTION_MANAGEMENT_SCREEN);
         setContentPane(screenContainer);
 
-        // The SRS asks that everything fits on a 1280 by 720 screen, so the window starts a bit
-        // smaller than that to leave room for the taskbar. The screens grow if the window grows.
-        setSize(new Dimension(1200, 680));
+        // The window starts at nine tenths of the screen, so the taskbar stays in sight. A 1280 by 720
+        // screen gets about 1150 by 650, which the SRS asks to fit, and a 4K screen gets about 3450 by 1950,
+        // so the game is not a small box in the middle. It never starts smaller than the screens need.
+        Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
+        setSize(UiScale.startSize(screen.width, screen.height));
         setMinimumSize(new Dimension(900, 600));
         // Passing null puts the window in the middle of the screen
         setLocationRelativeTo(null);
+        // When the window grows or goes to full screen, the text and the buttons grow with it
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentResized(ComponentEvent event) {
+                scaleScreens();
+            }
+        });
         showMainMenuScreen();
+    }
+
+    // Scales every screen to the size of the window right now, see UiScale
+    private void scaleScreens() {
+        float factor = UiScale.factorFor(getWidth(), getHeight());
+        UiScale.setCurrentFactor(factor);
+        UiScale.apply(screenContainer, factor);
+        screenContainer.revalidate();
+        screenContainer.repaint();
+    }
+
+    // Shows one screen. Some screens build new rows when they open, so they are scaled again here.
+    private void showScreen(String screenName) {
+        screenLayout.show(screenContainer, screenName);
+        scaleScreens();
     }
 
     public MainMenuPanel getMainMenuPanel() {
@@ -83,28 +122,36 @@ public class MainWindow extends JFrame {
         return questionManagementPanel;
     }
 
+    /**
+     * Sets what happens when the user clicks the X of the window. The game controller asks first while
+     * a game runs. Until it is set the X closes the game.
+     */
+    public void setCloseRequest(Runnable closeRequest) {
+        this.closeRequest = closeRequest;
+    }
+
     public void showMainMenuScreen() {
-        screenLayout.show(screenContainer, MAIN_MENU_SCREEN);
+        showScreen(MAIN_MENU_SCREEN);
     }
 
     public void showGameSetupScreen() {
-        screenLayout.show(screenContainer, GAME_SETUP_SCREEN);
+        showScreen(GAME_SETUP_SCREEN);
     }
 
     public void showGameScreen() {
-        screenLayout.show(screenContainer, GAME_SCREEN);
+        showScreen(GAME_SCREEN);
     }
 
     public void showResultsScreen() {
-        screenLayout.show(screenContainer, RESULTS_SCREEN);
+        showScreen(RESULTS_SCREEN);
     }
 
     public void showGameHistoryScreen() {
-        screenLayout.show(screenContainer, GAME_HISTORY_SCREEN);
+        showScreen(GAME_HISTORY_SCREEN);
     }
 
     public void showQuestionManagementScreen() {
-        screenLayout.show(screenContainer, QUESTION_MANAGEMENT_SCREEN);
+        showScreen(QUESTION_MANAGEMENT_SCREEN);
     }
 
     /**
