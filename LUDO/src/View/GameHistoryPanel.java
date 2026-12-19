@@ -158,9 +158,9 @@ public class GameHistoryPanel extends JPanel {
     }
 
     public void showSummary(PlayerSummary summary) {
-        summaryLabel.setText(TextDirection.leftToRight(summary.getNickname() + " played " + summary.getGamesPlayed()
+        summaryLabel.setText(summary.getNickname() + " played " + summary.getGamesPlayed()
                 + (summary.getGamesPlayed() == 1 ? " game" : " games") + ", won " + summary.getWins() + ", average place "
-                + String.format(Locale.ROOT, "%.1f", summary.getAveragePlace())));
+                + String.format(Locale.ROOT, "%.1f", summary.getAveragePlace()));
     }
 
     public void addNicknameChoiceListener(ActionListener listener) {
