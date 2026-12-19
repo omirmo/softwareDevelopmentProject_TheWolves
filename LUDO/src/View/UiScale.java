@@ -1,5 +1,6 @@
 package View;
 
+import javax.swing.Box;
 import javax.swing.JComponent;
 import javax.swing.JTable;
 import javax.swing.UIManager;
@@ -38,6 +39,7 @@ public final class UiScale {
     private static final String FIRST_MAXIMUM_SIZE = "wolf.firstMaximumSize";
     private static final String FIRST_ROW_HEIGHT = "wolf.firstRowHeight";
     private static final String FIRST_TITLE_FONT = "wolf.firstTitleFont";
+    private static final String FIRST_SPACE_SIZES = "wolf.firstSpaceSizes";
 
     // The factor of the main window right now. The small windows that open on top of it use it too.
     private static float currentFactor = 1f;
@@ -127,6 +129,17 @@ public final class UiScale {
 
     // Scales the font, the fixed sizes, the row height and the border title of one component
     private static void scaleOne(JComponent component, float factor) {
+        // The empty spaces between buttons grow too, so a bigger menu keeps the same look.
+        // A space has all three sizes set from the start, so it is scaled only here and
+        // not again below, or it would grow by the factor two times.
+        if (component instanceof Box.Filler) {
+            Box.Filler space = (Box.Filler) component;
+            Dimension[] first = (Dimension[]) remember(component, FIRST_SPACE_SIZES,
+                    new Dimension[] {space.getMinimumSize(), space.getPreferredSize(), space.getMaximumSize()});
+            space.changeShape(scaledUnlessHuge(first[0], factor), scaledUnlessHuge(first[1], factor),
+                    scaledUnlessHuge(first[2], factor));
+            return;
+        }
         Font firstFont = (Font) remember(component, FIRST_FONT, component.getFont());
         if (firstFont != null) {
             component.setFont(scaled(firstFont, factor));
@@ -177,5 +190,10 @@ public final class UiScale {
 
     private static Dimension scaled(Dimension size, float factor) {
         return new Dimension(Math.round(size.width * factor), Math.round(size.height * factor));
+    }
+
+    // A space that may stretch without a limit keeps its limit
+    private static Dimension scaledUnlessHuge(Dimension size, float factor) {
+        return isHuge(size) ? size : scaled(size, factor);
     }
 }

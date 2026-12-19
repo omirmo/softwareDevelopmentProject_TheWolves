@@ -5,10 +5,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import javax.swing.BorderFactory;
+import javax.swing.Box;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTable;
 import javax.swing.border.TitledBorder;
+import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.Font;
 
@@ -188,6 +190,35 @@ public class UiScaleTest {
         UiScale.apply(outerPanel, 2f);
 
         assertEquals(24f, border.getTitleFont().getSize2D());
+    }
+
+    // UI20. A fixed empty space between buttons grows with the factor
+    @Test
+    void emptySpaceGrows() {
+        Component space = Box.createRigidArea(new Dimension(0, 10));
+        UiScale.apply(space, 2f);
+
+        assertEquals(new Dimension(0, 20), space.getPreferredSize());
+    }
+
+    // UI21. An empty space that may stretch keeps no limit on its stretching
+    @Test
+    void stretchingSpaceKeepsNoLimit() {
+        Component space = Box.createVerticalGlue();
+        Dimension firstMaximum = space.getMaximumSize();
+        UiScale.apply(space, 2f);
+
+        assertEquals(firstMaximum, space.getMaximumSize());
+    }
+
+    // UI22. Scaling an empty space twice with the same factor does not make it grow twice
+    @Test
+    void emptySpaceDoesNotGrowTwice() {
+        Component space = Box.createRigidArea(new Dimension(0, 10));
+        UiScale.apply(space, 2f);
+        UiScale.apply(space, 2f);
+
+        assertEquals(new Dimension(0, 20), space.getPreferredSize());
     }
 
     // UI23. The factor of the main window is kept for the small windows that open later
