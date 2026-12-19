@@ -19,6 +19,8 @@ public class Player {
 
     // The SRS allows nicknames of 1 to 15 characters, see FR SETUP 2
     public static final int MAX_NICKNAME_LENGTH = 15;
+    // Excel reads a cell that starts with one of these signs as a formula and may run it
+    public static final String FORMULA_SIGNS = "=+-@";
 
     private final String nickname;
     private final PlayerColor color;
@@ -43,6 +45,18 @@ public class Player {
         // so a comma inside a nickname would break the saved row
         if (trimmedNickname.contains(",")) {
             throw new IllegalArgumentException("The nickname " + trimmedNickname + " has a comma. Please choose a nickname without commas.");
+        }
+        // A double quote starts a quoted cell in a CSV file, so Excel would join the cells after it
+        if (trimmedNickname.contains("\"")) {
+            throw new IllegalArgumentException("The nickname " + trimmedNickname + " has a double quote. "
+                    + "Please choose a nickname without double quotes.");
+        }
+        // The history file is often opened in Excel. A nickname that starts with an equals sign,
+        // a plus, a minus or an at sign would be read there as a formula, and a formula can run
+        // commands on the computer of whoever opens the file. So such a nickname is not allowed.
+        if (FORMULA_SIGNS.indexOf(trimmedNickname.charAt(0)) >= 0) {
+            throw new IllegalArgumentException("The nickname " + trimmedNickname + " starts with "
+                    + trimmedNickname.charAt(0) + ". A nickname cannot start with = + - or @.");
         }
         this.nickname = trimmedNickname;
         this.color = color;

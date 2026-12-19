@@ -216,12 +216,30 @@ public class GameController implements GameEventListener {
         }
     }
 
-    // The SRS warns that an unfinished game is not saved, so we ask before leaving
+    // Saves a game that the players stopped, with the players who finished first and the others by how
+    // far they got. When saving fails the players may try again, like at the end of a game.
+    private void saveStoppedGame() {
+        boolean tryAgain = true;
+        while (tryAgain) {
+            try {
+                GameHistory.openDefault().saveFinishedGame(currentGame.getDifficultyLevel(), currentGame.getStandingNow(),
+                        currentGame.getElapsedTimeText(), LocalDateTime.now());
+                tryAgain = false;
+            } catch (IllegalStateException saveFailed) {
+                tryAgain = mainWindow.askForConfirmation("The game was not saved",
+                        saveFailed.getMessage() + " Do you want to try again?");
+            }
+        }
+    }
+
+    // A game that is stopped is saved in the history too, with the places as they are now, as the
+    // course staff answered, see FR END 4. We ask before leaving, because the game cannot go on later.
     private void askToLeaveGame() {
         boolean leave = mainWindow.askForConfirmation("Leave the game?",
-                "The game is not finished. Unfinished games are not saved in the history.");
+                "The game is not finished. It is saved in the history as it is now, and it cannot go on later.");
         if (leave) {
             clockTimer.stop();
+            saveStoppedGame();
             currentGame = null;
             mainWindow.showMainMenuScreen();
         }

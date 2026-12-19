@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -61,16 +62,11 @@ public class GameHistory {
         if (!historyFile.exists()) {
             return games;
         }
-        List<String> lines;
-        try {
-            lines = Files.readAllLines(historyFile.toPath(), StandardCharsets.UTF_8);
-        } catch (IOException readError) {
-            throw new IllegalStateException("The game history could not be read.", readError);
-        }
-        for (int index = 0; index < lines.size(); index++) {
-            String line = lines.get(index).replace(UTF8_MARK, "").trim();
-            // The first line is the header of the template and empty lines carry no game
-            if (index == 0 || line.isEmpty()) {
+        for (String fileLine : readLines()) {
+            String line = cleanLine(fileLine);
+            // The header of the template and empty lines carry no game.
+            // The header is found by its text, so a file whose header was deleted still shows its first game.
+            if (line.isEmpty() || isHeader(line)) {
                 continue;
             }
             try {
@@ -90,7 +86,8 @@ public class GameHistory {
     }
 
     /**
-     * Saves a finished game as a new row and returns it. The new game gets the next free id.
+     * Saves a game as a new row and returns it, a game played to the end or a game that was stopped.
+     * The new game gets the next free id.
      * A missing file is created first with the header row of the template, see AVL 3.
      */
     public GameRecord saveFinishedGame(DifficultyLevel level, List<Player> ranking, String duration,
@@ -103,13 +100,21 @@ public class GameHistory {
             nicknames.add(player.getNickname());
         }
         GameRecord record = new GameRecord(findNextGameId(), level, endTime, nicknames, duration);
-        // An empty file needs the header too, for example after someone cleared it in a text editor
-        boolean newFile = !historyFile.exists() || historyFile.length() == 0;
-        // true means the row is added at the end and the old rows stay as they are
+        byte[] oldBytes = readOldBytes();
+        // A file with no text needs the header too, for example after someone cleared it in a text editor.
+        // Some editors leave only the UTF8 mark in a cleared file, so that file has no text either.
+        boolean newFile = hasNoText(oldBytes);
+        // A text editor may save the last line without a line break at its end.
+        // Then the new row must start on a new line, or it would be glued to the last game and both are lost.
+        boolean needsLineBreak = !newFile && oldBytes[oldBytes.length - 1] != '\n';
+        // A file with text gets the row at its end and the old rows stay as they are.
+        // A file with no text is written again from the start, so the header is always its first line.
         try (Writer writer = new BufferedWriter(new OutputStreamWriter(
-                new FileOutputStream(historyFile, true), StandardCharsets.UTF_8))) {
+                new FileOutputStream(historyFile, !newFile), StandardCharsets.UTF_8))) {
             if (newFile) {
                 writer.write(UTF8_MARK + GameRecord.CSV_HEADER + "\r\n");
+            } else if (needsLineBreak) {
+                writer.write("\r\n");
             }
             writer.write(record.toCsvRow() + "\r\n");
         } catch (IOException saveError) {
@@ -117,6 +122,24 @@ public class GameHistory {
                     + "Maybe the file is open in another program.", saveError);
         }
         return record;
+    }
+
+    // The bytes the file has now, or no bytes when there is no file yet
+    private byte[] readOldBytes() {
+        if (!historyFile.exists()) {
+            return new byte[0];
+        }
+        try {
+            return Files.readAllBytes(historyFile.toPath());
+        } catch (IOException readError) {
+            throw new IllegalStateException("The game could not be saved in the history. "
+                    + "Maybe the file is open in another program.", readError);
+        }
+    }
+
+    // A file has no text when it is empty, or when it holds only the UTF8 mark, spaces and empty lines
+    private static boolean hasNoText(byte[] bytes) {
+        return new String(bytes, StandardCharsets.UTF_8).replace(UTF8_MARK, "").isBlank();
     }
 
     /**
@@ -155,12 +178,54 @@ public class GameHistory {
         return new ArrayList<>(nicknames.values());
     }
 
-    // The ids go up by one, so the next game gets the highest id so far plus one
+    // The ids go up by one, so the next game gets the highest id so far plus one.
+    // A broken row still counts when its first column is a number, so its id is never given again.
     private int findNextGameId() {
         int highestId = 0;
-        for (GameRecord game : loadGames()) {
-            highestId = Math.max(highestId, game.getGameId());
+        if (!historyFile.exists()) {
+            return 1;
+        }
+        for (String fileLine : readLines()) {
+            String line = cleanLine(fileLine);
+            if (line.isEmpty() || isHeader(line)) {
+                continue;
+            }
+            String firstColumn = line.split(",", -1)[0].trim();
+            try {
+                highestId = Math.max(highestId, Integer.parseInt(firstColumn));
+            } catch (NumberFormatException notAnId) {
+                // This row has no id at all, so it cannot hold an id that is already used
+            }
+        }
+        // A changed file could hold the largest whole number as an id, and one more does not exist
+        if (highestId == Integer.MAX_VALUE) {
+            throw new IllegalStateException("The game history has no free game id left.");
         }
         return highestId + 1;
+    }
+
+    // All the lines of the file as they are written in it. Bytes that are not UTF8, for example from an
+    // editor that saved the file in another code, become the replacement sign, so one bad row never hides
+    // the whole history. A row with that sign is then skipped as a broken row.
+    private List<String> readLines() {
+        try {
+            String text = new String(Files.readAllBytes(historyFile.toPath()), StandardCharsets.UTF_8);
+            if (text.isEmpty()) {
+                return List.of();
+            }
+            return Arrays.asList(text.split("\\R"));
+        } catch (IOException readError) {
+            throw new IllegalStateException("The game history could not be read.", readError);
+        }
+    }
+
+    // A line without the UTF8 mark and without spaces at its ends
+    private static String cleanLine(String line) {
+        return line.replace(UTF8_MARK, "").trim();
+    }
+
+    // The header line of the template is the only line that starts with the word gameID
+    private static boolean isHeader(String line) {
+        return line.toLowerCase(Locale.ROOT).startsWith("gameid");
     }
 }

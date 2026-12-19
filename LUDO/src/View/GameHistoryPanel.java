@@ -81,7 +81,7 @@ public class GameHistoryPanel extends JPanel {
         historyTable.setRowHeight(24);
         historyTable.getColumnModel().getColumn(0).setMaxWidth(60);
         historyTable.setRowSorter(createSorter());
-        JLabel emptyLabel = new JLabel("No games yet. A game is saved here when it is played to the end.",
+        JLabel emptyLabel = new JLabel("No games yet. A game is saved here when it ends or when it is stopped.",
                 JLabel.CENTER);
         emptyLabel.setFont(emptyLabel.getFont().deriveFont(18f));
         middle.add(new JScrollPane(historyTable), TABLE_CARD);
@@ -119,20 +119,22 @@ public class GameHistoryPanel extends JPanel {
         }
         middleLayout.show(middle, games.isEmpty() ? EMPTY_CARD : TABLE_CARD);
         if (skippedRows > 0) {
-            noteLabel.setText("  Note, " + skippedRows + " broken rows of the history file could not be loaded.");
+            noteLabel.setText("  Note, broken rows of the history file that could not be loaded, " + skippedRows + ".");
         } else {
             noteLabel.setText(" ");
         }
     }
 
-    // Text would sort the dates by the day number and the levels by the alphabet, so these two
-    // columns get their own order. The game time HH MM SS already sorts right as text.
+    // Text would sort the dates by the day number and the levels by the alphabet, so these
+    // columns get their own order. A game time of 100 hours or more has more digits, so the shorter
+    // time comes first and two times of the same length sort right as text.
     private TableRowSorter<DefaultTableModel> createSorter() {
         TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(tableModel);
         Comparator<String> byDate = Comparator.comparing(text -> LocalDateTime.parse(text, DATE_FORMAT));
         Comparator<String> byLevel = Comparator.comparing(text -> DifficultyLevel.valueOf(text.toUpperCase(Locale.ROOT)));
         sorter.setComparator(1, byDate);
         sorter.setComparator(2, byLevel);
+        sorter.setComparator(7, Comparator.comparingInt(String::length).thenComparing(Comparator.naturalOrder()));
         return sorter;
     }
 
@@ -157,7 +159,7 @@ public class GameHistoryPanel extends JPanel {
 
     public void showSummary(PlayerSummary summary) {
         summaryLabel.setText(TextDirection.leftToRight(summary.getNickname() + " played " + summary.getGamesPlayed()
-                + " games, won " + summary.getWins() + ", average place "
+                + (summary.getGamesPlayed() == 1 ? " game" : " games") + ", won " + summary.getWins() + ", average place "
                 + String.format(Locale.ROOT, "%.1f", summary.getAveragePlace())));
     }
 
