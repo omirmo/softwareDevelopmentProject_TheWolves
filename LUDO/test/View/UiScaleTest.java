@@ -3,8 +3,11 @@ package View;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JTable;
+import javax.swing.border.TitledBorder;
 import java.awt.Dimension;
 import java.awt.Font;
 
@@ -88,5 +91,95 @@ public class UiScaleTest {
     @Test
     void smallScreenStartsInsideTheScreen() {
         assertEquals(new Dimension(921, 540), UiScale.startSize(1024, 600));
+    }
+
+    // UI10. The factor 2 makes a font of size 12 into size 24
+    @Test
+    void fontGrowsWithTheFactor() {
+        UiScale.apply(label, 2f);
+
+        assertEquals(24f, label.getFont().getSize2D());
+    }
+
+    // UI11. Scaling twice with the same factor does not make the text grow twice
+    @Test
+    void sameFactorTwiceDoesNotGrowTwice() {
+        UiScale.apply(label, 2f);
+        UiScale.apply(label, 2f);
+
+        assertEquals(24f, label.getFont().getSize2D());
+    }
+
+    // UI12. Going back to the factor 1 gives back the first font size
+    @Test
+    void factorOneGivesBackTheFirstSize() {
+        UiScale.apply(label, 2f);
+        UiScale.apply(label, 1f);
+
+        assertEquals(12f, label.getFont().getSize2D());
+    }
+
+    // UI13. A label inside two panels is scaled too, when only the outer panel is given
+    @Test
+    void labelInsidePanelsIsScaled() {
+        UiScale.apply(outerPanel, 2f);
+
+        assertEquals(24f, label.getFont().getSize2D());
+    }
+
+    // UI14. A fixed preferred size grows with the factor
+    @Test
+    void preferredSizeGrows() {
+        label.setPreferredSize(new Dimension(100, 40));
+        UiScale.apply(label, 2f);
+
+        assertEquals(new Dimension(200, 80), label.getPreferredSize());
+    }
+
+    // UI15. A component without a fixed preferred size still has no fixed size after scaling
+    @Test
+    void preferredSizeIsNotFixedWhenItWasNotFixed() {
+        UiScale.apply(label, 2f);
+
+        assertEquals(false, label.isPreferredSizeSet());
+    }
+
+    // UI16. A maximum size that means no limit stays without a limit
+    @Test
+    void maximumSizeWithoutLimitStays() {
+        label.setMaximumSize(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE));
+        UiScale.apply(label, 2f);
+
+        assertEquals(new Dimension(Integer.MAX_VALUE, Integer.MAX_VALUE), label.getMaximumSize());
+    }
+
+    // UI17. A small maximum size grows with the factor, so a button keeps its shape
+    @Test
+    void smallMaximumSizeGrows() {
+        label.setMaximumSize(new Dimension(150, 30));
+        UiScale.apply(label, 2f);
+
+        assertEquals(new Dimension(300, 60), label.getMaximumSize());
+    }
+
+    // UI18. The rows of a table get higher with the factor, so the bigger text still fits
+    @Test
+    void tableRowsGetHigher() {
+        JTable table = new JTable(3, 2);
+        table.setRowHeight(20);
+        UiScale.apply(table, 2f);
+
+        assertEquals(40, table.getRowHeight());
+    }
+
+    // UI19. The title of a titled border grows with the factor
+    @Test
+    void borderTitleGrows() {
+        TitledBorder border = BorderFactory.createTitledBorder("Players");
+        border.setTitleFont(FIRST_FONT);
+        innerPanel.setBorder(border);
+        UiScale.apply(outerPanel, 2f);
+
+        assertEquals(24f, border.getTitleFont().getSize2D());
     }
 }
