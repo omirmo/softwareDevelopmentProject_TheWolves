@@ -52,7 +52,7 @@ public class GameSession {
     // How far the piece chosen for the surprise E2 moves back
     private int opponentStepsBack;
     // True when a 6 promised the current player one more roll. A cancelled third 6 never does.
-    private boolean extraRollWaiting = false;
+    private int extraRollsWaiting = 0;
     // True when the surprise E6 gave the current player a bonus roll that was not rolled yet
     private boolean bonusRollWaiting = false;
     // The players in the order they finished. The first one has place 1.
@@ -244,6 +244,13 @@ public class GameSession {
     }
 
     /**
+     * How many extra rolls the current player is still owed, one for every 6.
+     */
+    int getExtraRollsWaiting() {
+        return extraRollsWaiting;
+    }
+
+    /**
      * The current player rolls the dice of this level. If no piece can use the roll, the
      * turn ends at once. Otherwise the player has to choose a piece. A 6 on the step die gives
      * one more roll after the move, and a third 6 in a row is cancelled.
@@ -259,13 +266,16 @@ public class GameSession {
         if (bonusRollWaiting) {
             return rollBonusDice(rollingPlayer);
         }
-        extraRollWaiting = false;
+        // This roll uses one of the extra rolls the player is owed
+        if (extraRollsWaiting > 0) {
+            extraRollsWaiting--;
+        }
         lastRoll = rollDiceForThisLevel();
         announce(GameEventType.DICE_ROLLED, rollingPlayer, describeRoll(rollingPlayer, lastRoll));
         // Only the step die counts for the 6 rule, whatever the multiplier die shows
         if (lastRoll.allowsLeavingCastle()) {
             sixesInARow++;
-            extraRollWaiting = true;
+            extraRollsWaiting++;
         } else {
             sixesInARow = 0;
         }
@@ -291,8 +301,9 @@ public class GameSession {
         bonusRollWaiting = false;
         lastRoll = diceRoller.rollStepDiceWithMultiplier(DiceType.ULTRA_BOOST);
         announce(GameEventType.DICE_ROLLED, rollingPlayer, "Bonus roll. " + describeRoll(rollingPlayer, lastRoll));
+        // The extra roll of an earlier 6 is still owed, so this 6 adds one more and does not replace it
         if (lastRoll.allowsLeavingCastle()) {
-            extraRollWaiting = true;
+            extraRollsWaiting++;
         }
         legalPieces = moveRules.findLegalPieces(rollingPlayer, lastRoll);
         if (legalPieces.isEmpty()) {
@@ -336,7 +347,7 @@ public class GameSession {
                     getCurrentPlayer().getNickname() + " rolls the step die and the UltraBoost die now.");
             return;
         }
-        if (extraRollWaiting) {
+        if (extraRollsWaiting > 0) {
             announce(GameEventType.EXTRA_ROLL, getCurrentPlayer(),
                     getCurrentPlayer().getNickname() + " rolled a 6 and rolls again.");
             return;
@@ -346,7 +357,7 @@ public class GameSession {
 
     private void passTurn() {
         sixesInARow = 0;
-        extraRollWaiting = false;
+        extraRollsWaiting = 0;
         bonusRollWaiting = false;
         legalPieces = List.of();
         turnPhase = TurnPhase.WAITING_FOR_ROLL;

@@ -151,4 +151,38 @@ class GameFlowTest {
 
         assertEquals(List.of(GameEventType.SURPRISE_DRAWN), eventTypes());
     }
+
+    // GF09. A 6 on the bonus roll of E6 after an earlier 6 gives one more roll, so two extra rolls are waiting
+    @Test
+    void bonusSixAfterASixKeepsBothExtraRolls() {
+        List<Player> players = List.of(new Player("Dana", PlayerColor.GREEN), new Player("Omer", PlayerColor.BLUE));
+        Board board = BoardFactory.createBoard(DifficultyLevel.EASY, new Random(1));
+        GameSession scripted = new GameSession(players, new ScriptedDice(6, 6, 1), board, new QuestionBank(List.of()));
+        scripted.rollDice();
+        scripted.giveBonusUltraBoostRoll();
+        scripted.movePiece(scripted.getCurrentPlayer().getPieces().get(0));
+        scripted.rollDice();
+
+        assertEquals(2, scripted.getExtraRollsWaiting());
+    }
+
+    // Dice that show the given faces in their order. The first player is always the first of the list.
+    private static class ScriptedDice extends Random {
+        private final int[] faces;
+        private int next = 0;
+
+        ScriptedDice(int... faces) {
+            this.faces = faces;
+        }
+
+        @Override
+        public int nextInt(int bound) {
+            return 0;
+        }
+
+        @Override
+        public int nextInt(int origin, int bound) {
+            return faces[next++];
+        }
+    }
 }
