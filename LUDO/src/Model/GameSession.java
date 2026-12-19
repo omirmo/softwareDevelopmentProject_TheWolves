@@ -52,7 +52,7 @@ public class GameSession {
     // How far the piece chosen for the surprise E2 moves back
     private int opponentStepsBack;
     // True when a 6 promised the current player one more roll. A cancelled third 6 never does.
-    private boolean extraRollWaiting = false;
+    private int extraRollsWaiting = 0;
     // True when the surprise E6 gave the current player a bonus roll that was not rolled yet
     private boolean bonusRollWaiting = false;
     // The players in the order they finished. The first one has place 1.
@@ -75,10 +75,18 @@ public class GameSession {
     }
 
     /**
-     * Creates a game on a board that was already built. The tests use it with a board they
-     * built from their own random source, so their fake dice only need the dice values.
+     * Creates a game on a board that was already built. The public constructor uses it after the
+     * factory built the board.
      */
     GameSession(List<Player> players, Random random, Board board) {
+        this(players, random, board, null);
+    }
+
+    /**
+     * Creates a game with its own question bank. The tests give an empty bank, so they never
+     * open the real question database of the game. Without a bank the game loads the real one.
+     */
+    GameSession(List<Player> players, Random random, Board board, QuestionBank questionBank) {
         if (random == null) {
             throw new IllegalArgumentException("A game needs a source of random numbers.");
         }
@@ -89,7 +97,7 @@ public class GameSession {
         this.board = board;
         this.moveRules = new MoveRules(board, this.players);
         this.random = random;
-        this.questionBank = QuestionBank.loadDefault();
+        this.questionBank = questionBank != null ? questionBank : QuestionBank.loadDefault();
         // The SRS says the first player is chosen at random and then the order stays fixed
         this.firstPlayer = this.players.get(random.nextInt(this.players.size())); // this will later be sent into Model/TurnOrder to set it as the randomly chosen first to play
         this.gameClock = new GameClock(System.currentTimeMillis());
@@ -236,6 +244,13 @@ public class GameSession {
     }
 
     /**
+     * How many extra rolls the current player is still owed, one for every 6.
+     */
+    int getExtraRollsWaiting() {
+        return extraRollsWaiting;
+    }
+
+    /**
      * The current player rolls the dice of this level. If no piece can use the roll, the
      * turn ends at once. Otherwise the player has to choose a piece. A 6 on the step die gives
      * one more roll after the move, and a third 6 in a row is cancelled.
@@ -251,13 +266,16 @@ public class GameSession {
         if (bonusRollWaiting) {
             return rollBonusDice(rollingPlayer);
         }
-        extraRollWaiting = false;
+        // This roll uses one of the extra rolls the player is owed
+        if (extraRollsWaiting > 0) {
+            extraRollsWaiting--;
+        }
         lastRoll = rollDiceForThisLevel();
         announce(GameEventType.DICE_ROLLED, rollingPlayer, describeRoll(rollingPlayer, lastRoll));
         // Only the step die counts for the 6 rule, whatever the multiplier die shows
         if (lastRoll.allowsLeavingCastle()) {
             sixesInARow++;
-            extraRollWaiting = true;
+            extraRollsWaiting++;
         } else {
             sixesInARow = 0;
         }
@@ -283,8 +301,9 @@ public class GameSession {
         bonusRollWaiting = false;
         lastRoll = diceRoller.rollStepDiceWithMultiplier(DiceType.ULTRA_BOOST);
         announce(GameEventType.DICE_ROLLED, rollingPlayer, "Bonus roll. " + describeRoll(rollingPlayer, lastRoll));
+        // The extra roll of an earlier 6 is still owed, so this 6 adds one more and does not replace it
         if (lastRoll.allowsLeavingCastle()) {
-            extraRollWaiting = true;
+            extraRollsWaiting++;
         }
         legalPieces = moveRules.findLegalPieces(rollingPlayer, lastRoll);
         if (legalPieces.isEmpty()) {
@@ -328,7 +347,7 @@ public class GameSession {
                     getCurrentPlayer().getNickname() + " rolls the step die and the UltraBoost die now.");
             return;
         }
-        if (extraRollWaiting) {
+        if (extraRollsWaiting > 0) {
             announce(GameEventType.EXTRA_ROLL, getCurrentPlayer(),
                     getCurrentPlayer().getNickname() + " rolled a 6 and rolls again.");
             return;
@@ -338,7 +357,7 @@ public class GameSession {
 
     private void passTurn() {
         sixesInARow = 0;
-        extraRollWaiting = false;
+        extraRollsWaiting = 0;
         bonusRollWaiting = false;
         legalPieces = List.of();
         turnPhase = TurnPhase.WAITING_FOR_ROLL;
@@ -370,8 +389,9 @@ public class GameSession {
     }
     
     /**
-     * The current player moves the chosen piece with the last roll, and then the turn
-     * passes to the next player. A wrong choice throws an exception and changes nothing.
+     * The current player moves the chosen piece with the last roll. Then the question or the surprise
+     * of the landing square starts, or the player rolls again after a 6, or the turn passes.
+     * A wrong choice throws an exception and changes nothing.
      * The result tells what happened on the way, for example a capture.
      */
     public MoveResult movePiece(GamePiece piece) {
@@ -451,6 +471,9 @@ public class GameSession {
             return;
         }
         ranking.add(player);
+        // A player can get the surprise E5 and still finish in the same turn with an extra roll.
+        // A finished player has no more turns, so there is no turn left to miss.
+        player.setMissesNextTurn(false);
         announce(GameEventType.PLAYER_FINISHED, player, player.getNickname() + " brought all four pieces home and takes place "
                 + ranking.size() + ".");
         if (ranking.size() == players.size() - 1) {
@@ -503,7 +526,8 @@ public class GameSession {
      */
     void skipNextTurnOfCurrentPlayer() {
         getCurrentPlayer().setMissesNextTurn(true);
-        announce(GameEventType.SURPRISE_DRAWN, getCurrentPlayer(), getCurrentPlayer().getNickname() + " will miss the next turn.");
+        // The popup of the surprise already said Miss the next turn, so a second popup is not needed
+        announce(GameEventType.TURN_WILL_BE_SKIPPED, getCurrentPlayer(), getCurrentPlayer().getNickname() + " will miss the next turn.");
     }
 
     /**
@@ -523,6 +547,7 @@ public class GameSession {
     /**
      * Used by the surprise E2. Every piece of another player that can move back is offered, so
      * when one opponent has no piece that can move, the player simply picks another opponent.
+     * A piece on its home path is never offered, because it never goes back out to the shared track.
      * If no piece of any opponent can move back, the event is cancelled, see FR SURP 3.
      */
     void askToChooseOpponentPiece(int roll, int steps) {
@@ -561,9 +586,16 @@ public class GameSession {
         if (piece == null || !legalPieces.contains(piece)) {
             throw new IllegalArgumentException("Please choose one of the highlighted pieces of another player.");
         }
+        int startPosition = piece.getRoutePosition();
         PieceMove move = new BackwardMove(board, players, piece, opponentStepsBack);
         MoveResult result = move.perform();
-        announceMove(getCurrentPlayer(), result, false);
+        // The piece belongs to another player, so the message names both players, who chose and whose piece moved.
+        // A piece near its start square moves back fewer squares, so the message says how far it really went.
+        int squaresBack = startPosition - piece.getRoutePosition();
+        Player chooser = getCurrentPlayer();
+        announce(GameEventType.PIECE_MOVED, chooser, chooser.getNickname() + " moved " + piece + " of "
+                + findOwner(piece).getNickname() + " back " + squaresBack + (squaresBack == 1 ? " square." : " squares."));
+        announceBlockAndCapture(chooser, result);
         endMove();
         return result;
     }
@@ -612,7 +644,7 @@ public class GameSession {
             move = new ForwardMove(board, players, piece, steps);
         } else {
             announce(GameEventType.QUESTION_ANSWERED, player, "Wrong answer. The correct answer is "
-                    + question.getCorrectOption() + ". " + piece + " moves " + steps + " back.");
+                    + question.getCorrectOption() + ". " + piece + " moves back, at most " + steps + " squares.");
             move = new BackwardMove(board, players, piece, steps);
         }
         if (!move.canMoveAtAll()) {
@@ -637,6 +669,12 @@ public class GameSession {
         } else {
             announce(GameEventType.PIECE_MOVED, player, player.getNickname() + " moved " + piece + ".");
         }
+        announceBlockAndCapture(player, result);
+    }
+
+    // Tells about a block that stopped the piece and about a piece it captured
+    private void announceBlockAndCapture(Player player, MoveResult result) {
+        GamePiece piece = result.getPiece();
         if (result.stoppedBeforeBlock()) {
             announce(GameEventType.BLOCK_STOPPED_PIECE, player, "A block stopped " + piece + " before it walked all its steps.");
         }
@@ -644,5 +682,15 @@ public class GameSession {
             announce(GameEventType.PIECE_CAPTURED, player, piece + " captured " + result.getCapturedPiece()
                     + ", which goes back to its castle.");
         }
+    }
+
+    // The player whose color the piece has
+    private Player findOwner(GamePiece piece) {
+        for (Player player : players) {
+            if (player.getColor() == piece.getOwnerColor()) {
+                return player;
+            }
+        }
+        throw new IllegalArgumentException("The piece does not belong to a player of this game.");
     }
 }
