@@ -1,18 +1,21 @@
 package Controller;
 
 import Model.DataFolder;
+import Model.QuestionDatabase;
 import View.MainWindow;
 
 import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
+import java.io.File;
 import java.util.Random;
 
 /**
  * The entry point of the application. Running the JAR starts here.
  *
- * Its only job is to create the window, the controllers and the source of random numbers,
- * and to connect them. It sits in the Controller package because connecting the Model and
+ * Its job is to create the window, the controllers and the source of random numbers,
+ * and to connect them. At the start it also makes sure the data folder exists and opens the
+ * question database once, so a damaged file is reported right away. It sits in the Controller package because connecting the Model and
  * the View is the job of a controller. Keeping all of this wiring in one place makes it easy
  * to see how the three parts fit together.
  */
@@ -46,17 +49,42 @@ public final class LudoApplication {
 
         // An error that nobody expected shows a message and the game keeps running, see REL 1 in our SRS
         Thread.setDefaultUncaughtExceptionHandler((thread, error) -> showUnexpectedError(mainWindow, error));
-        checkDataFolder(mainWindow);
+        if (checkDataFolder(mainWindow)) {
+            checkQuestionDatabase(mainWindow);
+        }
     }
 
     // The question database and the history are saved in the data folder, so we make sure it exists
     // right at the start. When it cannot be created the player still sees the menu and a clear message.
-    private static void checkDataFolder(MainWindow mainWindow) {
+    // Returns true when the folder is ready.
+    private static boolean checkDataFolder(MainWindow mainWindow) {
         try {
             DataFolder.getFolder();
+            return true;
         } catch (IllegalStateException noFolder) {
             mainWindow.showErrorMessage(noFolder.getMessage());
+            return false;
         }
+    }
+
+    // Opens the question database once at the start. A broken file, or a file that another program
+    // changed, is replaced by a new database. Then the administrator password is the default one again,
+    // so the user must hear about it right away and not find out by chance. The same is true for a file
+    // that breaks later while the game runs, so every replaced file is reported, see AVL 3.
+    private static void checkQuestionDatabase(MainWindow mainWindow) {
+        QuestionDatabase.whenFileIsReplaced(keptCopy -> showReplacedDatabase(mainWindow, keptCopy));
+        try {
+            QuestionDatabase.openDefault();
+        } catch (IllegalStateException databaseProblem) {
+            mainWindow.showErrorMessage(databaseProblem.getMessage());
+        }
+    }
+
+    // Tells the user that a new question database was started and where the old file is
+    private static void showReplacedDatabase(MainWindow mainWindow, File keptCopy) {
+        mainWindow.showInformationMessage("The question database was damaged or changed by another program, so the "
+                + "game started a new one with the questions of the game. The administrator password is the default "
+                + "password again. The old file was kept as " + keptCopy.getName() + ".");
     }
 
     // Shows the message of an unexpected error instead of letting the window freeze or close

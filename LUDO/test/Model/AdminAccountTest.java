@@ -65,7 +65,7 @@ class AdminAccountTest {
         assertEquals(LoginResult.WRONG_PASSWORD, account.tryLogin("wolf2025", START));
     }
 
-    // AA03. An empty login window sends no password at all, and that is refused too
+    // AA03. No password at all, null, is refused too
     @Test
     void missingPasswordIsRefused() {
         assertEquals(LoginResult.WRONG_PASSWORD, account.tryLogin(null, START));
@@ -182,12 +182,12 @@ class AdminAccountTest {
         assertEquals(LoginResult.SUCCESS, afterRestart.tryLogin("abcd1234", START));
     }
 
-    // AA18. The database keeps a SHA 256 hash, which is 64 hex characters long
+    // AA18. The database keeps a bcrypt hash, which is always 60 characters long
     @Test
-    void databaseKeepsAHashOf64Characters() throws SQLException {
+    void databaseKeepsABcryptHashOf60Characters() throws SQLException {
         account.changePassword("abcd1234");
 
-        assertEquals(64, storedHash().length());
+        assertEquals(60, storedHash().length());
     }
 
     // AA19. The password itself is nowhere in the saved hash
@@ -196,5 +196,103 @@ class AdminAccountTest {
         account.changePassword("abcd1234");
 
         assertEquals(-1, storedHash().indexOf("abcd1234"));
+    }
+
+    // Saves a hash the way older versions of the game did, one SHA 256 round with a salt
+    private void saveOldHash(String password) throws SQLException {
+        try (Connection connection = database.connect(); Statement statement = connection.createStatement()) {
+            statement.execute("UPDATE admin SET salt = '00ff', password_hash = '"
+                    + AdminAccount.oldHash("00ff", password) + "' WHERE id = 1");
+        }
+    }
+
+    // AA20. The lock stays when the game is closed and opened again
+    @Test
+    void lockStaysAfterRestart() {
+        typeWrongPassword(3);
+
+        AdminAccount afterRestart = new AdminAccount(database);
+
+        assertEquals(true, afterRestart.isLocked(START));
+    }
+
+    // AA21. Two wrong passwords before a restart and one after it still lock the login
+    @Test
+    void wrongTriesAreCountedAcrossARestart() {
+        typeWrongPassword(2);
+        AdminAccount afterRestart = new AdminAccount(database);
+        afterRestart.tryLogin("wrongpass", START);
+
+        assertEquals(true, afterRestart.isLocked(START));
+    }
+
+    // AA22. When the clock of the computer is moved back an hour, the lock still lasts only 60 seconds
+    @Test
+    void clockMovedBackDoesNotMakeTheLockLonger() {
+        typeWrongPassword(3);
+
+        assertEquals(60, account.getSecondsLeftInLock(START - 3_600_000));
+    }
+
+    // AA23. A new password with a tab in it is refused
+    @Test
+    void newPasswordWithATabIsRefused() {
+        assertThrows(IllegalArgumentException.class, () -> account.changePassword("abcd\t1234"));
+    }
+
+    // AA24. A new password with the wide space of a word processor is refused
+    @Test
+    void newPasswordWithAWideSpaceIsRefused() {
+        assertThrows(IllegalArgumentException.class, () -> account.changePassword("abcd\u00A01234"));
+    }
+
+    // AA25. The default password in capital letters is still the default password
+    @Test
+    void defaultPasswordInCapitalsIsRefused() {
+        assertThrows(IllegalArgumentException.class, () -> account.changePassword("WOLF2026"));
+    }
+
+    // AA26. A password saved by an older version of the game still logs in
+    @Test
+    void oldHashStillLogsIn() throws SQLException {
+        saveOldHash("oldpass99");
+        AdminAccount afterUpdate = new AdminAccount(database);
+
+        assertEquals(LoginResult.SUCCESS, afterUpdate.tryLogin("oldpass99", START));
+    }
+
+    // AA27. A wrong password is refused by an old hash too
+    @Test
+    void oldHashRefusesAWrongPassword() throws SQLException {
+        saveOldHash("oldpass99");
+        AdminAccount afterUpdate = new AdminAccount(database);
+
+        assertEquals(LoginResult.WRONG_PASSWORD, afterUpdate.tryLogin("oldpass98", START));
+    }
+
+    // AA28. After the first right login an old hash is saved again as a bcrypt hash
+    @Test
+    void oldHashIsReplacedByBcrypt() throws SQLException {
+        saveOldHash("oldpass99");
+        new AdminAccount(database).tryLogin("oldpass99", START);
+
+        assertEquals("$2a$", storedHash().substring(0, 4));
+    }
+
+    // AA29. A right password starts the count of wrong tries again, also after the game was closed
+    @Test
+    void rightPasswordClearsTheWrongTriesForTheNextStart() {
+        typeWrongPassword(2);
+        account.tryLogin(AdminAccount.DEFAULT_PASSWORD, START);
+        AdminAccount afterRestart = new AdminAccount(database);
+        afterRestart.tryLogin("wrongpass", START);
+
+        assertEquals(false, afterRestart.isLocked(START));
+    }
+
+    // AA30. A new password with an invisible zero width space is refused
+    @Test
+    void newPasswordWithAnInvisibleSignIsRefused() {
+        assertThrows(IllegalArgumentException.class, () -> account.changePassword("wolfpack\u200B2027"));
     }
 }
