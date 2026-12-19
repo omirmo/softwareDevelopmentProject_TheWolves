@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertSame;
 
 /**
  * Unit tests of the flow of a game around the surprises E2 and E5 and the end of a player.
@@ -46,6 +47,14 @@ class GameFlowTest {
         return types;
     }
 
+    // Brings all four pieces of the current player to the finish, the way the surprise E1 does
+    private void finishAllPiecesOfChooser() {
+        for (GamePiece piece : chooser.getPieces()) {
+            piece.moveFromCastleToStartTile();
+            game.finishPieceAtOnce(piece);
+        }
+    }
+
     // GF01. The surprise E5 sends one message for the list and no second surprise popup
     @Test
     void missNextTurnSendsOneListMessage() {
@@ -60,5 +69,23 @@ class GameFlowTest {
         game.skipNextTurnOfCurrentPlayer();
 
         assertEquals(true, chooser.missesNextTurn());
+    }
+
+    // GF03. A player who got E5 and then finished has no turn left to miss, so the mark is cleared
+    @Test
+    void finishedPlayerHasNoTurnToMiss() {
+        game.skipNextTurnOfCurrentPlayer();
+
+        finishAllPiecesOfChooser();
+
+        assertEquals(false, chooser.missesNextTurn());
+    }
+
+    // GF04. The player who finished gets the first place
+    @Test
+    void finishedPlayerGetsFirstPlace() {
+        finishAllPiecesOfChooser();
+
+        assertSame(chooser, game.getRanking().get(0));
     }
 }

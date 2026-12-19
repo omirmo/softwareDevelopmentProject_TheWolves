@@ -459,6 +459,9 @@ public class GameSession {
             return;
         }
         ranking.add(player);
+        // A player can get the surprise E5 and still finish in the same turn with an extra roll.
+        // A finished player has no more turns, so there is no turn left to miss.
+        player.setMissesNextTurn(false);
         announce(GameEventType.PLAYER_FINISHED, player, player.getNickname() + " brought all four pieces home and takes place "
                 + ranking.size() + ".");
         if (ranking.size() == players.size() - 1) {
