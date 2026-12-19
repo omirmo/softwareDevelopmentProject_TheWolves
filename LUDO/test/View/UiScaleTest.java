@@ -1,5 +1,6 @@
 package View;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -37,6 +38,12 @@ public class UiScaleTest {
         innerPanel.add(label);
         outerPanel = new JPanel();
         outerPanel.add(innerPanel);
+    }
+
+    // The factor of the main window is shared, so every test leaves it back at 1
+    @AfterEach
+    void putFactorBack() {
+        UiScale.setCurrentFactor(1f);
     }
 
     // UI01. A window of the design size has the factor 1
@@ -181,5 +188,13 @@ public class UiScaleTest {
         UiScale.apply(outerPanel, 2f);
 
         assertEquals(24f, border.getTitleFont().getSize2D());
+    }
+
+    // UI23. The factor of the main window is kept for the small windows that open later
+    @Test
+    void currentFactorIsKept() {
+        UiScale.setCurrentFactor(2f);
+
+        assertEquals(2f, UiScale.getCurrentFactor());
     }
 }
