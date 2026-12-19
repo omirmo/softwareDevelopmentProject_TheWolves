@@ -79,6 +79,14 @@ public class GameSession {
      * built from their own random source, so their fake dice only need the dice values.
      */
     GameSession(List<Player> players, Random random, Board board) {
+        this(players, random, board, null);
+    }
+
+    /**
+     * Creates a game with its own question bank. The tests give an empty bank, so they never
+     * open the real question database of the game. Without a bank the game loads the real one.
+     */
+    GameSession(List<Player> players, Random random, Board board, QuestionBank questionBank) {
         if (random == null) {
             throw new IllegalArgumentException("A game needs a source of random numbers.");
         }
@@ -89,7 +97,7 @@ public class GameSession {
         this.board = board;
         this.moveRules = new MoveRules(board, this.players);
         this.random = random;
-        this.questionBank = QuestionBank.loadDefault();
+        this.questionBank = questionBank != null ? questionBank : QuestionBank.loadDefault();
         // The SRS says the first player is chosen at random and then the order stays fixed
         this.firstPlayer = this.players.get(random.nextInt(this.players.size())); // this will later be sent into Model/TurnOrder to set it as the randomly chosen first to play
         this.gameClock = new GameClock(System.currentTimeMillis());
@@ -503,7 +511,8 @@ public class GameSession {
      */
     void skipNextTurnOfCurrentPlayer() {
         getCurrentPlayer().setMissesNextTurn(true);
-        announce(GameEventType.SURPRISE_DRAWN, getCurrentPlayer(), getCurrentPlayer().getNickname() + " will miss the next turn.");
+        // The popup of the surprise already said Miss the next turn, so a second popup is not needed
+        announce(GameEventType.TURN_WILL_BE_SKIPPED, getCurrentPlayer(), getCurrentPlayer().getNickname() + " will miss the next turn.");
     }
 
     /**
