@@ -43,6 +43,10 @@ public class GameSetupController {
         } catch (IllegalArgumentException invalidSetup) {
             // The model messages are written for the user, so we can show them as they are
             mainWindow.showErrorMessage(invalidSetup.getMessage());
+        } catch (IllegalStateException noQuestions) {
+            // The data folder or the question database could not be opened, so the game cannot start.
+            // The message of the model says why, and the setup form stays as it was.
+            mainWindow.showErrorMessage("The game could not start. " + noQuestions.getMessage());
         }
     }
 }

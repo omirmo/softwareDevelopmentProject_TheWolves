@@ -16,8 +16,8 @@ import java.awt.event.ActionListener;
 /**
  * The main menu, screen S1 of the SRS and of our prototype.
  *
- * It offers the four options of FR MENU 1. Game History and Question Management open
- * simple placeholder screens in this iteration, and the real screens come in iteration 3.
+ * It offers the four options of FR MENU 1. Game History opens the saved games, and
+ * Question Management opens the login of the administrator first.
  */
 public class MainMenuPanel extends JPanel {
 

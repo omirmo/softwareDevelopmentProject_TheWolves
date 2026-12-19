@@ -15,6 +15,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.Timer;
 import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
@@ -36,6 +37,8 @@ public class GamePanel extends JPanel implements GameEventListener {
 
     // Old messages are dropped after this many, so a long game does not fill the memory
     private static final int MAX_MESSAGE_LINES = 200;
+    // How long the roll button rests after a roll that passed the turn to the next player
+    public static final int ROLL_REST_MILLIS = 600;
 
 
     private final BoardPanel boardPanel = new BoardPanel();
@@ -51,9 +54,15 @@ public class GamePanel extends JPanel implements GameEventListener {
     private final JTextArea playersArea = createTextArea(4);
     private final JTextArea legendArea = createTextArea(4);
     private final JButton exitGameButton = new JButton("Exit game");
+    // True when the game shown now waits for a roll
+    private boolean waitingForRoll = false;
+    // Gives the roll button back when the short rest is over
+    private final Timer rollRestTimer = new Timer(ROLL_REST_MILLIS, event -> rollDiceButton.setEnabled(waitingForRoll));
 
     public GamePanel() {
         super(new BorderLayout(10, 10));
+        // The rest happens once after each passed turn and does not repeat by itself
+        rollRestTimer.setRepeats(false);
         setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         add(boardPanel, BorderLayout.CENTER);
         add(createSideColumn(), BorderLayout.EAST);
@@ -133,7 +142,7 @@ public class GamePanel extends JPanel implements GameEventListener {
             turnLabel.setForeground(Color.BLACK);
         }
 
-        boolean waitingForRoll = game.getTurnPhase() == TurnPhase.WAITING_FOR_ROLL;
+        waitingForRoll = game.getTurnPhase() == TurnPhase.WAITING_FOR_ROLL;
         if (waitingForRoll) {
             nextActionLabel.setText("Roll the dice");
         } else if (game.getTurnPhase() == TurnPhase.WAITING_FOR_ANSWER) {
@@ -145,7 +154,8 @@ public class GamePanel extends JPanel implements GameEventListener {
         } else {
             nextActionLabel.setText("Click one of the pieces with a black ring");
         }
-        rollDiceButton.setEnabled(waitingForRoll);
+        // During the short rest the button stays off, the timer gives it back
+        rollDiceButton.setEnabled(waitingForRoll && !rollRestTimer.isRunning());
 
         DiceRollResult lastRoll = game.getLastRoll();
         if (lastRoll != null) {
@@ -213,9 +223,21 @@ public class GamePanel extends JPanel implements GameEventListener {
     }
 
     /**
+     * Turns the roll button off for a short moment. When a roll has no move, the turn passes at
+     * once, and a fast second click on the same button would roll for the next player before
+     * that player even saw that it is their turn. The short rest stops that second click.
+     */
+    public void restRollButton() {
+        rollDiceButton.setEnabled(false);
+        rollRestTimer.restart();
+    }
+
+    /**
      * Clears what an earlier game left on the screen, before a new game starts.
      */
     public void clearForNewGame() {
+        // A rest left from the last game must not keep the button off in the new game
+        rollRestTimer.stop();
         diceLabel.setText("Dice not rolled yet");
         stepsLabel.setText(" ");
         messageArea.setText("");

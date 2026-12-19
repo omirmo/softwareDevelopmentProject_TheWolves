@@ -102,6 +102,8 @@ public class QuestionFormDialog extends JDialog {
         content.add(form, BorderLayout.CENTER);
         content.add(buttons, BorderLayout.SOUTH);
         setContentPane(content);
+        // The window grows with the main window, so its text is as easy to read as the screens
+        UiScale.apply(getContentPane(), UiScale.getCurrentFactor());
         pack();
         setLocationRelativeTo(owner);
     }

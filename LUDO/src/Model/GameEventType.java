@@ -41,6 +41,9 @@ public enum GameEventType {
     // The surprise E6 gives the player a bonus roll right now
     BONUS_ROLL,
 
+    // The surprise E5 marks the player, who will miss the next turn. The popup of the surprise
+    // already named it, so this event only goes into the list of messages.
+    TURN_WILL_BE_SKIPPED,
     // A player misses this turn because of the surprise E5
     TURN_SKIPPED,
 

@@ -7,6 +7,7 @@ import Model.GameHistory;
 import Model.GameRecord;
 import Model.GamePiece;
 import Model.GameSession;
+import Model.Player;
 import Model.Question;
 import Model.TurnPhase;
 import View.GamePanel;
@@ -55,6 +56,19 @@ public class GameController implements GameEventListener {
         gamePanel.addRollDiceListener(event -> rollDiceForCurrentPlayer());
         gamePanel.addExitGameListener(event -> askToLeaveGame());
         gamePanel.getBoardPanel().addPieceClickListener(this::moveChosenPiece);
+        mainWindow.setCloseRequest(this::askToCloseWindow);
+    }
+
+    // The X of the window during a game asks the same question as the Exit game button.
+    // When the players choose to stay, the window stays open.
+    private void askToCloseWindow() {
+        if (currentGame != null && !currentGame.isGameOver()) {
+            askToLeaveGame();
+            if (currentGame != null) {
+                return;
+            }
+        }
+        mainWindow.closeWindow();
     }
 
     /**
@@ -82,6 +96,7 @@ public class GameController implements GameEventListener {
         if (currentGame == null) {
             return;
         }
+        Player roller = currentGame.getCurrentPlayer();
         // The game sends its own events to the screen, so we only show the errors here
         try {
             currentGame.rollDice();
@@ -90,6 +105,11 @@ public class GameController implements GameEventListener {
         }
         refreshGameScreen();
         showWaitingPopups();
+        // When the roll had no move the turn already passed, so the button rests for a moment
+        // and a double click does not roll for the next player too
+        if (currentGame != null && !currentGame.isGameOver() && currentGame.getCurrentPlayer() != roller) {
+            gamePanel.restRollButton();
+        }
         finishGameIfOver();
     }
 

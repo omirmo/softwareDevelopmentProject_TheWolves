@@ -132,9 +132,11 @@ public class QuestionManager {
 
     // The same question twice in the bank would be shown twice in a game, so a text can be used only once.
     // The question that is being changed may of course keep its own text.
+    // Texts that differ only by capital letters or extra spaces count as the same text.
     private void checkTextIsNew(String text, int questionIdBeingChanged) {
+        String newText = Question.comparableText(text);
         for (Question question : database.loadAllQuestions()) {
-            if (question.getId() != questionIdBeingChanged && question.getText().equalsIgnoreCase(text)) {
+            if (question.getId() != questionIdBeingChanged && Question.comparableText(question.getText()).equals(newText)) {
                 throw new IllegalArgumentException("The bank already has this question, it is question "
                         + question.getId() + ".");
             }

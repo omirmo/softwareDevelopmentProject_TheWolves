@@ -51,6 +51,8 @@ public class NewPasswordDialog extends JDialog {
 
         setContentPane(content);
         getRootPane().setDefaultButton(saveButton);
+        // The window grows with the main window, so its text is as easy to read as the screens
+        UiScale.apply(getContentPane(), UiScale.getCurrentFactor());
         pack();
         setResizable(false);
         setLocationRelativeTo(owner);
