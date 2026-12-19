@@ -113,8 +113,8 @@ public class GamePiece {
     }
 
     /**
-     * Sends the piece back to its castle. A capture or a surprise square can do this
-     * in the next iterations.
+     * Sends the piece back to its castle. A capture does this, and so does the surprise
+     * Back to the castle.
      */
     public void sendBackToCastle() {
         requireLocation(PieceLocation.ON_BOARD, "Only a piece that is on the board can be sent back to the castle.");

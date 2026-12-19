@@ -185,4 +185,17 @@ class GameFlowTest {
             return faces[next++];
         }
     }
+
+    // GF10. A piece one square after its start moves back only that one square, and the message says so
+    @Test
+    void pushBackMessageSaysTheRealDistance() {
+        pieceOfOwner.moveFromCastleToStartTile();
+        pieceOfOwner.moveForwardOnRoute(1);
+        game.askToChooseOpponentPiece(STEPS_BACK, STEPS_BACK);
+        events.clear();
+        game.chooseOpponentPiece(pieceOfOwner);
+
+        assertEquals(chooser.getNickname() + " moved " + pieceOfOwner + " of " + owner.getNickname() + " back 1 square.",
+                firstEventOf(GameEventType.PIECE_MOVED).getMessage());
+    }
 }

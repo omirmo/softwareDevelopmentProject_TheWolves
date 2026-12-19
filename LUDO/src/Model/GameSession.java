@@ -75,8 +75,8 @@ public class GameSession {
     }
 
     /**
-     * Creates a game on a board that was already built. The tests use it with a board they
-     * built from their own random source, so their fake dice only need the dice values.
+     * Creates a game on a board that was already built. The public constructor uses it after the
+     * factory built the board.
      */
     GameSession(List<Player> players, Random random, Board board) {
         this(players, random, board, null);
@@ -389,8 +389,9 @@ public class GameSession {
     }
     
     /**
-     * The current player moves the chosen piece with the last roll, and then the turn
-     * passes to the next player. A wrong choice throws an exception and changes nothing.
+     * The current player moves the chosen piece with the last roll. Then the question or the surprise
+     * of the landing square starts, or the player rolls again after a 6, or the turn passes.
+     * A wrong choice throws an exception and changes nothing.
      * The result tells what happened on the way, for example a capture.
      */
     public MoveResult movePiece(GamePiece piece) {
@@ -585,12 +586,15 @@ public class GameSession {
         if (piece == null || !legalPieces.contains(piece)) {
             throw new IllegalArgumentException("Please choose one of the highlighted pieces of another player.");
         }
+        int startPosition = piece.getRoutePosition();
         PieceMove move = new BackwardMove(board, players, piece, opponentStepsBack);
         MoveResult result = move.perform();
-        // The piece belongs to another player, so the message names both players, who chose and whose piece moved
+        // The piece belongs to another player, so the message names both players, who chose and whose piece moved.
+        // A piece near its start square moves back fewer squares, so the message says how far it really went.
+        int squaresBack = startPosition - piece.getRoutePosition();
         Player chooser = getCurrentPlayer();
         announce(GameEventType.PIECE_MOVED, chooser, chooser.getNickname() + " moved " + piece + " of "
-                + findOwner(piece).getNickname() + " back " + opponentStepsBack + " squares.");
+                + findOwner(piece).getNickname() + " back " + squaresBack + (squaresBack == 1 ? " square." : " squares."));
         announceBlockAndCapture(chooser, result);
         endMove();
         return result;
@@ -640,7 +644,7 @@ public class GameSession {
             move = new ForwardMove(board, players, piece, steps);
         } else {
             announce(GameEventType.QUESTION_ANSWERED, player, "Wrong answer. The correct answer is "
-                    + question.getCorrectOption() + ". " + piece + " moves " + steps + " back.");
+                    + question.getCorrectOption() + ". " + piece + " moves back, at most " + steps + " squares.");
             move = new BackwardMove(board, players, piece, steps);
         }
         if (!move.canMoveAtAll()) {
