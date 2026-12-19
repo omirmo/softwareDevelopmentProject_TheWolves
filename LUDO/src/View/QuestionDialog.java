@@ -79,6 +79,8 @@ public class QuestionDialog extends JDialog {
 
         setContentPane(content);
         setMinimumSize(new Dimension(520, 300));
+        // The window grows with the main window, so its text is as easy to read as the screens
+        UiScale.apply(getContentPane(), UiScale.getCurrentFactor());
         pack();
         setLocationRelativeTo(owner);
     }
