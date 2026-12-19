@@ -10,6 +10,8 @@ import java.awt.Dimension;
 import java.awt.Toolkit;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 
 /**
  * The one window of the application.
@@ -40,10 +42,20 @@ public class MainWindow extends JFrame {
     private final ResultsPanel resultsPanel = new ResultsPanel();
     private final GameHistoryPanel gameHistoryPanel = new GameHistoryPanel();
     private final QuestionManagementPanel questionManagementPanel = new QuestionManagementPanel();
+    // What the X of the window does, the game controller replaces it
+    private Runnable closeRequest = this::closeWindow;
 
     public MainWindow(String windowTitle) {
         super(windowTitle);
-        setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        // The X of the window asks first while a game runs, like the Exit game button, see FR MENU 4.
+        // So the window does not close by itself, the controller decides.
+        setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
+        addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent event) {
+                closeRequest.run();
+            }
+        });
 
         screenContainer.add(mainMenuPanel, MAIN_MENU_SCREEN);
         screenContainer.add(gameSetupPanel, GAME_SETUP_SCREEN);
@@ -53,9 +65,9 @@ public class MainWindow extends JFrame {
         screenContainer.add(questionManagementPanel, QUESTION_MANAGEMENT_SCREEN);
         setContentPane(screenContainer);
 
-        // The SRS asks that everything fits on a 1280 by 720 screen, so on such a screen the window
-        // starts at 1200 by 680 to leave room for the taskbar. A bigger screen gets a bigger window,
-        // for example 2400 by 1360 on a 4K screen, so the game is not a small box in the middle.
+        // The window starts at nine tenths of the screen, so the taskbar stays in sight. A 1280 by 720
+        // screen gets about 1150 by 650, which the SRS asks to fit, and a 4K screen gets about 3450 by 1950,
+        // so the game is not a small box in the middle. It never starts smaller than the screens need.
         Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
         setSize(UiScale.startSize(screen.width, screen.height));
         setMinimumSize(new Dimension(900, 600));
@@ -108,6 +120,14 @@ public class MainWindow extends JFrame {
 
     public QuestionManagementPanel getQuestionManagementPanel() {
         return questionManagementPanel;
+    }
+
+    /**
+     * Sets what happens when the user clicks the X of the window. The game controller asks first while
+     * a game runs. Until it is set the X closes the game.
+     */
+    public void setCloseRequest(Runnable closeRequest) {
+        this.closeRequest = closeRequest;
     }
 
     public void showMainMenuScreen() {
