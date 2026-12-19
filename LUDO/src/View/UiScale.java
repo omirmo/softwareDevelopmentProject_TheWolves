@@ -1,6 +1,14 @@
 package View;
 
+import javax.swing.JComponent;
+import javax.swing.JTable;
+import javax.swing.UIManager;
+import javax.swing.border.Border;
+import javax.swing.border.TitledBorder;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Dimension;
+import java.awt.Font;
 
 /**
  * Makes the text and the fixed sizes of the screens grow with the window, see FR UI 1 in our SRS.
@@ -23,6 +31,13 @@ public final class UiScale {
     public static final int FULL_HD_HEIGHT = 1080;
     // The text never grows more than three times, so it still fits on the screen
     public static final float MAX_FACTOR = 3f;
+
+    // The names under which a component keeps its first font and sizes
+    private static final String FIRST_FONT = "wolf.firstFont";
+    private static final String FIRST_PREFERRED_SIZE = "wolf.firstPreferredSize";
+    private static final String FIRST_MAXIMUM_SIZE = "wolf.firstMaximumSize";
+    private static final String FIRST_ROW_HEIGHT = "wolf.firstRowHeight";
+    private static final String FIRST_TITLE_FONT = "wolf.firstTitleFont";
 
     // Nobody should create an object of this class, it only has static methods
     private UiScale() {
@@ -63,5 +78,73 @@ public final class UiScale {
     // A factor below 1 or above 3 is moved to the nearest end
     private static float keepInRange(float factor) {
         return Math.max(1f, Math.min(MAX_FACTOR, factor));
+    }
+
+    /**
+     * Scales the fonts and the fixed sizes of this component and of everything inside it.
+     */
+    public static void apply(Component component, float factor) {
+        if (component instanceof JComponent) {
+            scaleOne((JComponent) component, factor);
+        }
+        if (component instanceof Container) {
+            for (Component inside : ((Container) component).getComponents()) {
+                apply(inside, factor);
+            }
+        }
+    }
+
+    // Scales the font, the fixed sizes, the row height and the border title of one component
+    private static void scaleOne(JComponent component, float factor) {
+        Font firstFont = (Font) remember(component, FIRST_FONT, component.getFont());
+        if (firstFont != null) {
+            component.setFont(scaled(firstFont, factor));
+        }
+        if (component.isPreferredSizeSet()) {
+            Dimension first = (Dimension) remember(component, FIRST_PREFERRED_SIZE, component.getPreferredSize());
+            component.setPreferredSize(scaled(first, factor));
+        }
+        if (component.isMaximumSizeSet() && !isHuge(component.getMaximumSize())) {
+            Dimension first = (Dimension) remember(component, FIRST_MAXIMUM_SIZE, component.getMaximumSize());
+            component.setMaximumSize(scaled(first, factor));
+        }
+        if (component instanceof JTable) {
+            JTable table = (JTable) component;
+            Integer firstHeight = (Integer) remember(component, FIRST_ROW_HEIGHT, table.getRowHeight());
+            table.setRowHeight(Math.round(firstHeight * factor));
+        }
+        Border border = component.getBorder();
+        if (border instanceof TitledBorder) {
+            TitledBorder titled = (TitledBorder) border;
+            Font titleFont = titled.getTitleFont() != null ? titled.getTitleFont() : UIManager.getFont("TitledBorder.font");
+            Font firstTitleFont = (Font) remember(component, FIRST_TITLE_FONT, titleFont);
+            if (firstTitleFont != null) {
+                titled.setTitleFont(scaled(firstTitleFont, factor));
+            }
+        }
+    }
+
+    // Keeps the first value of a component under this name and returns it.
+    // The value is saved only the first time, later calls get the same first value back.
+    private static Object remember(JComponent component, String name, Object value) {
+        Object first = component.getClientProperty(name);
+        if (first == null) {
+            component.putClientProperty(name, value);
+            first = value;
+        }
+        return first;
+    }
+
+    // A maximum size of the largest whole number means no limit, so it is never scaled
+    private static boolean isHuge(Dimension size) {
+        return size.width >= Short.MAX_VALUE || size.height >= Short.MAX_VALUE;
+    }
+
+    private static Font scaled(Font font, float factor) {
+        return font.deriveFont(font.getSize2D() * factor);
+    }
+
+    private static Dimension scaled(Dimension size, float factor) {
+        return new Dimension(Math.round(size.width * factor), Math.round(size.height * factor));
     }
 }
