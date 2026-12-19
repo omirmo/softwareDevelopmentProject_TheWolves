@@ -238,4 +238,15 @@ public class UiScaleTest {
 
         assertEquals(20, space.getMaximumSize().height);
     }
+
+    // UI25. A table column with a fixed largest width grows with the factor, so its words are not cut
+    @Test
+    void tableColumnWidthGrows() {
+        JTable table = new JTable(1, 2);
+        table.getColumnModel().getColumn(0).setMaxWidth(50);
+
+        UiScale.apply(table, 2f);
+
+        assertEquals(100, table.getColumnModel().getColumn(0).getMaxWidth());
+    }
 }

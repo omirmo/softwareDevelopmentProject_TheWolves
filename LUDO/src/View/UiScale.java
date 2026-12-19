@@ -10,6 +10,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Font;
+import javax.swing.table.TableColumn;
 
 /**
  * Makes the text and the fixed sizes of the screens grow with the window, see FR UI 1 in our SRS.
@@ -40,6 +41,8 @@ public final class UiScale {
     private static final String FIRST_ROW_HEIGHT = "wolf.firstRowHeight";
     private static final String FIRST_TITLE_FONT = "wolf.firstTitleFont";
     private static final String FIRST_SPACE_SIZES = "wolf.firstSpaceSizes";
+    // The first widest and wished widths of the columns of a table, kept under this name and the column number
+    private static final String FIRST_COLUMN_WIDTHS = "wolf.firstColumnWidths";
 
     // The factor of the main window right now. The small windows that open on top of it use it too.
     private static float currentFactor = 1f;
@@ -156,6 +159,16 @@ public final class UiScale {
             JTable table = (JTable) component;
             Integer firstHeight = (Integer) remember(component, FIRST_ROW_HEIGHT, table.getRowHeight());
             table.setRowHeight(Math.round(firstHeight * factor));
+            // A column with a fixed width would cut its words in full screen, so its widths grow too
+            for (int index = 0; index < table.getColumnCount(); index++) {
+                TableColumn column = table.getColumnModel().getColumn(index);
+                int[] firstWidths = (int[]) remember(component, FIRST_COLUMN_WIDTHS + index,
+                        new int[] {column.getMaxWidth(), column.getPreferredWidth()});
+                if (firstWidths[0] < Short.MAX_VALUE) {
+                    column.setMaxWidth(Math.round(firstWidths[0] * factor));
+                }
+                column.setPreferredWidth(Math.round(firstWidths[1] * factor));
+            }
         }
         Border border = component.getBorder();
         if (border instanceof TitledBorder) {
