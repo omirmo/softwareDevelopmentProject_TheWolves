@@ -535,6 +535,7 @@ public class GameSession {
     /**
      * Used by the surprise E2. Every piece of another player that can move back is offered, so
      * when one opponent has no piece that can move, the player simply picks another opponent.
+     * A piece on its home path is never offered, because it never goes back out to the shared track.
      * If no piece of any opponent can move back, the event is cancelled, see FR SURP 3.
      */
     void askToChooseOpponentPiece(int roll, int steps) {

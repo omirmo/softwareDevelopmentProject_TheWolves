@@ -139,4 +139,16 @@ class GameFlowTest {
 
         assertSame(next, game.getCurrentPlayer());
     }
+
+    // GF08. A piece on its home path is not pushed back out to the shared track, so when it is the only
+    // piece of the other players on the board the surprise E2 is cancelled
+    @Test
+    void pieceOnHomePathIsNotPushedBack() {
+        pieceOfOwner.moveFromCastleToStartTile();
+        pieceOfOwner.moveForwardOnRoute(game.getBoard().getLastTrackPosition() + 1);
+
+        game.askToChooseOpponentPiece(STEPS_BACK, STEPS_BACK);
+
+        assertEquals(List.of(GameEventType.SURPRISE_DRAWN), eventTypes());
+    }
 }
