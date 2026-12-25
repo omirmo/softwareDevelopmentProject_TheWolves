@@ -1,5 +1,7 @@
 package View;
 
+import Model.Texts;
+
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
@@ -17,13 +19,15 @@ import java.awt.event.ActionListener;
  * The main menu, screen S1 of the SRS and of our prototype.
  *
  * It offers the four options of FR MENU 1. Game History opens the saved games, and
- * Question Management opens the login of the administrator first.
+ * Question Management opens the login of the administrator first. Settings opens the
+ * settings window of the language, the look, the board and the sound.
  */
 public class MainMenuPanel extends JPanel {
 
     private final JButton newGameButton = new JButton("New Game");
     private final JButton gameHistoryButton = new JButton("Game History");
     private final JButton questionManagementButton = new JButton("Question Management");
+    private final JButton settingsButton = new JButton(Texts.get("settings.button"));
     private final JButton exitButton = new JButton("Exit");
 
     public MainMenuPanel() {
@@ -42,7 +46,8 @@ public class MainMenuPanel extends JPanel {
         menuColumn.add(centered(titleLabel));
         menuColumn.add(centered(teamLabel));
         menuColumn.add(Box.createVerticalStrut(30));
-        for (JButton button : new JButton[] {newGameButton, gameHistoryButton, questionManagementButton, exitButton}) {
+        for (JButton button : new JButton[] {newGameButton, gameHistoryButton, questionManagementButton, settingsButton,
+                exitButton}) {
             // All buttons get the same size so the menu looks like one neat column
             button.setMaximumSize(new Dimension(260, 40));
             menuColumn.add(centered(button));
@@ -67,6 +72,10 @@ public class MainMenuPanel extends JPanel {
 
     public void addQuestionManagementListener(ActionListener listener) {
         questionManagementButton.addActionListener(listener);
+    }
+
+    public void addSettingsListener(ActionListener listener) {
+        settingsButton.addActionListener(listener);
     }
 
     public void addExitListener(ActionListener listener) {

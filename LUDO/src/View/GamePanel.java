@@ -5,6 +5,7 @@ import Model.GameEvent;
 import Model.GameEventListener;
 import Model.GameSession;
 import Model.Player;
+import Model.Texts;
 import Model.TurnPhase;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -20,6 +21,7 @@ import java.awt.BorderLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
+import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.event.ActionListener;
 
@@ -54,6 +56,7 @@ public class GamePanel extends JPanel implements GameEventListener {
     private final JTextArea playersArea = createTextArea(4);
     private final JTextArea legendArea = createTextArea(4);
     private final JButton exitGameButton = new JButton("Exit game");
+    private final JButton settingsButton = new JButton(Texts.get("settings.button"));
     // True when the game shown now waits for a roll
     private boolean waitingForRoll = false;
     // Gives the roll button back when the short rest is over
@@ -103,7 +106,12 @@ public class GamePanel extends JPanel implements GameEventListener {
                 + "Your own arrow leads to the next inner ring");
         column.add(leftAligned(legendArea));
         column.add(Box.createVerticalGlue());
-        column.add(leftAligned(exitGameButton));
+        // The settings and the exit sit side by side at the bottom of the column
+        JPanel bottomButtons = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
+        bottomButtons.add(settingsButton);
+        bottomButtons.add(Box.createHorizontalStrut(10));
+        bottomButtons.add(exitGameButton);
+        column.add(leftAligned(bottomButtons));
         return column;
     }
 
@@ -245,6 +253,10 @@ public class GamePanel extends JPanel implements GameEventListener {
 
     public void addRollDiceListener(ActionListener listener) {
         rollDiceButton.addActionListener(listener);
+    }
+
+    public void addSettingsListener(ActionListener listener) {
+        settingsButton.addActionListener(listener);
     }
 
     public void addExitGameListener(ActionListener listener) {
