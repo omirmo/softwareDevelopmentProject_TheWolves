@@ -1,8 +1,10 @@
 package Controller;
 
+import Model.AppSettings;
 import Model.DataFolder;
 import Model.QuestionDatabase;
 import View.MainWindow;
+import View.SettingsDialog;
 import View.TextDirection;
 
 import javax.swing.SwingUtilities;
@@ -19,8 +21,14 @@ import java.util.Random;
  * question database once, so a damaged file is reported right away. It sits in the Controller package because connecting the Model and
  * the View is the job of a controller. Keeping all of this wiring in one place makes it easy
  * to see how the three parts fit together.
+ *
+ * Some choices of the settings window, like the language, need every screen made again. Then the
+ * application makes a new window with new screens and controllers in place of the old one.
  */
 public final class LudoApplication {
+
+    // The window that is open right now. It changes when the screens are made again.
+    private static MainWindow currentWindow;
 
     // Nobody should create an object of this class, it only has the static main method
     private LudoApplication() {
@@ -33,7 +41,20 @@ public final class LudoApplication {
 
     private static void startApplication() {
         useSystemLookAndFeel();
+        // The saved choices of the player, like the language, are used before any screen is made
+        SettingsDialog.applySavedSettings(AppSettings.shared());
+        openWindow(null, false);
 
+        // An error that nobody expected shows a message and the game keeps running, see REL 1 in our SRS
+        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> showUnexpectedError(currentWindow, error));
+        if (checkDataFolder(currentWindow)) {
+            checkQuestionDatabase();
+        }
+    }
+
+    // Makes the window with all its screens and controllers. When there is an old window, the new
+    // one takes its place and size, the old one closes, and the settings window can open again.
+    private static void openWindow(MainWindow oldWindow, boolean openSettingsAgain) {
         // One random source for the whole game. The tests use their own fake one instead.
         Random random = new Random();
         MainWindow mainWindow = new MainWindow("Ludo by Team Wolf");
@@ -45,13 +66,19 @@ public final class LudoApplication {
         new HistoryController(mainWindow);
         QuestionManagementController questionManagementController = new QuestionManagementController(mainWindow);
         new AdminController(mainWindow, questionManagementController);
+        SettingsController settingsController = new SettingsController(mainWindow,
+                () -> openWindow(mainWindow, true));
 
+        if (oldWindow != null) {
+            mainWindow.setBounds(oldWindow.getBounds());
+            mainWindow.setExtendedState(oldWindow.getExtendedState());
+            oldWindow.dispose();
+        }
+        currentWindow = mainWindow;
         mainWindow.setVisible(true);
-
-        // An error that nobody expected shows a message and the game keeps running, see REL 1 in our SRS
-        Thread.setDefaultUncaughtExceptionHandler((thread, error) -> showUnexpectedError(mainWindow, error));
-        if (checkDataFolder(mainWindow)) {
-            checkQuestionDatabase(mainWindow);
+        if (openSettingsAgain) {
+            // Opened a moment later, so the new window is fully shown first
+            SwingUtilities.invokeLater(() -> settingsController.openSettings(false));
         }
     }
 
@@ -72,12 +99,12 @@ public final class LudoApplication {
     // changed, is replaced by a new database. Then the administrator password is the default one again,
     // so the user must hear about it right away and not find out by chance. The same is true for a file
     // that breaks later while the game runs, so every replaced file is reported, see AVL 3.
-    private static void checkQuestionDatabase(MainWindow mainWindow) {
-        QuestionDatabase.whenFileIsReplaced(keptCopy -> showReplacedDatabase(mainWindow, keptCopy));
+    private static void checkQuestionDatabase() {
+        QuestionDatabase.whenFileIsReplaced(keptCopy -> showReplacedDatabase(currentWindow, keptCopy));
         try {
             QuestionDatabase.openDefault();
         } catch (IllegalStateException databaseProblem) {
-            mainWindow.showErrorMessage(databaseProblem.getMessage());
+            currentWindow.showErrorMessage(databaseProblem.getMessage());
         }
     }
 
