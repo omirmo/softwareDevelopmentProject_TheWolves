@@ -34,12 +34,12 @@ public class LookSettingsSection extends JPanel {
         // The dark look needs every screen made again, so it can change only when no game runs
         JCheckBox darkBox = new JCheckBox(Texts.get("look.darkMode"), Look.isDark());
         darkBox.addActionListener(event -> chooseDark(context, darkBox.isSelected()));
-        choices.add(leftAligned(darkBox));
-        choices.add(leftAligned(new JLabel(Texts.get("look.darkModeNote"))));
+        choices.add(lineStart(darkBox));
+        choices.add(lineStart(new JLabel(Texts.get("look.darkModeNote"))));
         if (context.isGameRunning()) {
             darkBox.setEnabled(false);
             choices.add(Box.createVerticalStrut(6));
-            choices.add(leftAligned(new JLabel(Texts.get("settings.duringGame"))));
+            choices.add(lineStart(new JLabel(Texts.get("settings.duringGame"))));
         }
 
         // The background only repaints the screens, so it can change during a game too
@@ -51,7 +51,7 @@ public class LookSettingsSection extends JPanel {
         backgroundBox.setSelectedItem(Backdrop.current());
         backgroundBox.addActionListener(event -> chooseBackground(context, (Backdrop) backgroundBox.getSelectedItem()));
         backgroundRow.add(backgroundBox);
-        choices.add(leftAligned(backgroundRow));
+        choices.add(lineStart(backgroundRow));
         add(choices, BorderLayout.NORTH);
     }
 
@@ -66,9 +66,10 @@ public class LookSettingsSection extends JPanel {
         }
     }
 
-    // BoxLayout lines components up by their alignment value, so every row gets the same one
-    private static Component leftAligned(JComponent component) {
-        component.setAlignmentX(Component.LEFT_ALIGNMENT);
+    // BoxLayout lines components up by their alignment value, so every row gets the same one.
+    // In Hebrew and Arabic a line starts on the right, so the rows stand on the right side there
+    private static Component lineStart(JComponent component) {
+        component.setAlignmentX(Texts.isRightToLeft() ? Component.RIGHT_ALIGNMENT : Component.LEFT_ALIGNMENT);
         return component;
     }
 

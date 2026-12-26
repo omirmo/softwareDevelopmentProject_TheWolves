@@ -1,18 +1,24 @@
 package View;
 
 import Model.AppSettings;
+import Model.Language;
 import Model.PlayerColor;
+import Model.Texts;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.swing.Box;
+import javax.swing.JPanel;
 import javax.swing.LookAndFeel;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
 import javax.swing.plaf.metal.MetalLookAndFeel;
 import javax.swing.plaf.metal.OceanTheme;
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
 import java.io.File;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -173,6 +179,32 @@ public class LookTest {
         @Override
         public void rebuildScreens() {
             rebuildCount++;
+        }
+    }
+
+    // LK12. In Hebrew every row of the Look tab starts on the right, like the rest of the window
+    @Test
+    void lookTabStartsOnTheRightInHebrew() {
+        Texts.setLanguage(Language.HEBREW);
+        try {
+            AppSettings settings = new AppSettings(new File(testFolder, AppSettings.FILE_NAME));
+            assertLinesEndOnTheRight(new LookSettingsSection(new FakeSettingsContext(settings)));
+        } finally {
+            Texts.setLanguage(Language.ENGLISH);
+        }
+    }
+
+    // Lays the tab out like the window does and checks that every line of its column ends at the
+    // right edge, the place where a line starts in Hebrew and Arabic
+    private static void assertLinesEndOnTheRight(JPanel tab) {
+        tab.setSize(500, 400);
+        tab.doLayout();
+        Container column = (Container) tab.getComponent(0);
+        column.doLayout();
+        for (Component line : column.getComponents()) {
+            if (!(line instanceof Box.Filler)) {
+                assertEquals(column.getWidth(), line.getX() + line.getWidth());
+            }
         }
     }
 }
