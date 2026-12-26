@@ -36,6 +36,8 @@ public class GameSetupPanel extends JPanel {
     private final JComboBox<DifficultyLevel> difficultyLevelBox = new JComboBox<>(DifficultyLevel.values());
     private final List<JLabel> playerRowLabels = new ArrayList<>();
     private final List<JTextField> nicknameFields = new ArrayList<>();
+    // One avatar list in every row, after the color
+    private final List<JComboBox<Integer>> avatarBoxes = new ArrayList<>();
     private final List<JComboBox<PlayerColor>> colorBoxes = new ArrayList<>();
     private final JButton startGameButton = new JButton(Texts.get("setup.start"));
     private final JButton backButton = new JButton(Texts.get("common.back"));
@@ -89,6 +91,8 @@ public class GameSetupPanel extends JPanel {
             JComboBox<PlayerColor> colorBox = new JComboBox<>(allColors);
             // Each row starts with a different color, so the default colors are already valid
             colorBox.setSelectedIndex(playerIndex % allColors.length);
+            // Each row also starts with a different avatar, so every player has one without choosing
+            JComboBox<Integer> avatarBox = Avatars.newChoiceBox(Avatars.defaultFor(playerIndex));
 
             position.gridy = playerIndex + 2;
             position.gridx = 0;
@@ -96,11 +100,12 @@ public class GameSetupPanel extends JPanel {
             position.gridx = 1;
             formArea.add(nicknameField, position);
             position.gridx = 2;
-            formArea.add(colorBox, position);
+            formArea.add(Avatars.sideBySide(colorBox, avatarBox), position);
 
             playerRowLabels.add(rowLabel);
             nicknameFields.add(nicknameField);
             colorBoxes.add(colorBox);
+            avatarBoxes.add(avatarBox);
         }
 
         position.gridy = GameSession.MAX_PLAYERS + 2;
@@ -124,6 +129,7 @@ public class GameSetupPanel extends JPanel {
             playerRowLabels.get(playerIndex).setEnabled(rowIsUsed);
             nicknameFields.get(playerIndex).setEnabled(rowIsUsed);
             colorBoxes.get(playerIndex).setEnabled(rowIsUsed);
+            avatarBoxes.get(playerIndex).setEnabled(rowIsUsed);
         }
     }
 
@@ -155,5 +161,12 @@ public class GameSetupPanel extends JPanel {
 
     public void addBackListener(ActionListener listener) {
         backButton.addActionListener(listener);
+    }
+
+    /**
+     * Returns the number of the avatar chosen in the given row. The first row is 0.
+     */
+    public int getAvatarForPlayer(int playerIndex) {
+        return (Integer) avatarBoxes.get(playerIndex).getSelectedItem();
     }
 }
