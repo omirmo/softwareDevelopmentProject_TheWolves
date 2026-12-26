@@ -37,6 +37,8 @@ public final class Avatars {
     public static final String IMAGE_PATH = "/images/avatars/avatar";
     // The size of the avatar next to the name of the player whose turn it is
     public static final int TURN_SIZE = 32;
+    // The size of the avatars in the ranking at the end of the game
+    public static final int RESULT_SIZE = 36;
     // The size of the avatars in the list of the setup screen
     static final int CHOICE_SIZE = 28;
 

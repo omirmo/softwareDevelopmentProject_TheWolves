@@ -1,5 +1,6 @@
 package View;
 
+import Model.DifficultyLevel;
 import Model.Language;
 import Model.Player;
 import Model.PlayerColor;
@@ -9,8 +10,11 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.image.BufferedImage;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 import javax.swing.JComboBox;
@@ -20,6 +24,7 @@ import javax.swing.JList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -152,5 +157,54 @@ public class AvatarsTest {
 
         assertEquals(4, chosen.size());
         assertTrue(chosen.contains(Avatars.defaultFor(0)));
+    }
+
+    // AV12. The label of the turn shows the avatar the player chose
+    @Test
+    void turnLabelShowsTheAvatarOfThePlayer() {
+        Player player = new Player("Dana", PlayerColor.GREEN);
+        player.setAvatarNumber(4);
+        JLabel turn = new JLabel();
+        Avatars.showOn(turn, player);
+
+        assertNotNull(turn.getIcon());
+        assertEquals(Avatars.TURN_SIZE, turn.getIcon().getIconWidth());
+    }
+
+    // AV13. Without a player, after the end of the game, the label shows no avatar
+    @Test
+    void noPlayerShowsNoAvatar() {
+        JLabel turn = new JLabel();
+        Avatars.showOn(turn, new Player("Dana", PlayerColor.GREEN));
+        Avatars.showOn(turn, null);
+
+        assertNull(turn.getIcon());
+    }
+
+    // AV14. Every row of the ranking at the end of the game shows the avatar of its player
+    @Test
+    void rankingShowsAnAvatarForEveryPlayer() {
+        Player dana = new Player("Dana", PlayerColor.GREEN);
+        Player omer = new Player("Omer", PlayerColor.YELLOW);
+        omer.setAvatarNumber(2);
+        ResultsPanel results = new ResultsPanel();
+        results.showResults(DifficultyLevel.EASY, "00:05:00", List.of(dana, omer));
+
+        assertEquals(2, countAvatars(results));
+    }
+
+    // Counts the labels inside the screen that show a picture of the size of a ranking avatar
+    private static int countAvatars(Container container) {
+        int found = 0;
+        for (Component part : container.getComponents()) {
+            if (part instanceof JLabel && ((JLabel) part).getIcon() != null
+                    && ((JLabel) part).getIcon().getIconWidth() == Avatars.RESULT_SIZE) {
+                found++;
+            }
+            if (part instanceof Container) {
+                found += countAvatars((Container) part);
+            }
+        }
+        return found;
     }
 }

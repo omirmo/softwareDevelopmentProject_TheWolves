@@ -108,6 +108,8 @@ public class ResultsPanel extends JPanel {
         float size = place == 0 ? 24f : 20f;
         text.setFont(text.getFont().deriveFont(place == 0 ? Font.BOLD : Font.PLAIN, size));
         row.add(colorSquare);
+        // The avatar the player chose, between the color and the place
+        row.add(new JLabel(Avatars.icon(player.getAvatarNumber(), Avatars.RESULT_SIZE)));
         row.add(text);
         return row;
     }
