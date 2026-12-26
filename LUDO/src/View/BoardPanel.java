@@ -43,8 +43,6 @@ import java.util.function.Consumer;
  */
 public class BoardPanel extends JPanel {
 
-    private static final Color LINE_COLOR = new Color(120, 130, 140);
-
     // Remembers where a piece was drawn, so a mouse click can be matched to a piece
     private static class PieceOnScreen {
         private final GamePiece piece;
@@ -96,7 +94,8 @@ public class BoardPanel extends JPanel {
 
     public BoardPanel() {
         setPreferredSize(new Dimension(600, 600));
-        setBackground(Color.WHITE);
+        // White in the light look and dark grey in the dark look, see Look
+        setBackground(Look.colors().getBoardBackground());
         addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent event) {
@@ -188,8 +187,8 @@ public class BoardPanel extends JPanel {
             Point corner = layout.getCastleCorner(color);
             pen.setColor(ColorPalette.colorFor(color));
             pen.fillRect(cellX(corner.x), cellY(corner.y), 6 * cellSize, 6 * cellSize);
-            // The white inner square where the four pieces wait
-            pen.setColor(Color.WHITE);
+            // The inner square where the four pieces wait, white in the light look
+            pen.setColor(Look.colors().getSquare());
             pen.fillRect(cellX(corner.x + 1), cellY(corner.y + 1), 4 * cellSize, 4 * cellSize);
         }
     }
@@ -213,7 +212,7 @@ public class BoardPanel extends JPanel {
             fillCell(pen, cell, ColorPalette.lightColorFor(square.getQuestionDifficulty()));
             drawTextInCell(pen, cell, "?", ColorPalette.darkColorFor(square.getQuestionDifficulty()));
         } else {
-            fillCell(pen, cell, Color.WHITE);
+            fillCell(pen, cell, Look.colors().getSquare());
         }
         if (square.getType() == SquareType.SAFE) {
             drawStar(pen, cell);
@@ -354,7 +353,7 @@ public class BoardPanel extends JPanel {
     private void fillCell(Graphics2D pen, Point cell, Color fillColor) {
         pen.setColor(fillColor);
         pen.fillRect(cellX(cell.x), cellY(cell.y), cellSize, cellSize);
-        pen.setColor(LINE_COLOR);
+        pen.setColor(Look.colors().getLine());
         pen.setStroke(new BasicStroke(1));
         pen.drawRect(cellX(cell.x), cellY(cell.y), cellSize, cellSize);
     }
@@ -371,7 +370,7 @@ public class BoardPanel extends JPanel {
             double angle = Math.PI / 5 * corner - Math.PI / 2;
             star.addPoint((int) (middleX + radius * Math.cos(angle)), (int) (middleY + radius * Math.sin(angle)));
         }
-        pen.setColor(Color.DARK_GRAY);
+        pen.setColor(Look.colors().getSymbol());
         pen.setStroke(new BasicStroke(1.5f));
         pen.drawPolygon(star);
     }
