@@ -47,7 +47,7 @@ public class NewPasswordDialog extends JDialog {
         JButton cancelButton = new JButton(Texts.get("common.cancel"));
         saveButton.addActionListener(event -> keepPasswordIfBothMatch());
         cancelButton.addActionListener(event -> dispose());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING));
         buttons.add(saveButton);
         buttons.add(cancelButton);
         content.add(buttons, BorderLayout.SOUTH);
@@ -56,6 +56,8 @@ public class NewPasswordDialog extends JDialog {
         getRootPane().setDefaultButton(saveButton);
         // The window grows with the main window, so its text is as easy to read as the screens
         UiScale.apply(getContentPane(), UiScale.getCurrentFactor());
+        // In Hebrew and Arabic the window starts on the right
+        TextDirection.applyTo(getRootPane());
         pack();
         setResizable(false);
         setLocationRelativeTo(owner);

@@ -58,6 +58,8 @@ public final class LudoApplication {
     private static void openWindow(MainWindow oldWindow, boolean openSettingsAgain) {
         // One random source for the whole game. The tests use their own fake one instead.
         Random random = new Random();
+        // Labels, popups and their buttons follow the chosen language, so this comes before the window
+        TextDirection.useDirectionOfLanguage();
         MainWindow mainWindow = new MainWindow(Texts.get("app.title"));
 
         // The game controller is created first because the setup controller hands new games to it
@@ -136,7 +138,5 @@ public final class LudoApplication {
         } catch (ReflectiveOperationException | UnsupportedLookAndFeelException ignored) {
             // Keeping the default look is fine
         }
-        // Labels and popups keep an English sentence with a Hebrew nickname in the right order
-        TextDirection.useLeftToRightInLabels();
     }
 }

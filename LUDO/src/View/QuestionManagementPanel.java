@@ -48,8 +48,8 @@ public class QuestionManagementPanel extends JPanel {
         JLabel titleLabel = new JLabel(Texts.get("qm.title"));
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 22f));
         JPanel top = new JPanel(new BorderLayout());
-        top.add(titleLabel, BorderLayout.WEST);
-        top.add(countLabel, BorderLayout.EAST);
+        top.add(titleLabel, BorderLayout.LINE_START);
+        top.add(countLabel, BorderLayout.LINE_END);
         add(top, BorderLayout.NORTH);
 
         // One question at a time can be chosen for Edit or Delete
@@ -61,7 +61,7 @@ public class QuestionManagementPanel extends JPanel {
         questionTable.getColumnModel().getColumn(3).setPreferredWidth(250);
         add(new JScrollPane(questionTable), BorderLayout.CENTER);
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT, 10, 0));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEADING, 10, 0));
         buttons.add(addButton);
         buttons.add(editButton);
         buttons.add(deleteButton);

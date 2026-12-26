@@ -50,7 +50,7 @@ public class QuestionFormDialog extends JDialog {
         form.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
         GridBagConstraints place = new GridBagConstraints();
         place.insets = new Insets(4, 4, 4, 4);
-        place.anchor = GridBagConstraints.WEST;
+        place.anchor = GridBagConstraints.LINE_START;
         place.fill = GridBagConstraints.HORIZONTAL;
 
         place.gridx = 0;
@@ -69,7 +69,7 @@ public class QuestionFormDialog extends JDialog {
             correctGroup.add(correctButtons[answer]);
             JPanel answerRow = new JPanel(new BorderLayout(6, 0));
             answerRow.add(answerFields[answer], BorderLayout.CENTER);
-            answerRow.add(correctButtons[answer], BorderLayout.EAST);
+            answerRow.add(correctButtons[answer], BorderLayout.LINE_END);
             place.gridx = 0;
             place.gridy = answer + 1;
             form.add(new JLabel(Texts.get("form.answer", answer + 1)), place);
@@ -95,7 +95,7 @@ public class QuestionFormDialog extends JDialog {
             setVisible(false);
         });
         cancelButton.addActionListener(event -> setVisible(false));
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING));
         buttons.add(saveButton);
         buttons.add(cancelButton);
 
@@ -105,6 +105,8 @@ public class QuestionFormDialog extends JDialog {
         setContentPane(content);
         // The window grows with the main window, so its text is as easy to read as the screens
         UiScale.apply(getContentPane(), UiScale.getCurrentFactor());
+        // In Hebrew and Arabic the window starts on the right
+        TextDirection.applyTo(getRootPane());
         pack();
         setLocationRelativeTo(owner);
     }

@@ -94,7 +94,7 @@ public class ResultsPanel extends JPanel {
 
     // One row of the ranking, a small square in the color of the player, the place and the nickname
     private JPanel createRankingRow(int place, Player player) {
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEADING, 12, 0));
         JLabel colorSquare = new JLabel();
         colorSquare.setOpaque(true);
         colorSquare.setBackground(ColorPalette.colorFor(player.getColor()));

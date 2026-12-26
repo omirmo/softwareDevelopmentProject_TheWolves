@@ -59,7 +59,7 @@ public class GameSetupPanel extends JPanel {
         JPanel formArea = new JPanel(new GridBagLayout());
         GridBagConstraints position = new GridBagConstraints();
         position.insets = new Insets(6, 6, 6, 6);
-        position.anchor = GridBagConstraints.WEST;
+        position.anchor = GridBagConstraints.LINE_START;
 
         // We read the allowed range from the model so the screen and the rules never disagree
         for (int count = GameSession.MIN_PLAYERS; count <= GameSession.MAX_PLAYERS; count++) {
@@ -111,7 +111,7 @@ public class GameSetupPanel extends JPanel {
     }
 
     private JPanel createButtonArea() {
-        JPanel buttonArea = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel buttonArea = new JPanel(new FlowLayout(FlowLayout.TRAILING));
         buttonArea.add(backButton);
         buttonArea.add(startGameButton);
         return buttonArea;

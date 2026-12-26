@@ -43,7 +43,7 @@ public class AdminLoginDialog extends JDialog {
         // Pressing Enter in the field is the same as pressing Log In
         passwordField.addActionListener(event -> keepPasswordAndClose());
         cancelButton.addActionListener(event -> dispose());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING));
         buttons.add(logInButton);
         buttons.add(cancelButton);
         content.add(buttons, BorderLayout.SOUTH);
@@ -52,6 +52,8 @@ public class AdminLoginDialog extends JDialog {
         getRootPane().setDefaultButton(logInButton);
         // The window grows with the main window, so its text is as easy to read as the screens
         UiScale.apply(getContentPane(), UiScale.getCurrentFactor());
+        // In Hebrew and Arabic the window starts on the right
+        TextDirection.applyTo(getRootPane());
         pack();
         setResizable(false);
         setLocationRelativeTo(owner);

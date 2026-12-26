@@ -76,7 +76,7 @@ public class QuestionDialog extends JDialog {
         // The button stays off until an answer is chosen, so an empty answer is impossible
         answerButton.setEnabled(false);
         answerButton.addActionListener(event -> rememberChoiceAndClose());
-        JPanel buttonArea = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel buttonArea = new JPanel(new FlowLayout(FlowLayout.TRAILING));
         buttonArea.add(answerButton);
         content.add(buttonArea, BorderLayout.SOUTH);
 
@@ -84,6 +84,14 @@ public class QuestionDialog extends JDialog {
         setMinimumSize(new Dimension(520, 300));
         // The window grows with the main window, so its text is as easy to read as the screens
         UiScale.apply(getContentPane(), UiScale.getCurrentFactor());
+        // In Hebrew and Arabic the window starts on the right, but the questions are written in English,
+        // so the question and its answers are turned back to left to right, see FR UI 5
+        TextDirection.applyTo(getRootPane());
+        center.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
+        applyTextDirection(questionText, question.getText());
+        for (int index = 0; index < optionButtons.size(); index++) {
+            applyTextDirection(optionButtons.get(index), question.getOptions().get(index));
+        }
         pack();
         // The window is never bigger than nine tenths of the screen, so the Answer button stays in sight
         Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
@@ -103,7 +111,8 @@ public class QuestionDialog extends JDialog {
         return textArea;
     }
 
-    // Hebrew text is read from right to left, so we turn the component around when the text has Hebrew letters, see FR UI 5
+    // Hebrew text is read from right to left, so we turn the component around when the text has Hebrew letters,
+    // and any other text runs from left to right in every language of the game, see FR UI 5
     private static void applyTextDirection(Component component, String text) {
         for (char letter : text.toCharArray()) {
             if (Character.UnicodeBlock.of(letter) == Character.UnicodeBlock.HEBREW) {
@@ -111,6 +120,7 @@ public class QuestionDialog extends JDialog {
                 return;
             }
         }
+        component.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
     }
 
     private void rememberChoiceAndClose() {

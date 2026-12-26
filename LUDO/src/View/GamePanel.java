@@ -68,7 +68,7 @@ public class GamePanel extends JPanel implements GameEventListener {
         rollRestTimer.setRepeats(false);
         setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         add(boardPanel, BorderLayout.CENTER);
-        add(createSideColumn(), BorderLayout.EAST);
+        add(createSideColumn(), BorderLayout.LINE_END);
     }
 
     private JPanel createSideColumn() {

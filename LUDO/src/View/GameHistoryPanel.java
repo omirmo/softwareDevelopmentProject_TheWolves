@@ -68,13 +68,13 @@ public class GameHistoryPanel extends JPanel {
 
         JLabel titleLabel = new JLabel(Texts.get("history.title"));
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 22f));
-        JPanel playerArea = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        JPanel playerArea = new JPanel(new FlowLayout(FlowLayout.TRAILING, 8, 0));
         playerArea.add(new JLabel(Texts.get("history.player")));
         playerArea.add(nicknameChoice);
         playerArea.add(summaryLabel);
         JPanel top = new JPanel(new BorderLayout());
-        top.add(titleLabel, BorderLayout.WEST);
-        top.add(playerArea, BorderLayout.EAST);
+        top.add(titleLabel, BorderLayout.LINE_START);
+        top.add(playerArea, BorderLayout.LINE_END);
         add(top, BorderLayout.NORTH);
 
         historyTable.setRowHeight(24);
@@ -88,9 +88,9 @@ public class GameHistoryPanel extends JPanel {
         add(middle, BorderLayout.CENTER);
 
         JPanel bottom = new JPanel(new BorderLayout());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEADING));
         buttons.add(backButton);
-        bottom.add(buttons, BorderLayout.WEST);
+        bottom.add(buttons, BorderLayout.LINE_START);
         bottom.add(noteLabel, BorderLayout.CENTER);
         add(bottom, BorderLayout.SOUTH);
     }
