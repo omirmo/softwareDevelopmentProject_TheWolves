@@ -36,7 +36,8 @@ public class MainWindow extends JFrame {
     private static final String RESULTS_SCREEN = "results";
 
     private final CardLayout screenLayout = new CardLayout();
-    private final JPanel screenContainer = new JPanel(screenLayout);
+    // The holder of all screens also paints the background the player chose, see Backdrop
+    private final JPanel screenContainer = new BackdropPanel(screenLayout);
     private final MainMenuPanel mainMenuPanel = new MainMenuPanel();
     private final GameSetupPanel gameSetupPanel = new GameSetupPanel();
     private final GamePanel gamePanel = new GamePanel();
@@ -48,6 +49,8 @@ public class MainWindow extends JFrame {
 
     public MainWindow(String windowTitle) {
         super(windowTitle);
+        // The logo of Team Wolf is the icon of the window and of the taskbar
+        setIconImages(WolfBrand.windowIcons());
         // The X of the window asks first while a game runs, like the Exit game button, see FR MENU 4.
         // So the window does not close by itself, the controller decides.
         setDefaultCloseOperation(JFrame.DO_NOTHING_ON_CLOSE);
