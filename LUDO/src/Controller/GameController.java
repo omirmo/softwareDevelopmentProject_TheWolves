@@ -12,7 +12,9 @@ import Model.Question;
 import Model.Texts;
 import Model.TurnPhase;
 import View.GamePanel;
+import View.GameSounds;
 import View.MainWindow;
+import View.SoundPlayer;
 import javax.swing.Timer;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -38,6 +40,8 @@ public class GameController implements GameEventListener {
     private final MainWindow mainWindow;
     private final GamePanel gamePanel;
     private final Timer clockTimer;
+    // Plays a sound for the events of the game and for every answer
+    private final GameSounds gameSounds = new GameSounds(SoundPlayer.shared());
     // Null while no game is running, for example while the main menu is shown
     private GameSession currentGame;
     // Messages that wait to be shown in a popup, in the order the events happened
@@ -81,6 +85,7 @@ public class GameController implements GameEventListener {
         // The game screen is an observer of the game, it writes every event into the message list
         newGame.addGameEventListener(gamePanel);
         newGame.addGameEventListener(this);
+        newGame.addGameEventListener(gameSounds);
         popupMessages.clear();
         finalGameTime = null;
         gameSaved = false;
@@ -169,6 +174,7 @@ public class GameController implements GameEventListener {
             Question question = currentGame.getPendingQuestion();
             int chosenAnswer = mainWindow.askQuestion(currentGame.getCurrentPlayer().getNickname(), question);
             boolean correct = currentGame.answerQuestion(chosenAnswer);
+            gameSounds.playAnswer(correct);
             // The SRS asks to show if the answer was correct and what the correct answer is, see FR QST 4
             if (correct) {
                 mainWindow.showInformationMessage(Texts.get("ctl.correct"));

@@ -27,7 +27,7 @@ import java.util.Set;
  * packs by Kenney, kenney.nl, who gives them to everyone for free under the CC0 license. The file
  * credits.txt in the sounds folder lists the pack of every file.
  */
-public class SoundPlayer {
+public class SoundPlayer implements EffectPlayer {
 
     // The folder of the sound files, inside the src folder and inside the JAR
     public static final String SOUNDS_FOLDER = "/sounds/";
@@ -83,6 +83,7 @@ public class SoundPlayer {
      * Plays a sound from its start and returns right away. When the sounds are off, the volume is 0,
      * the file is missing or the computer cannot play sound, nothing happens.
      */
+    @Override
     public synchronized void play(SoundEffect effect) {
         if (effect == null || !effectsOn || volume == 0) {
             return;
