@@ -1,0 +1,19 @@
+Sounds of the game, where every file comes from and its license
+================================================================
+
+Sound effects
+All sound effects are by Kenney Vleugels, kenney.nl, under the Creative Commons Zero license CC0 1.0,
+https://creativecommons.org/publicdomain/zero/1.0/ . CC0 means anyone may use them, also without credit.
+We changed them only to one channel, 22050 Hz, 16 bit WAV, because Java plays WAV without libraries.
+
+dice.wav          dice-throw-1          Casino Audio      https://kenney.nl/assets/casino-audio
+move.wav          chip-lay-2            Casino Audio      https://kenney.nl/assets/casino-audio
+capture.wav       impactPunch_medium_000 Impact Sounds    https://kenney.nl/assets/impact-sounds
+block.wav         impactMetal_light_000 Impact Sounds     https://kenney.nl/assets/impact-sounds
+finish.wav        jingles_PIZZI00       Music Jingles     https://kenney.nl/assets/music-jingles
+question.wav      question_001          Interface Sounds  https://kenney.nl/assets/interface-sounds
+correct.wav       confirmation_002      Interface Sounds  https://kenney.nl/assets/interface-sounds
+wrong.wav         error_005             Interface Sounds  https://kenney.nl/assets/interface-sounds
+surprise.wav      maximize_005          Interface Sounds  https://kenney.nl/assets/interface-sounds
+player-done.wav   jingles_STEEL00       Music Jingles     https://kenney.nl/assets/music-jingles
+game-over.wav     jingles_NES00         Music Jingles     https://kenney.nl/assets/music-jingles
