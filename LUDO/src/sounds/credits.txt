@@ -17,3 +17,14 @@ wrong.wav         error_005             Interface Sounds  https://kenney.nl/asse
 surprise.wav      maximize_005          Interface Sounds  https://kenney.nl/assets/interface-sounds
 player-done.wav   jingles_STEEL00       Music Jingles     https://kenney.nl/assets/music-jingles
 game-over.wav     jingles_NES00         Music Jingles     https://kenney.nl/assets/music-jingles
+
+Background music
+Three piano rags by Scott Joplin, who lived from 1868 to 1917. The music is in the public domain, and the MIDI files
+come from the Mutopia Project, where each of these pieces is marked Public Domain.
+
+the-entertainer.mid      The Entertainer, 1902      Mutopia piece 263, typeset by Chris Sawer
+                         https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=263
+pineapple-rag.mid        Pineapple Rag, 1908        Mutopia piece 1899, typeset by Coyau
+                         https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1899
+elite-syncopations.mid   Elite Syncopations, 1902   Mutopia piece 1540, typeset by Benjamin Bloomfield
+                         https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=1540

@@ -26,6 +26,7 @@ public class SoundSettingsSection extends JPanel {
      * Uses the saved choices of this tab. The start of the game calls it once, before any screen is made.
      */
     public static void applySaved(AppSettings settings) {
-        // Nothing is saved for this tab yet
+        // The background music starts with the main menu and goes on during the games
+        MusicPlayer.shared().start();
     }
 }
