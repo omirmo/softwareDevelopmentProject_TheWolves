@@ -120,12 +120,18 @@ public class GamePanel extends JPanel implements GameEventListener {
         textArea.setWrapStyleWord(true);
         textArea.setFocusable(false);
         textArea.setMaximumSize(new Dimension(300, rows * 22));
+        // The usual font of a text area gives every letter the same width, which breaks the joined
+        // Arabic letters apart, so Hebrew and Arabic use the normal font of the screens
+        if (Texts.isRightToLeft()) {
+            textArea.setFont(new Font(Font.DIALOG, Font.PLAIN, textArea.getFont().getSize()));
+        }
         return textArea;
     }
 
-    // BoxLayout lines components up by their alignment value, so every item gets the same one
+    // BoxLayout lines components up by their alignment value, so every item gets the same one.
+    // In Hebrew and Arabic the items start on the right side of the column instead.
     private static Component leftAligned(JComponent component) {
-        component.setAlignmentX(Component.LEFT_ALIGNMENT);
+        component.setAlignmentX(Texts.isRightToLeft() ? Component.RIGHT_ALIGNMENT : Component.LEFT_ALIGNMENT);
         return component;
     }
 

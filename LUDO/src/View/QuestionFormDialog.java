@@ -17,6 +17,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import java.awt.BorderLayout;
+import java.awt.ComponentOrientation;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -105,8 +106,13 @@ public class QuestionFormDialog extends JDialog {
         setContentPane(content);
         // The window grows with the main window, so its text is as easy to read as the screens
         UiScale.apply(getContentPane(), UiScale.getCurrentFactor());
-        // In Hebrew and Arabic the window starts on the right
+        // In Hebrew and Arabic the window starts on the right, but the questions are written in English,
+        // so the question and the answers are still typed from left to right
         TextDirection.applyTo(getRootPane());
+        questionTextArea.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
+        for (JTextField field : answerFields) {
+            field.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
+        }
         pack();
         setLocationRelativeTo(owner);
     }
