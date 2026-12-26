@@ -1,12 +1,16 @@
 package View;
 
 import Model.AppSettings;
+import Model.Language;
+import Model.Texts;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.swing.Box;
 import javax.swing.JCheckBox;
+import javax.swing.JPanel;
 import javax.swing.JSlider;
 import java.awt.Component;
 import java.awt.Container;
@@ -181,5 +185,30 @@ public class SoundSettingsSectionTest {
         SoundChoices.use(muted);
 
         assertEquals("Unmute", new MuteButton().getText());
+    }
+
+    // SS09. In Hebrew every line of the Sound tab starts on the right, like the rest of the window
+    @Test
+    void soundTabStartsOnTheRightInHebrew() {
+        Texts.setLanguage(Language.HEBREW);
+        try {
+            assertLinesEndOnTheRight(new SoundSettingsSection(context(false)));
+        } finally {
+            Texts.setLanguage(Language.ENGLISH);
+        }
+    }
+
+    // Lays the tab out like the window does and checks that every line of its column ends at the
+    // right edge, the place where a line starts in Hebrew and Arabic
+    private static void assertLinesEndOnTheRight(JPanel tab) {
+        tab.setSize(500, 400);
+        tab.doLayout();
+        Container column = (Container) tab.getComponent(0);
+        column.doLayout();
+        for (Component line : column.getComponents()) {
+            if (!(line instanceof Box.Filler)) {
+                assertEquals(column.getWidth(), line.getX() + line.getWidth());
+            }
+        }
     }
 }

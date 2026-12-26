@@ -101,9 +101,10 @@ public class SoundSettingsSection extends JPanel {
         return slider;
     }
 
-    // BoxLayout lines components up by their alignment value, so every item gets the same one
+    // BoxLayout lines components up by their alignment value, so every item gets the same one.
+    // In Hebrew and Arabic a line starts on the right, so the items stand on the right side there
     private static Component leading(JComponent component) {
-        component.setAlignmentX(Component.LEFT_ALIGNMENT);
+        component.setAlignmentX(Texts.isRightToLeft() ? Component.RIGHT_ALIGNMENT : Component.LEFT_ALIGNMENT);
         return component;
     }
 
