@@ -154,6 +154,10 @@ public class GamePanel extends JPanel implements GameEventListener {
             turnLabel.setText(Texts.get("gp.gameOver"));
             turnLabel.setForeground(Color.BLACK);
         }
+        // The game over text takes the text color of the look, so it is also readable in the dark look
+        if (game.isGameOver()) {
+            turnLabel.setForeground(Look.colors().getText());
+        }
 
         waitingForRoll = game.getTurnPhase() == TurnPhase.WAITING_FOR_ROLL;
         if (waitingForRoll) {
