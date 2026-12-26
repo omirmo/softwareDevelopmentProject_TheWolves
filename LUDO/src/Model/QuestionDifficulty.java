@@ -1,5 +1,7 @@
 package Model;
 
+import java.util.Locale;
+
 /**
  * The three levels of questions and how far an answer moves the piece.
  *
@@ -11,20 +13,21 @@ package Model;
  * question levels.
  */
 public enum QuestionDifficulty {
-    EASY("Easy", 1),
-    MEDIUM("Medium", 2),
-    HARD("Hard", 3);
+    EASY(1),
+    MEDIUM(2),
+    HARD(3);
 
-    private final String displayName;
     private final int stepsForAnswer;
 
-    QuestionDifficulty(String displayName, int stepsForAnswer) {
-        this.displayName = displayName;
+    QuestionDifficulty(int stepsForAnswer) {
         this.stepsForAnswer = stepsForAnswer;
     }
 
+    /**
+     * The name in the chosen language, taken from the texts files.
+     */
     public String getDisplayName() {
-        return displayName;
+        return Texts.get("questionLevel." + name().toLowerCase(Locale.ROOT));
     }
 
     /**
@@ -36,6 +39,6 @@ public enum QuestionDifficulty {
 
     @Override
     public String toString() {
-        return displayName;
+        return getDisplayName();
     }
 }

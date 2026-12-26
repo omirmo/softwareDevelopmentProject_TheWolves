@@ -294,10 +294,10 @@ public class GameSession {
      */
     public DiceRollResult rollDice() {
         if (turnPhase == TurnPhase.GAME_OVER) {
-            throw new IllegalStateException("The game is over.");
+            throw new IllegalStateException(Texts.get("game.isOver"));
         }
         if (turnPhase != TurnPhase.WAITING_FOR_ROLL) {
-            throw new IllegalStateException("Please choose one of the highlighted pieces before rolling again.");
+            throw new IllegalStateException(Texts.get("game.chooseFirst"));
         }
         Player rollingPlayer = getCurrentPlayer();
         if (bonusRollWaiting) {
@@ -317,14 +317,13 @@ public class GameSession {
             sixesInARow = 0;
         }
         if (sixesInARow == SIXES_IN_A_ROW_CANCELLED) {
-            announce(GameEventType.THIRD_SIX_CANCELLED, rollingPlayer,
-                    "A third 6 in a row is cancelled, so " + rollingPlayer.getNickname() + " does not move.");
+            announce(GameEventType.THIRD_SIX_CANCELLED, rollingPlayer, Texts.get("game.thirdSix", rollingPlayer.getNickname()));
             passTurn();
             return lastRoll;
         }
         legalPieces = moveRules.findLegalPieces(rollingPlayer, lastRoll);
         if (legalPieces.isEmpty()) {
-            announce(GameEventType.NO_LEGAL_MOVE, rollingPlayer, "No piece of " + rollingPlayer.getNickname() + " can use this roll.");
+            announce(GameEventType.NO_LEGAL_MOVE, rollingPlayer, Texts.get("game.noMove", rollingPlayer.getNickname()));
             endMove();
         } else {
             turnPhase = TurnPhase.WAITING_FOR_PIECE_CHOICE;
@@ -337,14 +336,14 @@ public class GameSession {
     private DiceRollResult rollBonusDice(Player rollingPlayer) {
         bonusRollWaiting = false;
         lastRoll = diceRoller.rollStepDiceWithMultiplier(DiceType.ULTRA_BOOST);
-        announce(GameEventType.DICE_ROLLED, rollingPlayer, "Bonus roll. " + describeRoll(rollingPlayer, lastRoll));
+        announce(GameEventType.DICE_ROLLED, rollingPlayer, Texts.get("game.bonusRoll", describeRoll(rollingPlayer, lastRoll)));
         // The extra roll of an earlier 6 is still owed, so this 6 adds one more and does not replace it
         if (lastRoll.allowsLeavingCastle()) {
             extraRollsWaiting++;
         }
         legalPieces = moveRules.findLegalPieces(rollingPlayer, lastRoll);
         if (legalPieces.isEmpty()) {
-            announce(GameEventType.NO_LEGAL_MOVE, rollingPlayer, "No piece of " + rollingPlayer.getNickname() + " can use this roll.");
+            announce(GameEventType.NO_LEGAL_MOVE, rollingPlayer, Texts.get("game.noMove", rollingPlayer.getNickname()));
             endMove();
         } else {
             turnPhase = TurnPhase.WAITING_FOR_PIECE_CHOICE;
@@ -354,15 +353,12 @@ public class GameSession {
 
     // Shows every die and the steps they give, as FR DICE 10 asks
     private static String describeRoll(Player player, DiceRollResult roll) {
-        String text = player.getNickname() + " rolled " + roll.getStepDiceValue();
         if (roll.hasMultiplierDice()) {
-            text += " on the step die and " + roll.getMultiplierDiceValue() + " on the "
-                    + roll.getMultiplierDiceType().orElseThrow().getDisplayName() + ". A piece on a track walks "
-                    + roll.getStepsForPieceOnBoard() + " steps, a piece on its home path walks " + roll.getStepDiceValue() + " steps.";
-        } else {
-            text += ".";
+            return Texts.get("game.rolledWithMultiplier", player.getNickname(), roll.getStepDiceValue(),
+                    roll.getMultiplierDiceValue(), roll.getMultiplierDiceType().orElseThrow().getDisplayName(),
+                    roll.getStepsForPieceOnBoard());
         }
-        return text;
+        return Texts.get("game.rolled", player.getNickname(), roll.getStepDiceValue());
     }
 
     // After a move, or a roll that could not be used, the same player rolls again after a 6.
@@ -380,13 +376,11 @@ public class GameSession {
             return;
         }
         if (bonusRollWaiting) {
-            announce(GameEventType.BONUS_ROLL, getCurrentPlayer(),
-                    getCurrentPlayer().getNickname() + " rolls the step die and the UltraBoost die now.");
+            announce(GameEventType.BONUS_ROLL, getCurrentPlayer(), Texts.get("game.bonusNow", getCurrentPlayer().getNickname()));
             return;
         }
         if (extraRollsWaiting > 0) {
-            announce(GameEventType.EXTRA_ROLL, getCurrentPlayer(),
-                    getCurrentPlayer().getNickname() + " rolled a 6 and rolls again.");
+            announce(GameEventType.EXTRA_ROLL, getCurrentPlayer(), Texts.get("game.extraRoll", getCurrentPlayer().getNickname()));
             return;
         }
         passTurn();
@@ -408,13 +402,13 @@ public class GameSession {
                 turnOrder.moveToNextPlayer();
             } else if (candidate.missesNextTurn()) {
                 candidate.setMissesNextTurn(false);
-                announce(GameEventType.TURN_SKIPPED, candidate, candidate.getNickname() + " misses this turn because of a surprise.");
+                announce(GameEventType.TURN_SKIPPED, candidate, Texts.get("game.turnSkipped", candidate.getNickname()));
                 turnOrder.moveToNextPlayer();
             } else {
                 break;
             }
         }
-        announce(GameEventType.TURN_PASSED, getCurrentPlayer(), "Now it is the turn of " + getCurrentPlayer().getNickname() + ".");
+        announce(GameEventType.TURN_PASSED, getCurrentPlayer(), Texts.get("game.turnPassed", getCurrentPlayer().getNickname()));
     }
 
     // Easy rolls only the step die, Medium adds the Boost die and Hard adds the UltraBoost die
@@ -433,19 +427,18 @@ public class GameSession {
      */
     public MoveResult movePiece(GamePiece piece) {
         if (turnPhase != TurnPhase.WAITING_FOR_PIECE_CHOICE) {
-            throw new IllegalStateException("Please roll the dice first.");
+            throw new IllegalStateException(Texts.get("game.rollFirst"));
         }
         if (piece == null) {
-            throw new IllegalArgumentException("Please choose a piece to move.");
+            throw new IllegalArgumentException(Texts.get("game.choosePiece"));
         }
         Player currentPlayer = getCurrentPlayer();
         if (piece.getOwnerColor() != currentPlayer.getColor()) {
-            throw new IllegalArgumentException("It is the turn of " + currentPlayer.getNickname()
-                    + ". Please choose one of the " + currentPlayer.getColor().getDisplayName() + " pieces.");
+            throw new IllegalArgumentException(Texts.get("game.notYourPiece", currentPlayer.getNickname(),
+                    currentPlayer.getColor().getDisplayName()));
         }
         if (!legalPieces.contains(piece)) {
-            throw new IllegalArgumentException("This piece cannot use this roll of " + moveRules.getStepsFor(piece, lastRoll)
-                    + " steps. Please choose one of the highlighted pieces.");
+            throw new IllegalArgumentException(Texts.get("game.cannotUseRoll", moveRules.getStepsFor(piece, lastRoll)));
         }
         boolean wasInCastle = piece.isInCastle();
         MoveResult result = moveRules.applyMove(piece, lastRoll);
@@ -479,8 +472,7 @@ public class GameSession {
     private void drawSurprise(GamePiece piece) {
         Player player = getCurrentPlayer();
         SurpriseEffect effect = surpriseDeck.draw(random);
-        announce(GameEventType.SURPRISE_DRAWN, player, player.getNickname() + " landed on a surprise square. The surprise is "
-                + effect.getName() + ".");
+        announce(GameEventType.SURPRISE_DRAWN, player, Texts.get("game.surprise", player.getNickname(), effect.getName()));
         MoveResult result = effect.apply(this, piece);
         if (turnPhase == TurnPhase.WAITING_FOR_OPPONENT_PIECE) {
             return;
@@ -497,7 +489,7 @@ public class GameSession {
      */
     void finishPieceAtOnce(GamePiece piece) {
         piece.moveIntoFinalHome();
-        announce(GameEventType.PIECE_FINISHED, getCurrentPlayer(), piece + " goes straight to the finish.");
+        announce(GameEventType.PIECE_FINISHED, getCurrentPlayer(), Texts.get("game.straightToFinish", piece));
         checkIfPlayerFinished(getCurrentPlayer());
     }
 
@@ -511,8 +503,7 @@ public class GameSession {
         // A player can get the surprise E5 and still finish in the same turn with an extra roll.
         // A finished player has no more turns, so there is no turn left to miss.
         player.setMissesNextTurn(false);
-        announce(GameEventType.PLAYER_FINISHED, player, player.getNickname() + " brought all four pieces home and takes place "
-                + ranking.size() + ".");
+        announce(GameEventType.PLAYER_FINISHED, player, Texts.get("game.playerFinished", player.getNickname(), ranking.size()));
         if (ranking.size() == players.size() - 1) {
             for (Player lastPlayer : players) {
                 if (!ranking.contains(lastPlayer)) {
@@ -523,14 +514,14 @@ public class GameSession {
             legalPieces = List.of();
             pendingQuestion = null;
             questionPiece = null;
-            announce(GameEventType.GAME_OVER, player, "The game is over. " + describeRanking());
+            announce(GameEventType.GAME_OVER, player, Texts.get("game.over", describeRanking()));
         }
     }
 
     private String describeRanking() {
         StringBuilder text = new StringBuilder();
         for (int place = 1; place <= ranking.size(); place++) {
-            text.append("Place ").append(place).append(" ").append(ranking.get(place - 1).getNickname()).append(". ");
+            text.append(Texts.get("game.place", place, ranking.get(place - 1).getNickname())).append(" ");
         }
         return text.toString().trim();
     }
@@ -540,7 +531,7 @@ public class GameSession {
      */
     void sendPieceToCastle(GamePiece piece) {
         piece.sendBackToCastle();
-        announce(GameEventType.PIECE_MOVED, getCurrentPlayer(), piece + " goes back to its castle.");
+        announce(GameEventType.PIECE_MOVED, getCurrentPlayer(), Texts.get("game.backToCastle", piece));
     }
 
     /**
@@ -550,7 +541,7 @@ public class GameSession {
     MoveResult movePieceBack(GamePiece piece, int steps) {
         PieceMove move = new BackwardMove(board, players, piece, steps);
         if (!move.canMoveAtAll()) {
-            announce(GameEventType.BLOCK_STOPPED_PIECE, getCurrentPlayer(), piece + " cannot move back from here, so it stays.");
+            announce(GameEventType.BLOCK_STOPPED_PIECE, getCurrentPlayer(), Texts.get("game.cannotMoveBack", piece));
             return null;
         }
         MoveResult result = move.perform();
@@ -564,7 +555,7 @@ public class GameSession {
     void skipNextTurnOfCurrentPlayer() {
         getCurrentPlayer().setMissesNextTurn(true);
         // The popup of the surprise already said Miss the next turn, so a second popup is not needed
-        announce(GameEventType.TURN_WILL_BE_SKIPPED, getCurrentPlayer(), getCurrentPlayer().getNickname() + " will miss the next turn.");
+        announce(GameEventType.TURN_WILL_BE_SKIPPED, getCurrentPlayer(), Texts.get("game.willMissTurn", getCurrentPlayer().getNickname()));
     }
 
     /**
@@ -601,15 +592,13 @@ public class GameSession {
             }
         }
         if (choices.isEmpty()) {
-            announce(GameEventType.SURPRISE_DRAWN, player, "The die showed " + roll
-                    + ", but no piece of another player can move back, so the surprise is cancelled.");
+            announce(GameEventType.SURPRISE_DRAWN, player, Texts.get("game.pushCancelled", roll));
             return;
         }
         opponentStepsBack = steps;
         legalPieces = List.copyOf(choices);
         turnPhase = TurnPhase.WAITING_FOR_OPPONENT_PIECE;
-        announce(GameEventType.CHOOSE_OPPONENT_PIECE, player, "The die showed " + roll + ". " + player.getNickname()
-                + " chooses a piece of another player to move back " + steps + " squares.");
+        announce(GameEventType.CHOOSE_OPPONENT_PIECE, player, Texts.get("game.choosePush", roll, player.getNickname(), steps));
     }
 
     /**
@@ -618,10 +607,10 @@ public class GameSession {
      */
     public MoveResult chooseOpponentPiece(GamePiece piece) {
         if (turnPhase != TurnPhase.WAITING_FOR_OPPONENT_PIECE) {
-            throw new IllegalStateException("There is no surprise waiting for a piece now.");
+            throw new IllegalStateException(Texts.get("game.noSurpriseWaiting"));
         }
         if (piece == null || !legalPieces.contains(piece)) {
-            throw new IllegalArgumentException("Please choose one of the highlighted pieces of another player.");
+            throw new IllegalArgumentException(Texts.get("game.chooseOpponent"));
         }
         int startPosition = piece.getRoutePosition();
         PieceMove move = new BackwardMove(board, players, piece, opponentStepsBack);
@@ -630,8 +619,9 @@ public class GameSession {
         // A piece near its start square moves back fewer squares, so the message says how far it really went.
         int squaresBack = startPosition - piece.getRoutePosition();
         Player chooser = getCurrentPlayer();
-        announce(GameEventType.PIECE_MOVED, chooser, chooser.getNickname() + " moved " + piece + " of "
-                + findOwner(piece).getNickname() + " back " + squaresBack + (squaresBack == 1 ? " square." : " squares."));
+        String pushedBack = squaresBack == 1 ? "game.pushedBackOne" : "game.pushedBackMany";
+        announce(GameEventType.PIECE_MOVED, chooser, Texts.get(pushedBack, chooser.getNickname(), piece,
+                findOwner(piece).getNickname(), squaresBack));
         announceBlockAndCapture(chooser, result);
         endMove();
         return result;
@@ -642,16 +632,16 @@ public class GameSession {
         Player player = getCurrentPlayer();
         Question question = questionBank.drawQuestion(questionSquare.getQuestionDifficulty(), random);
         if (question == null) {
-            announce(GameEventType.NO_QUESTION, player, "There is no " + questionSquare.getQuestionDifficulty().getDisplayName()
-                    + " question in the bank, so " + piece + " stays where it is.");
+            announce(GameEventType.NO_QUESTION, player, Texts.get("game.noQuestion",
+                    questionSquare.getQuestionDifficulty().getDisplayName(), piece));
             return false;
         }
         pendingQuestion = question;
         questionPiece = piece;
         legalPieces = List.of();
         turnPhase = TurnPhase.WAITING_FOR_ANSWER;
-        announce(GameEventType.QUESTION_ASKED, player, player.getNickname() + " landed on a "
-                + question.getDifficulty().getDisplayName() + " question square and must answer.");
+        announce(GameEventType.QUESTION_ASKED, player, Texts.get("game.questionAsked", player.getNickname(),
+                question.getDifficulty().getDisplayName()));
         return true;
     }
 
@@ -663,10 +653,10 @@ public class GameSession {
      */
     public boolean answerQuestion(int optionIndex) {
         if (turnPhase != TurnPhase.WAITING_FOR_ANSWER) {
-            throw new IllegalStateException("There is no question to answer now.");
+            throw new IllegalStateException(Texts.get("game.noQuestionWaiting"));
         }
         if (optionIndex < 0 || optionIndex >= Question.OPTION_COUNT) {
-            throw new IllegalArgumentException("Please choose one of the four answers.");
+            throw new IllegalArgumentException(Texts.get("game.chooseAnswer"));
         }
         Player player = getCurrentPlayer();
         Question question = pendingQuestion;
@@ -677,15 +667,15 @@ public class GameSession {
         int steps = question.getDifficulty().getStepsForAnswer();
         PieceMove move;
         if (correct) {
-            announce(GameEventType.QUESTION_ANSWERED, player, "Correct answer. " + piece + " moves " + steps + " forward.");
+            announce(GameEventType.QUESTION_ANSWERED, player, Texts.get("game.correctMoves", piece, steps));
             move = new ForwardMove(board, players, piece, steps);
         } else {
-            announce(GameEventType.QUESTION_ANSWERED, player, "Wrong answer. The correct answer is "
-                    + question.getCorrectOption() + ". " + piece + " moves back, at most " + steps + " squares.");
+            announce(GameEventType.QUESTION_ANSWERED, player, Texts.get("game.wrongMoves", question.getCorrectOption(),
+                    piece, steps));
             move = new BackwardMove(board, players, piece, steps);
         }
         if (!move.canMoveAtAll()) {
-            announce(GameEventType.BLOCK_STOPPED_PIECE, player, piece + " cannot move from here, so it stays.");
+            announce(GameEventType.BLOCK_STOPPED_PIECE, player, Texts.get("game.cannotMove", piece));
             endMove();
             return correct;
         }
@@ -699,12 +689,12 @@ public class GameSession {
     private void announceMove(Player player, MoveResult result, boolean wasInCastle) {
         GamePiece piece = result.getPiece();
         if (wasInCastle) {
-            announce(GameEventType.PIECE_MOVED, player, player.getNickname() + " brought " + piece + " out of the castle.");
+            announce(GameEventType.PIECE_MOVED, player, Texts.get("game.outOfCastle", player.getNickname(), piece));
         } else if (result.reachedFinish()) {
-            announce(GameEventType.PIECE_FINISHED, player, piece + " of " + player.getNickname() + " reached the finish.");
+            announce(GameEventType.PIECE_FINISHED, player, Texts.get("game.reachedFinish", piece, player.getNickname()));
             checkIfPlayerFinished(player);
         } else {
-            announce(GameEventType.PIECE_MOVED, player, player.getNickname() + " moved " + piece + ".");
+            announce(GameEventType.PIECE_MOVED, player, Texts.get("game.moved", player.getNickname(), piece));
         }
         announceBlockAndCapture(player, result);
     }
@@ -713,11 +703,10 @@ public class GameSession {
     private void announceBlockAndCapture(Player player, MoveResult result) {
         GamePiece piece = result.getPiece();
         if (result.stoppedBeforeBlock()) {
-            announce(GameEventType.BLOCK_STOPPED_PIECE, player, "A block stopped " + piece + " before it walked all its steps.");
+            announce(GameEventType.BLOCK_STOPPED_PIECE, player, Texts.get("game.blockStopped", piece));
         }
         if (result.capturedAPiece()) {
-            announce(GameEventType.PIECE_CAPTURED, player, piece + " captured " + result.getCapturedPiece()
-                    + ", which goes back to its castle.");
+            announce(GameEventType.PIECE_CAPTURED, player, Texts.get("game.captured", piece, result.getCapturedPiece()));
         }
     }
 

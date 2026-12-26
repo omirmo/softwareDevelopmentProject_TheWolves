@@ -3,8 +3,8 @@ package Model;
 /**
  * One thing that happened in the game, sent by GameSession to everybody who listens.
  *
- * The event carries a short English message that is ready to show to the players, the same
- * way our exceptions carry messages for the user. Listeners may also look at the type, for
+ * The event carries a short message in the chosen language that is ready to show to the players,
+ * the same way our exceptions carry messages for the user. Listeners may also look at the type, for
  * example to open a window only for some events. An event never changes after it was made.
  */
 public final class GameEvent {

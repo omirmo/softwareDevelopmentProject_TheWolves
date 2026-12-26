@@ -1,5 +1,7 @@
 package Model;
 
+import java.util.Locale;
+
 /**
  * The three kinds of dice described in the project specification.
  *
@@ -8,25 +10,26 @@ package Model;
  * ULTRA_BOOST determines how much does the STEP die gets multiplied in Hard difficulty (has values 1 to 6)
  */
 public enum DiceType {
-    STEP("Step die", 1, 6, false),
-    BOOST("Boost die", 1, 3, true),
-    ULTRA_BOOST("UltraBoost die", 1, 6, true);
+    STEP(1, 6, false),
+    BOOST(1, 3, true),
+    ULTRA_BOOST(1, 6, true);
 
-    private final String displayName;
     private final int lowestFace;
     private final int highestFace;
     private final boolean multiplierDice;
 
-    DiceType(String displayName, int lowestFace, int highestFace, boolean multiplierDice) {
-        this.displayName = displayName;
+    DiceType(int lowestFace, int highestFace, boolean multiplierDice) {
         this.lowestFace = lowestFace;
         this.highestFace = highestFace;
         this.multiplierDice = multiplierDice;
     }
 
     // getters and is's (which is just another type of getter?)
+    /**
+     * The name in the chosen language, taken from the texts files.
+     */
     public String getDisplayName() {
-        return displayName;
+        return Texts.get("dice." + name().toLowerCase(Locale.ROOT));
     }
     public int getLowestFace() {
         return lowestFace;
@@ -46,6 +49,6 @@ public enum DiceType {
 
     @Override
     public String toString() {
-        return displayName;
+        return getDisplayName();
     }
 }
