@@ -57,6 +57,8 @@ public class GamePanel extends JPanel implements GameEventListener {
     private final JTextArea legendArea = createTextArea(4);
     private final JButton exitGameButton = new JButton(Texts.get("gp.exit"));
     private final JButton settingsButton = new JButton(Texts.get("settings.button"));
+    // Silences the music and the sounds with one click, see MuteButton
+    private final MuteButton muteButton = new MuteButton();
     // True when the game shown now waits for a roll
     private boolean waitingForRoll = false;
     // Gives the roll button back when the short rest is over
@@ -107,6 +109,8 @@ public class GamePanel extends JPanel implements GameEventListener {
         // The settings and the exit sit side by side at the bottom of the column
         JPanel bottomButtons = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
         bottomButtons.add(settingsButton);
+        bottomButtons.add(Box.createHorizontalStrut(10));
+        bottomButtons.add(muteButton);
         bottomButtons.add(Box.createHorizontalStrut(10));
         bottomButtons.add(exitGameButton);
         column.add(leftAligned(bottomButtons));
