@@ -118,8 +118,7 @@ public class GameHistory {
             }
             writer.write(record.toCsvRow() + "\r\n");
         } catch (IOException saveError) {
-            throw new IllegalStateException("The game could not be saved in the history. "
-                    + "Maybe the file is open in another program.", saveError);
+            throw new IllegalStateException(Texts.get("history.notSaved"), saveError);
         }
         return record;
     }
@@ -132,8 +131,7 @@ public class GameHistory {
         try {
             return Files.readAllBytes(historyFile.toPath());
         } catch (IOException readError) {
-            throw new IllegalStateException("The game could not be saved in the history. "
-                    + "Maybe the file is open in another program.", readError);
+            throw new IllegalStateException(Texts.get("history.notSaved"), readError);
         }
     }
 
@@ -199,7 +197,7 @@ public class GameHistory {
         }
         // A changed file could hold the largest whole number as an id, and one more does not exist
         if (highestId == Integer.MAX_VALUE) {
-            throw new IllegalStateException("The game history has no free game id left.");
+            throw new IllegalStateException(Texts.get("history.noFreeId"));
         }
         return highestId + 1;
     }
@@ -215,7 +213,7 @@ public class GameHistory {
             }
             return Arrays.asList(text.split("\\R"));
         } catch (IOException readError) {
-            throw new IllegalStateException("The game history could not be read.", readError);
+            throw new IllegalStateException(Texts.get("history.notRead"), readError);
         }
     }
 

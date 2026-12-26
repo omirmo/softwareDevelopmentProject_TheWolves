@@ -1,6 +1,7 @@
 package View;
 
 import Model.Question;
+import Model.Texts;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -25,10 +26,9 @@ import java.util.List;
  */
 public class QuestionManagementPanel extends JPanel {
 
-    private static final String[] COLUMNS = {"ID", "Level", "Question", "Correct answer"};
-
     // The cells of the table cannot be typed in, every change goes through the question window
-    private final DefaultTableModel tableModel = new DefaultTableModel(COLUMNS, 0) {
+    private final DefaultTableModel tableModel = new DefaultTableModel(new String[] {Texts.get("qm.id"), Texts.get("qm.level"),
+            Texts.get("qm.question"), Texts.get("qm.correct")}, 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
             return false;
@@ -36,16 +36,16 @@ public class QuestionManagementPanel extends JPanel {
     };
     private final JTable questionTable = new JTable(tableModel);
     private final JLabel countLabel = new JLabel(" ");
-    private final JButton addButton = new JButton("Add Question");
-    private final JButton editButton = new JButton("Edit");
-    private final JButton deleteButton = new JButton("Delete");
-    private final JButton backButton = new JButton("Log Out");
+    private final JButton addButton = new JButton(Texts.get("qm.add"));
+    private final JButton editButton = new JButton(Texts.get("qm.edit"));
+    private final JButton deleteButton = new JButton(Texts.get("qm.delete"));
+    private final JButton backButton = new JButton(Texts.get("qm.logOut"));
 
     public QuestionManagementPanel() {
         super(new BorderLayout(10, 10));
         setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
 
-        JLabel titleLabel = new JLabel("Question management");
+        JLabel titleLabel = new JLabel(Texts.get("qm.title"));
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 22f));
         JPanel top = new JPanel(new BorderLayout());
         top.add(titleLabel, BorderLayout.WEST);
@@ -78,7 +78,7 @@ public class QuestionManagementPanel extends JPanel {
             tableModel.addRow(new Object[] {question.getId(), question.getDifficulty().getDisplayName(),
                     question.getText(), question.getCorrectOption()});
         }
-        countLabel.setText(questions.size() + " questions in the bank");
+        countLabel.setText(Texts.get("qm.count", questions.size()));
     }
 
     /**

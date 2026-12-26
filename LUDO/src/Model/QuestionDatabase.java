@@ -123,13 +123,11 @@ public class QuestionDatabase {
             // Another program, for example DB Browser for SQLite, holds the file right now.
             // The file is fine, so we only ask the user to close that program.
             if (isHeldByAnotherProgram(notOpened)) {
-                throw new IllegalStateException("The question database is open in another program. "
-                        + "Please close that program and try again.", notOpened);
+                throw new IllegalStateException(Texts.get("db.inUse"), notOpened);
             }
             File keptCopy = new File(databaseFile.getParentFile(), "questions-broken-" + System.currentTimeMillis() + ".db");
             if (!databaseFile.renameTo(keptCopy)) {
-                throw new IllegalStateException("The question database is broken. Please close the game and delete "
-                        + databaseFile.getPath(), notOpened);
+                throw new IllegalStateException(Texts.get("db.broken", databaseFile.getPath()), notOpened);
             }
             QuestionDatabase newDatabase = new QuestionDatabase(databaseFile);
             if (replacedFileListener != null) {
@@ -206,7 +204,7 @@ public class QuestionDatabase {
             // Another program holds the old file right now. The file is fine, so it must never
             // count as broken, and the user only has to close that program.
             if (isHeldByAnotherProgram(notPlain)) {
-                throw new IllegalStateException("The question database could not be opened.", notPlain);
+                throw new IllegalStateException(Texts.get("db.notOpened"), notPlain);
             }
             return false;
         }
@@ -225,7 +223,7 @@ public class QuestionDatabase {
                 }
             }
         } catch (SQLException databaseError) {
-            throw new IllegalStateException("The question database could not be opened.", databaseError);
+            throw new IllegalStateException(Texts.get("db.notOpened"), databaseError);
         }
     }
 
@@ -238,7 +236,7 @@ public class QuestionDatabase {
             result.next();
             return result.getInt(1);
         } catch (SQLException databaseError) {
-            throw new IllegalStateException("The questions could not be counted.", databaseError);
+            throw new IllegalStateException(Texts.get("db.notCounted"), databaseError);
         }
     }
 
@@ -261,7 +259,7 @@ public class QuestionDatabase {
                 }
             }
         } catch (SQLException databaseError) {
-            throw new IllegalStateException("The questions could not be read from the database.", databaseError);
+            throw new IllegalStateException(Texts.get("db.notRead"), databaseError);
         }
         skippedRowCount = skipped;
         return questions;
@@ -297,7 +295,7 @@ public class QuestionDatabase {
         try (Connection connection = connect()) {
             return insertQuestion(connection, question);
         } catch (SQLException databaseError) {
-            throw new IllegalStateException("The question could not be saved.", databaseError);
+            throw new IllegalStateException(Texts.get("db.notSaved"), databaseError);
         }
     }
 
@@ -325,7 +323,7 @@ public class QuestionDatabase {
                 throw saveError;
             }
         } catch (SQLException databaseError) {
-            throw new IllegalStateException("The first questions could not be saved in the database.", databaseError);
+            throw new IllegalStateException(Texts.get("db.firstNotSaved"), databaseError);
         }
     }
 
@@ -361,7 +359,7 @@ public class QuestionDatabase {
                 throw saveError;
             }
         } catch (SQLException databaseError) {
-            throw new IllegalStateException("The new questions of the game could not be saved in the database.",
+            throw new IllegalStateException(Texts.get("db.newNotSaved"),
                     databaseError);
         }
     }
@@ -420,10 +418,10 @@ public class QuestionDatabase {
             statement.setInt(7, question.getCorrectOptionIndex() + 1);
             statement.setInt(8, question.getId());
             if (statement.executeUpdate() == 0) {
-                throw new IllegalArgumentException("Question " + question.getId() + " is not in the database.");
+                throw new IllegalArgumentException(Texts.get("db.notInDatabase", question.getId()));
             }
         } catch (SQLException databaseError) {
-            throw new IllegalStateException("The question could not be changed.", databaseError);
+            throw new IllegalStateException(Texts.get("db.notChanged"), databaseError);
         }
     }
 
@@ -435,10 +433,10 @@ public class QuestionDatabase {
              PreparedStatement statement = connection.prepareStatement("DELETE FROM questions WHERE id = ?")) {
             statement.setInt(1, questionId);
             if (statement.executeUpdate() == 0) {
-                throw new IllegalArgumentException("Question " + questionId + " is not in the database.");
+                throw new IllegalArgumentException(Texts.get("db.notInDatabase", questionId));
             }
         } catch (SQLException databaseError) {
-            throw new IllegalStateException("The question could not be deleted.", databaseError);
+            throw new IllegalStateException(Texts.get("db.notDeleted"), databaseError);
         }
     }
 

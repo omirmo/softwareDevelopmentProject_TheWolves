@@ -2,6 +2,7 @@ package View;
 
 import Model.DifficultyLevel;
 import Model.Player;
+import Model.Texts;
 
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -28,15 +29,13 @@ import java.util.List;
  */
 public class ResultsPanel extends JPanel {
 
-    private static final String[] PLACE_NAMES = {"1st place", "2nd place", "3rd place", "4th place"};
-
-    private final JLabel titleLabel = new JLabel("Game over");
+    private final JLabel titleLabel = new JLabel(Texts.get("results.title"));
     private final JLabel gameInfoLabel = new JLabel(" ");
     // The rows of the ranking are built again for every finished game
     private final JPanel rankingRows = new JPanel();
-    private final JButton newGameButton = new JButton("New Game");
-    private final JButton mainMenuButton = new JButton("Main Menu");
-    private final JButton gameHistoryButton = new JButton("Game History");
+    private final JButton newGameButton = new JButton(Texts.get("results.newGame"));
+    private final JButton mainMenuButton = new JButton(Texts.get("results.mainMenu"));
+    private final JButton gameHistoryButton = new JButton(Texts.get("results.history"));
 
     public ResultsPanel() {
         super(new BorderLayout(10, 10));
@@ -83,7 +82,7 @@ public class ResultsPanel extends JPanel {
      * Fills the screen with the result of a finished game. The ranking starts with place 1.
      */
     public void showResults(DifficultyLevel level, String gameTime, List<Player> ranking) {
-        gameInfoLabel.setText("Level " + level.getDisplayName() + ", game time " + gameTime);
+        gameInfoLabel.setText(Texts.get("results.info", level.getDisplayName(), gameTime));
         rankingRows.removeAll();
         for (int place = 0; place < ranking.size(); place++) {
             rankingRows.add(createRankingRow(place, ranking.get(place)));
@@ -101,8 +100,10 @@ public class ResultsPanel extends JPanel {
         colorSquare.setBackground(ColorPalette.colorFor(player.getColor()));
         colorSquare.setBorder(BorderFactory.createLineBorder(Color.DARK_GRAY));
         colorSquare.setPreferredSize(new Dimension(22, 22));
+        // The place name comes from the texts, place 0 is the key results.place1
+        String placeName = Texts.get("results.place" + (place + 1));
         JLabel text = new JLabel(
-                PLACE_NAMES[place] + "    " + player.getNickname() + "  (" + player.getColor().getDisplayName() + ")");
+                Texts.get("results.row", placeName, player.getNickname(), player.getColor().getDisplayName()));
         // The winner is written a little bigger
         float size = place == 0 ? 24f : 20f;
         text.setFont(text.getFont().deriveFont(place == 0 ? Font.BOLD : Font.PLAIN, size));

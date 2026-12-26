@@ -1,6 +1,7 @@
 package View;
 
 import Model.Question;
+import Model.Texts;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -35,21 +36,20 @@ import javax.swing.JScrollPane;
 public class QuestionDialog extends JDialog {
 
     private final List<JRadioButton> optionButtons = new ArrayList<>();
-    private final JButton answerButton = new JButton("Answer");
+    private final JButton answerButton = new JButton(Texts.get("qd.answer"));
     // Stays minus one until the player chose an answer
     private int chosenOptionIndex = -1;
 
     public QuestionDialog(JFrame owner, String playerNickname, Question question) {
-        super(owner, "Question", true);
+        super(owner, Texts.get("qd.title"), true);
         // Closing the window with the X does nothing, the player must answer
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
 
         JPanel content = new JPanel(new BorderLayout(10, 10));
         content.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
 
-        JLabel titleLabel = new JLabel(playerNickname + ", a " + question.getDifficulty().getDisplayName()
-                + " question. Correct moves you " + question.getDifficulty().getStepsForAnswer()
-                + " forward, wrong moves you back.");
+        JLabel titleLabel = new JLabel(Texts.get("qd.header", playerNickname,
+                question.getDifficulty().getDisplayName(), question.getDifficulty().getStepsForAnswer()));
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 14f));
         content.add(titleLabel, BorderLayout.NORTH);
 
