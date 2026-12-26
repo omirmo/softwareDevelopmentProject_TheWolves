@@ -141,6 +141,7 @@ public class GamePiece {
 
     @Override
     public String toString() {
-        return ownerColor.getDisplayName() + " piece " + pieceNumber;
+        // The name of the piece in the chosen language, like Red piece 2, it is used in the game messages
+        return Texts.get("piece.name", ownerColor.getDisplayName(), pieceNumber);
     }
 }

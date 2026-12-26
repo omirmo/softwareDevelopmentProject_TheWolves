@@ -46,16 +46,16 @@ public class GamePanel extends JPanel implements GameEventListener {
     private final BoardPanel boardPanel = new BoardPanel();
     private final JLabel turnLabel = new JLabel(" ");
     private final JLabel nextActionLabel = new JLabel(" ");
-    private final JLabel clockLabel = new JLabel("Game time 00:00:00");
-    private final JLabel diceLabel = new JLabel("Dice not rolled yet");
+    private final JLabel clockLabel = new JLabel(Texts.get("gp.clock", "00:00:00"));
+    private final JLabel diceLabel = new JLabel(Texts.get("gp.notRolled"));
     private final JLabel stepsLabel = new JLabel(" ");
-    private final JButton rollDiceButton = new JButton("ROLL DICE");
+    private final JButton rollDiceButton = new JButton(Texts.get("gp.roll"));
     // A JLabel cannot wrap long text onto a second line, so we use read only text areas instead
     private final JTextArea messageArea = createTextArea(8);
     private final JScrollPane messageScroll = new JScrollPane(messageArea);
     private final JTextArea playersArea = createTextArea(4);
     private final JTextArea legendArea = createTextArea(4);
-    private final JButton exitGameButton = new JButton("Exit game");
+    private final JButton exitGameButton = new JButton(Texts.get("gp.exit"));
     private final JButton settingsButton = new JButton(Texts.get("settings.button"));
     // True when the game shown now waits for a roll
     private boolean waitingForRoll = false;
@@ -68,7 +68,7 @@ public class GamePanel extends JPanel implements GameEventListener {
         rollRestTimer.setRepeats(false);
         setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         add(boardPanel, BorderLayout.CENTER);
-        add(createSideColumn(), BorderLayout.EAST);
+        add(createSideColumn(), BorderLayout.LINE_END);
     }
 
     private JPanel createSideColumn() {
@@ -90,20 +90,18 @@ public class GamePanel extends JPanel implements GameEventListener {
         column.add(Box.createVerticalStrut(8));
         column.add(leftAligned(rollDiceButton));
         column.add(Box.createVerticalStrut(20));
-        column.add(leftAligned(new JLabel("Messages")));
+        column.add(leftAligned(new JLabel(Texts.get("gp.messages"))));
         messageScroll.setPreferredSize(new Dimension(300, 190));
         messageScroll.setMaximumSize(new Dimension(300, 190));
         column.add(leftAligned(messageScroll));
         column.add(Box.createVerticalStrut(10));
-        column.add(leftAligned(new JLabel("Players")));
+        column.add(leftAligned(new JLabel(Texts.get("gp.players"))));
         column.add(leftAligned(playersArea));
         column.add(Box.createVerticalStrut(10));
-        column.add(leftAligned(new JLabel("Squares")));
+        column.add(leftAligned(new JLabel(Texts.get("gp.squares"))));
         // The legend helps players who do not know the special squares yet, see FR UI 4
-        legendArea.setText("# start square, star is a safe square\n"
-                + "? question, green easy, yellow medium, red hard\n"
-                + "Purple gift is a surprise square\n"
-                + "Your own arrow leads to the next inner ring");
+        legendArea.setText(Texts.get("gp.legend1") + "\n" + Texts.get("gp.legend2") + "\n"
+                + Texts.get("gp.legend3") + "\n" + Texts.get("gp.legend4"));
         column.add(leftAligned(legendArea));
         column.add(Box.createVerticalGlue());
         // The settings and the exit sit side by side at the bottom of the column
@@ -122,12 +120,18 @@ public class GamePanel extends JPanel implements GameEventListener {
         textArea.setWrapStyleWord(true);
         textArea.setFocusable(false);
         textArea.setMaximumSize(new Dimension(300, rows * 22));
+        // The usual font of a text area gives every letter the same width, which breaks the joined
+        // Arabic letters apart, so Hebrew and Arabic use the normal font of the screens
+        if (Texts.isRightToLeft()) {
+            textArea.setFont(new Font(Font.DIALOG, Font.PLAIN, textArea.getFont().getSize()));
+        }
         return textArea;
     }
 
-    // BoxLayout lines components up by their alignment value, so every item gets the same one
+    // BoxLayout lines components up by their alignment value, so every item gets the same one.
+    // In Hebrew and Arabic the items start on the right side of the column instead.
     private static Component leftAligned(JComponent component) {
-        component.setAlignmentX(Component.LEFT_ALIGNMENT);
+        component.setAlignmentX(Texts.isRightToLeft() ? Component.RIGHT_ALIGNMENT : Component.LEFT_ALIGNMENT);
         return component;
     }
 
@@ -141,25 +145,25 @@ public class GamePanel extends JPanel implements GameEventListener {
      */
     public void showGameState(GameSession game) {
         Player currentPlayer = game.getCurrentPlayer();
-        turnLabel.setText(currentPlayer.getNickname() + "'s turn");
+        turnLabel.setText(Texts.get("gp.turn", currentPlayer.getNickname()));
         turnLabel.setForeground(ColorPalette.colorFor(currentPlayer.getColor()));
         // After the end nobody has a turn any more
         if (game.isGameOver()) {
-            turnLabel.setText("Game over");
+            turnLabel.setText(Texts.get("gp.gameOver"));
             turnLabel.setForeground(Color.BLACK);
         }
 
         waitingForRoll = game.getTurnPhase() == TurnPhase.WAITING_FOR_ROLL;
         if (waitingForRoll) {
-            nextActionLabel.setText("Roll the dice");
+            nextActionLabel.setText(Texts.get("gp.doRoll"));
         } else if (game.getTurnPhase() == TurnPhase.WAITING_FOR_ANSWER) {
-            nextActionLabel.setText("Answer the question");
+            nextActionLabel.setText(Texts.get("gp.doAnswer"));
         } else if (game.getTurnPhase() == TurnPhase.WAITING_FOR_OPPONENT_PIECE) {
-            nextActionLabel.setText("Click a piece of another player with a black ring");
+            nextActionLabel.setText(Texts.get("gp.doOpponent"));
         } else if (game.isGameOver()) {
-            nextActionLabel.setText("The game is over");
+            nextActionLabel.setText(Texts.get("gp.isOver"));
         } else {
-            nextActionLabel.setText("Click one of the pieces with a black ring");
+            nextActionLabel.setText(Texts.get("gp.doPiece"));
         }
         // During the short rest the button stays off, the timer gives it back
         rollDiceButton.setEnabled(waitingForRoll && !rollRestTimer.isRunning());
@@ -171,16 +175,15 @@ public class GamePanel extends JPanel implements GameEventListener {
 
         StringBuilder playersText = new StringBuilder();
         for (Player player : game.getPlayers()) {
-            playersText.append(player.getNickname()).append(", ").append(player.getColor().getDisplayName())
-                    .append(", ").append(player.countFinishedPieces()).append(" of ").append(Player.PIECES_PER_PLAYER)
-                    .append(" home");
+            playersText.append(Texts.get("gp.playerLine", player.getNickname(), player.getColor().getDisplayName(),
+                    player.countFinishedPieces(), Player.PIECES_PER_PLAYER));
             if (player.missesNextTurn()) {
-                playersText.append(", misses next turn");
+                playersText.append(Texts.get("gp.missesNext"));
             }
             // A player who finished shows the place, counted from 1
             int place = game.getRanking().indexOf(player) + 1;
             if (place > 0) {
-                playersText.append(", place ").append(place);
+                playersText.append(Texts.get("gp.place", place));
             }
             playersText.append("\n");
         }
@@ -193,18 +196,17 @@ public class GamePanel extends JPanel implements GameEventListener {
     // Shows every die of the roll and the steps it gives, as FR DICE 10 asks
     private void showRoll(DiceRollResult roll) {
         if (roll.hasMultiplierDice()) {
-            diceLabel.setText("Step die " + roll.getStepDiceValue() + ", "
-                    + roll.getMultiplierDiceType().orElseThrow().getDisplayName() + " " + roll.getMultiplierDiceValue());
-            stepsLabel.setText("Track piece " + roll.getStepsForPieceOnBoard() + " steps, home path piece "
-                    + roll.getStepDiceValue() + " steps");
+            diceLabel.setText(Texts.get("gp.stepMulti", roll.getStepDiceValue(),
+                    roll.getMultiplierDiceType().orElseThrow().getDisplayName(), roll.getMultiplierDiceValue()));
+            stepsLabel.setText(Texts.get("gp.stepsMulti", roll.getStepsForPieceOnBoard(), roll.getStepDiceValue()));
         } else {
-            diceLabel.setText("Step die " + roll.getStepDiceValue());
-            stepsLabel.setText("A piece walks " + roll.getStepDiceValue() + " steps");
+            diceLabel.setText(Texts.get("gp.step", roll.getStepDiceValue()));
+            stepsLabel.setText(Texts.get("gp.steps", roll.getStepDiceValue()));
         }
     }
 
     public void showClock(String elapsedTime) {
-        clockLabel.setText("Game time " + elapsedTime);
+        clockLabel.setText(Texts.get("gp.clock", elapsedTime));
     }
 
     /**
@@ -245,10 +247,10 @@ public class GamePanel extends JPanel implements GameEventListener {
     public void clearForNewGame() {
         // A rest left from the last game must not keep the button off in the new game
         rollRestTimer.stop();
-        diceLabel.setText("Dice not rolled yet");
+        diceLabel.setText(Texts.get("gp.notRolled"));
         stepsLabel.setText(" ");
         messageArea.setText("");
-        clockLabel.setText("Game time 00:00:00");
+        clockLabel.setText(Texts.get("gp.clock", "00:00:00"));
     }
 
     public void addRollDiceListener(ActionListener listener) {

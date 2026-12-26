@@ -8,7 +8,7 @@ public class MissNextTurnSurprise implements SurpriseEffect {
 
     @Override
     public String getName() {
-        return "Miss the next turn";
+        return Texts.get("surprise.missNextTurn");
     }
 
     @Override

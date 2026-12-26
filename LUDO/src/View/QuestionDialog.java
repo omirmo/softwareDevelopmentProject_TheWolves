@@ -1,6 +1,7 @@
 package View;
 
 import Model.Question;
+import Model.Texts;
 
 import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
@@ -35,21 +36,20 @@ import javax.swing.JScrollPane;
 public class QuestionDialog extends JDialog {
 
     private final List<JRadioButton> optionButtons = new ArrayList<>();
-    private final JButton answerButton = new JButton("Answer");
+    private final JButton answerButton = new JButton(Texts.get("qd.answer"));
     // Stays minus one until the player chose an answer
     private int chosenOptionIndex = -1;
 
     public QuestionDialog(JFrame owner, String playerNickname, Question question) {
-        super(owner, "Question", true);
+        super(owner, Texts.get("qd.title"), true);
         // Closing the window with the X does nothing, the player must answer
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
 
         JPanel content = new JPanel(new BorderLayout(10, 10));
         content.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
 
-        JLabel titleLabel = new JLabel(playerNickname + ", a " + question.getDifficulty().getDisplayName()
-                + " question. Correct moves you " + question.getDifficulty().getStepsForAnswer()
-                + " forward, wrong moves you back.");
+        JLabel titleLabel = new JLabel(Texts.get("qd.header", playerNickname,
+                question.getDifficulty().getDisplayName(), question.getDifficulty().getStepsForAnswer()));
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 14f));
         content.add(titleLabel, BorderLayout.NORTH);
 
@@ -76,7 +76,7 @@ public class QuestionDialog extends JDialog {
         // The button stays off until an answer is chosen, so an empty answer is impossible
         answerButton.setEnabled(false);
         answerButton.addActionListener(event -> rememberChoiceAndClose());
-        JPanel buttonArea = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel buttonArea = new JPanel(new FlowLayout(FlowLayout.TRAILING));
         buttonArea.add(answerButton);
         content.add(buttonArea, BorderLayout.SOUTH);
 
@@ -84,6 +84,14 @@ public class QuestionDialog extends JDialog {
         setMinimumSize(new Dimension(520, 300));
         // The window grows with the main window, so its text is as easy to read as the screens
         UiScale.apply(getContentPane(), UiScale.getCurrentFactor());
+        // In Hebrew and Arabic the window starts on the right, but the questions are written in English,
+        // so the question and its answers are turned back to left to right, see FR UI 5
+        TextDirection.applyTo(getRootPane());
+        center.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
+        applyTextDirection(questionText, question.getText());
+        for (int index = 0; index < optionButtons.size(); index++) {
+            applyTextDirection(optionButtons.get(index), question.getOptions().get(index));
+        }
         pack();
         // The window is never bigger than nine tenths of the screen, so the Answer button stays in sight
         Dimension screen = Toolkit.getDefaultToolkit().getScreenSize();
@@ -103,7 +111,8 @@ public class QuestionDialog extends JDialog {
         return textArea;
     }
 
-    // Hebrew text is read from right to left, so we turn the component around when the text has Hebrew letters, see FR UI 5
+    // Hebrew text is read from right to left, so we turn the component around when the text has Hebrew letters,
+    // and any other text runs from left to right in every language of the game, see FR UI 5
     private static void applyTextDirection(Component component, String text) {
         for (char letter : text.toCharArray()) {
             if (Character.UnicodeBlock.of(letter) == Character.UnicodeBlock.HEBREW) {
@@ -111,6 +120,7 @@ public class QuestionDialog extends JDialog {
                 return;
             }
         }
+        component.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
     }
 
     private void rememberChoiceAndClose() {

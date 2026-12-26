@@ -30,10 +30,10 @@ public final class Question {
     public Question(int id, String text, List<String> options, int correctOptionIndex, QuestionDifficulty difficulty) {
     	// as usual: check for invalid input etc and throw exceptions as needed, lastly if all "tests" passed then set the variables themselves 
         if (text == null || comparableText(text).isEmpty()) {
-            throw new IllegalArgumentException("The question has no text.");
+            throw new IllegalArgumentException(Texts.get("question.noText"));
         }
         if (options == null || options.size() != OPTION_COUNT) {
-            throw new IllegalArgumentException("A question must have exactly " + OPTION_COUNT + " answers.");
+            throw new IllegalArgumentException(Texts.get("question.answerCount", OPTION_COUNT));
         }
         // The answers are kept without spaces at their ends, like the question text
         List<String> trimmedOptions = new ArrayList<>();
@@ -41,22 +41,22 @@ public final class Question {
         for (int index = 0; index < OPTION_COUNT; index++) {
             String option = options.get(index);
             if (option == null || comparableText(option).isEmpty()) {
-                throw new IllegalArgumentException("Every one of the four answers needs a text.");
+                throw new IllegalArgumentException(Texts.get("question.emptyAnswer"));
             }
             // Two equal answers would make the question unfair, so every answer must be different.
             // Paris and paris, or New York with one space and with two spaces, are the same answer.
             String compared = comparableText(option);
             if (comparedOptions.contains(compared)) {
-                throw new IllegalArgumentException("The question has the same answer twice.");
+                throw new IllegalArgumentException(Texts.get("question.sameAnswer"));
             }
             comparedOptions.add(compared);
             trimmedOptions.add(option.trim());
         }
         if (correctOptionIndex < 0 || correctOptionIndex >= OPTION_COUNT) {
-            throw new IllegalArgumentException("One of the four answers must be marked as correct.");
+            throw new IllegalArgumentException(Texts.get("question.noCorrect"));
         }
         if (difficulty == null) {
-            throw new IllegalArgumentException("The question needs a level, easy, medium or hard.");
+            throw new IllegalArgumentException(Texts.get("question.noLevel"));
         }
         this.id = id;
         this.text = text.trim();

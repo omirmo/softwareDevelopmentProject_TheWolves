@@ -8,7 +8,7 @@ public class DirectFinishSurprise implements SurpriseEffect {
 
     @Override
     public String getName() {
-        return "Direct finish";
+        return Texts.get("surprise.directFinish");
     }
 
     @Override

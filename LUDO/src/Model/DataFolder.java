@@ -24,8 +24,7 @@ public final class DataFolder {
     public static File getFolder() {
         File folder = new File(FOLDER_NAME).getAbsoluteFile();
         if (!folder.isDirectory() && !folder.mkdirs()) {
-            throw new IllegalStateException("The game cannot create its data folder " + folder.getPath()
-                    + ". Please start the game from a folder you can write to.");
+            throw new IllegalStateException(Texts.get("data.cannotCreateFolder", folder.getPath()));
         }
         return folder;
     }

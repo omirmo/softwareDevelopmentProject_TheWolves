@@ -3,6 +3,7 @@ package Controller;
 import Model.AppSettings;
 import Model.DataFolder;
 import Model.QuestionDatabase;
+import Model.Texts;
 import View.MainWindow;
 import View.SettingsDialog;
 import View.TextDirection;
@@ -57,7 +58,9 @@ public final class LudoApplication {
     private static void openWindow(MainWindow oldWindow, boolean openSettingsAgain) {
         // One random source for the whole game. The tests use their own fake one instead.
         Random random = new Random();
-        MainWindow mainWindow = new MainWindow("Ludo by Team Wolf");
+        // Labels, popups and their buttons follow the chosen language, so this comes before the window
+        TextDirection.useDirectionOfLanguage();
+        MainWindow mainWindow = new MainWindow(Texts.get("app.title"));
 
         // The game controller is created first because the setup controller hands new games to it
         GameController gameController = new GameController(mainWindow);
@@ -110,9 +113,7 @@ public final class LudoApplication {
 
     // Tells the user that a new question database was started and where the old file is
     private static void showReplacedDatabase(MainWindow mainWindow, File keptCopy) {
-        mainWindow.showInformationMessage("The question database was damaged or changed by another program, so the "
-                + "game started a new one with the questions of the game. The administrator password is the default "
-                + "password again. The old file was kept as " + keptCopy.getName() + ".");
+        mainWindow.showInformationMessage(Texts.get("app.databaseReplaced", keptCopy.getName()));
     }
 
     // Shows the message of an unexpected error instead of letting the window freeze or close
@@ -121,7 +122,7 @@ public final class LudoApplication {
         if (message == null || message.isBlank()) {
             message = error.getClass().getSimpleName();
         }
-        String text = "Something went wrong, but the game is still running. " + message;
+        String text = Texts.get("app.unexpectedError", message);
         if (SwingUtilities.isEventDispatchThread()) {
             mainWindow.showErrorMessage(text);
         } else {
@@ -137,7 +138,5 @@ public final class LudoApplication {
         } catch (ReflectiveOperationException | UnsupportedLookAndFeelException ignored) {
             // Keeping the default look is fine
         }
-        // Labels and popups keep an English sentence with a Hebrew nickname in the right order
-        TextDirection.useLeftToRightInLabels();
     }
 }

@@ -9,6 +9,7 @@ import Model.GamePiece;
 import Model.GameSession;
 import Model.Player;
 import Model.Question;
+import Model.Texts;
 import Model.TurnPhase;
 import View.GamePanel;
 import View.MainWindow;
@@ -84,8 +85,7 @@ public class GameController implements GameEventListener {
         finalGameTime = null;
         gameSaved = false;
         resultsShown = false;
-        gamePanel.showMessage("The game started. " + newGame.getFirstPlayer().getNickname()
-                + " was chosen at random to play first.");
+        gamePanel.showMessage(Texts.get("ctl.started", newGame.getFirstPlayer().getNickname()));
         refreshGameScreen();
         clockTimer.start();
         mainWindow.showGameScreen();
@@ -171,9 +171,9 @@ public class GameController implements GameEventListener {
             boolean correct = currentGame.answerQuestion(chosenAnswer);
             // The SRS asks to show if the answer was correct and what the correct answer is, see FR QST 4
             if (correct) {
-                mainWindow.showInformationMessage("Correct answer.");
+                mainWindow.showInformationMessage(Texts.get("ctl.correct"));
             } else {
-                mainWindow.showInformationMessage("Wrong answer. The correct answer is " + question.getCorrectOption() + ".");
+                mainWindow.showInformationMessage(Texts.get("ctl.wrong", question.getCorrectOption()));
             }
             refreshGameScreen();
             // The answer may have moved the piece onto a surprise square
@@ -221,10 +221,10 @@ public class GameController implements GameEventListener {
                         currentGame.getRanking(), finalGameTime, LocalDateTime.now());
                 gameSaved = true;
                 tryAgain = false;
-                gamePanel.showMessage("The game was saved in the game history as game " + saved.getGameId() + ".");
+                gamePanel.showMessage(Texts.get("ctl.saved", saved.getGameId()));
             } catch (IllegalStateException saveFailed) {
-                tryAgain = mainWindow.askForConfirmation("The game was not saved",
-                        saveFailed.getMessage() + " Do you want to try again?");
+                tryAgain = mainWindow.askForConfirmation(Texts.get("ctl.notSavedTitle"),
+                        Texts.get("ctl.tryAgain", saveFailed.getMessage()));
             }
         }
     }
@@ -239,8 +239,8 @@ public class GameController implements GameEventListener {
                         currentGame.getElapsedTimeText(), LocalDateTime.now());
                 tryAgain = false;
             } catch (IllegalStateException saveFailed) {
-                tryAgain = mainWindow.askForConfirmation("The game was not saved",
-                        saveFailed.getMessage() + " Do you want to try again?");
+                tryAgain = mainWindow.askForConfirmation(Texts.get("ctl.notSavedTitle"),
+                        Texts.get("ctl.tryAgain", saveFailed.getMessage()));
             }
         }
     }
@@ -248,8 +248,7 @@ public class GameController implements GameEventListener {
     // A game that is stopped is saved in the history too, with the places as they are now, as the
     // course staff answered, see FR END 4. We ask before leaving, because the game cannot go on later.
     private void askToLeaveGame() {
-        boolean leave = mainWindow.askForConfirmation("Leave the game?",
-                "The game is not finished. It is saved in the history as it is now, and it cannot go on later.");
+        boolean leave = mainWindow.askForConfirmation(Texts.get("ctl.leaveTitle"), Texts.get("ctl.leaveQuestion"));
         if (leave) {
             clockTimer.stop();
             saveStoppedGame();

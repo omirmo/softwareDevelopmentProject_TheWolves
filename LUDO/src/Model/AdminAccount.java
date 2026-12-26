@@ -124,13 +124,13 @@ public class AdminAccount {
      */
     public void changePassword(String newPassword) {
         if (newPassword == null || newPassword.length() < MIN_PASSWORD_LENGTH) {
-            throw new IllegalArgumentException("The new password needs at least " + MIN_PASSWORD_LENGTH + " characters.");
+            throw new IllegalArgumentException(Texts.get("pwrule.short", MIN_PASSWORD_LENGTH));
         }
         if (hasAnySpace(newPassword)) {
-            throw new IllegalArgumentException("The new password cannot have spaces.");
+            throw new IllegalArgumentException(Texts.get("pwrule.spaces"));
         }
         if (DEFAULT_PASSWORD.equalsIgnoreCase(newPassword)) {
-            throw new IllegalArgumentException("The new password cannot be the default password.");
+            throw new IllegalArgumentException(Texts.get("pwrule.default"));
         }
         savePassword(newPassword);
     }
@@ -210,7 +210,7 @@ public class AdminAccount {
                 }
             }
         } catch (SQLException databaseError) {
-            throw new IllegalStateException("The administrator password could not be read.", databaseError);
+            throw new IllegalStateException(Texts.get("db.passwordRead"), databaseError);
         }
         savePassword(DEFAULT_PASSWORD);
     }
@@ -239,7 +239,7 @@ public class AdminAccount {
             statement.setLong(2, lockedUntilMillis);
             statement.executeUpdate();
         } catch (SQLException databaseError) {
-            throw new IllegalStateException("The administrator login could not be saved.", databaseError);
+            throw new IllegalStateException(Texts.get("db.loginSave"), databaseError);
         }
     }
 
@@ -253,7 +253,7 @@ public class AdminAccount {
             statement.setString(2, newHash);
             statement.executeUpdate();
         } catch (SQLException databaseError) {
-            throw new IllegalStateException("The administrator password could not be saved.", databaseError);
+            throw new IllegalStateException(Texts.get("db.passwordSave"), databaseError);
         }
         salt = BCRYPT_MARK;
         passwordHash = newHash;
@@ -267,7 +267,7 @@ public class AdminAccount {
             byte[] result = digest.digest((salt + password).getBytes(StandardCharsets.UTF_8));
             return HexFormat.of().formatHex(result);
         } catch (NoSuchAlgorithmException missingAlgorithm) {
-            throw new IllegalStateException("Java has no SHA 256 on this computer.", missingAlgorithm);
+            throw new IllegalStateException(Texts.get("db.noSha"), missingAlgorithm);
         }
     }
 }

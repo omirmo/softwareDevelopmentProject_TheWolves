@@ -1,6 +1,7 @@
 package View;
 
 import Model.Question;
+import Model.Texts;
 
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
@@ -64,6 +65,8 @@ public class MainWindow extends JFrame {
         screenContainer.add(gameHistoryPanel, GAME_HISTORY_SCREEN);
         screenContainer.add(questionManagementPanel, QUESTION_MANAGEMENT_SCREEN);
         setContentPane(screenContainer);
+        // In Hebrew and Arabic the screens start on the right, and the popups follow the window
+        TextDirection.applyTo(this);
 
         // The window starts at nine tenths of the screen, so the taskbar stays in sight. A 1280 by 720
         // screen gets about 1150 by 650, which the SRS asks to fit, and a 4K screen gets about 3450 by 1950,
@@ -94,6 +97,8 @@ public class MainWindow extends JFrame {
 
     // Shows one screen. Some screens build new rows when they open, so they are scaled again here.
     private void showScreen(String screenName) {
+        // Rows that a screen built just now get the direction of the language too
+        TextDirection.applyTo(screenContainer);
         screenLayout.show(screenContainer, screenName);
         scaleScreens();
     }
@@ -159,14 +164,14 @@ public class MainWindow extends JFrame {
      * when two players picked the same color.
      */
     public void showErrorMessage(String message) {
-        JOptionPane.showMessageDialog(this, message, "Cannot continue", JOptionPane.WARNING_MESSAGE);
+        JOptionPane.showMessageDialog(this, message, Texts.get("popup.cannotContinue"), JOptionPane.WARNING_MESSAGE);
     }
 
     /**
      * Shows a small popup with good news or a short explanation.
      */
     public void showInformationMessage(String message) {
-        JOptionPane.showMessageDialog(this, message, "Ludo", JOptionPane.INFORMATION_MESSAGE);
+        JOptionPane.showMessageDialog(this, message, Texts.get("popup.info"), JOptionPane.INFORMATION_MESSAGE);
     }
 
     /**

@@ -83,8 +83,7 @@ public class QuestionManager {
             }
         }
         if (sameLevel <= 1) {
-            return "This is the last " + toChange.getDifficulty().getDisplayName()
-                    + " question, so its level cannot change.";
+            return Texts.get("bank.lastLevelChange", toChange.getDifficulty().getDisplayName());
         }
         return null;
     }
@@ -112,10 +111,10 @@ public class QuestionManager {
             }
         }
         if (toDelete == null) {
-            return "Question " + questionId + " is not in the bank.";
+            return Texts.get("bank.notInBank", questionId);
         }
         if (questions.size() <= MIN_QUESTIONS) {
-            return "The bank must keep at least " + MIN_QUESTIONS + " questions, so this question cannot be deleted.";
+            return Texts.get("bank.keepMin", MIN_QUESTIONS);
         }
         int sameLevel = 0;
         for (Question question : questions) {
@@ -124,8 +123,7 @@ public class QuestionManager {
             }
         }
         if (sameLevel <= 1) {
-            return "This is the last " + toDelete.getDifficulty().getDisplayName()
-                    + " question, so it cannot be deleted.";
+            return Texts.get("bank.lastLevelDelete", toDelete.getDifficulty().getDisplayName());
         }
         return null;
     }
@@ -137,8 +135,7 @@ public class QuestionManager {
         String newText = Question.comparableText(text);
         for (Question question : database.loadAllQuestions()) {
             if (question.getId() != questionIdBeingChanged && Question.comparableText(question.getText()).equals(newText)) {
-                throw new IllegalArgumentException("The bank already has this question, it is question "
-                        + question.getId() + ".");
+                throw new IllegalArgumentException(Texts.get("bank.duplicate", question.getId()));
             }
         }
     }

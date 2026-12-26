@@ -9,7 +9,7 @@ public class PushOpponentBackSurprise implements SurpriseEffect {
 
     @Override
     public String getName() {
-        return "Push an opponent back";
+        return Texts.get("surprise.pushOpponentBack");
     }
 
     @Override

@@ -2,6 +2,7 @@ package Controller;
 
 import Model.GameSession;
 import Model.Player;
+import Model.Texts;
 import View.GameSetupPanel;
 import View.MainWindow;
 
@@ -46,7 +47,7 @@ public class GameSetupController {
         } catch (IllegalStateException noQuestions) {
             // The data folder or the question database could not be opened, so the game cannot start.
             // The message of the model says why, and the setup form stays as it was.
-            mainWindow.showErrorMessage("The game could not start. " + noQuestions.getMessage());
+            mainWindow.showErrorMessage(Texts.get("setup.couldNotStart", noQuestions.getMessage()));
         }
     }
 }

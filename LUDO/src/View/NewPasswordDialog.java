@@ -1,5 +1,8 @@
 package View;
 
+import Model.AdminAccount;
+import Model.Texts;
+
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JDialog;
@@ -27,24 +30,24 @@ public class NewPasswordDialog extends JDialog {
     private String chosenPassword;
 
     public NewPasswordDialog(JFrame owner) {
-        super(owner, "Choose a new password", true);
+        super(owner, Texts.get("password.title"), true);
         JPanel content = new JPanel(new BorderLayout(10, 10));
         content.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
 
         JPanel fields = new JPanel(new GridLayout(6, 1, 4, 4));
-        fields.add(new JLabel("This is the first login with the default password. Please choose a new one."));
-        fields.add(new JLabel("New password, at least 8 characters and no spaces"));
+        fields.add(new JLabel(Texts.get("password.firstLogin")));
+        fields.add(new JLabel(Texts.get("password.newLabel", AdminAccount.MIN_PASSWORD_LENGTH)));
         fields.add(newPasswordField);
-        fields.add(new JLabel("Type the new password again"));
+        fields.add(new JLabel(Texts.get("password.repeat")));
         fields.add(repeatField);
         fields.add(problemLabel);
         content.add(fields, BorderLayout.CENTER);
 
-        JButton saveButton = new JButton("Save");
-        JButton cancelButton = new JButton("Cancel");
+        JButton saveButton = new JButton(Texts.get("password.save"));
+        JButton cancelButton = new JButton(Texts.get("common.cancel"));
         saveButton.addActionListener(event -> keepPasswordIfBothMatch());
         cancelButton.addActionListener(event -> dispose());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING));
         buttons.add(saveButton);
         buttons.add(cancelButton);
         content.add(buttons, BorderLayout.SOUTH);
@@ -53,6 +56,8 @@ public class NewPasswordDialog extends JDialog {
         getRootPane().setDefaultButton(saveButton);
         // The window grows with the main window, so its text is as easy to read as the screens
         UiScale.apply(getContentPane(), UiScale.getCurrentFactor());
+        // In Hebrew and Arabic the window starts on the right
+        TextDirection.applyTo(getRootPane());
         pack();
         setResizable(false);
         setLocationRelativeTo(owner);
@@ -63,7 +68,7 @@ public class NewPasswordDialog extends JDialog {
         String first = new String(newPasswordField.getPassword());
         String second = new String(repeatField.getPassword());
         if (!first.equals(second)) {
-            problemLabel.setText("The two passwords are not the same, please type them again.");
+            problemLabel.setText(Texts.get("password.notSame"));
             return;
         }
         chosenPassword = first;

@@ -4,6 +4,7 @@ import Model.DifficultyLevel;
 import Model.GameSession;
 import Model.Player;
 import Model.PlayerColor;
+import Model.Texts;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -36,14 +37,14 @@ public class GameSetupPanel extends JPanel {
     private final List<JLabel> playerRowLabels = new ArrayList<>();
     private final List<JTextField> nicknameFields = new ArrayList<>();
     private final List<JComboBox<PlayerColor>> colorBoxes = new ArrayList<>();
-    private final JButton startGameButton = new JButton("Start game");
-    private final JButton backButton = new JButton("Back");
+    private final JButton startGameButton = new JButton(Texts.get("setup.start"));
+    private final JButton backButton = new JButton(Texts.get("common.back"));
 
     public GameSetupPanel() {
         super(new BorderLayout());
         setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
 
-        JLabel titleLabel = new JLabel("Game setup");
+        JLabel titleLabel = new JLabel(Texts.get("setup.title"));
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 22f));
         add(titleLabel, BorderLayout.NORTH);
         add(createFormArea(), BorderLayout.CENTER);
@@ -58,7 +59,7 @@ public class GameSetupPanel extends JPanel {
         JPanel formArea = new JPanel(new GridBagLayout());
         GridBagConstraints position = new GridBagConstraints();
         position.insets = new Insets(6, 6, 6, 6);
-        position.anchor = GridBagConstraints.WEST;
+        position.anchor = GridBagConstraints.LINE_START;
 
         // We read the allowed range from the model so the screen and the rules never disagree
         for (int count = GameSession.MIN_PLAYERS; count <= GameSession.MAX_PLAYERS; count++) {
@@ -67,23 +68,23 @@ public class GameSetupPanel extends JPanel {
 
         position.gridy = 0;
         position.gridx = 0;
-        formArea.add(new JLabel("Number of players"), position);
+        formArea.add(new JLabel(Texts.get("setup.playerCount")), position);
         position.gridx = 1;
         formArea.add(playerCountBox, position);
 
         position.gridy = 1;
         position.gridx = 0;
-        formArea.add(new JLabel("Difficulty level"), position);
+        formArea.add(new JLabel(Texts.get("setup.level")), position);
         position.gridx = 1;
         formArea.add(difficultyLevelBox, position);
         position.gridx = 2;
-        formArea.add(new JLabel("Medium and Hard add outer rings, question squares and surprise squares."), position);
+        formArea.add(new JLabel(Texts.get("setup.levelNote")), position);
 
         // We always build rows for the largest number of players and just turn off the extra ones.
         // That is simpler than adding and removing rows every time the count changes.
         PlayerColor[] allColors = PlayerColor.values();
         for (int playerIndex = 0; playerIndex < GameSession.MAX_PLAYERS; playerIndex++) {
-            JLabel rowLabel = new JLabel("Player " + (playerIndex + 1));
+            JLabel rowLabel = new JLabel(Texts.get("setup.player", playerIndex + 1));
             JTextField nicknameField = new JTextField(Player.MAX_NICKNAME_LENGTH);
             JComboBox<PlayerColor> colorBox = new JComboBox<>(allColors);
             // Each row starts with a different color, so the default colors are already valid
@@ -105,14 +106,12 @@ public class GameSetupPanel extends JPanel {
         position.gridy = GameSession.MAX_PLAYERS + 2;
         position.gridx = 1;
         position.gridwidth = 2;
-        formArea.add(new JLabel("Nicknames have 1 to " + Player.MAX_NICKNAME_LENGTH
-                + " characters, no commas or double quotes, do not start with = + - or @,"
-                + " and must be different from each other."), position);
+        formArea.add(new JLabel(Texts.get("setup.nicknameRule", Player.MAX_NICKNAME_LENGTH)), position);
         return formArea;
     }
 
     private JPanel createButtonArea() {
-        JPanel buttonArea = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel buttonArea = new JPanel(new FlowLayout(FlowLayout.TRAILING));
         buttonArea.add(backButton);
         buttonArea.add(startGameButton);
         return buttonArea;

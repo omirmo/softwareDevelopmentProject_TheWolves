@@ -3,6 +3,7 @@ package View;
 import Model.DifficultyLevel;
 import Model.GameRecord;
 import Model.PlayerSummary;
+import Model.Texts;
 
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
@@ -35,14 +36,12 @@ import java.util.Locale;
  */
 public class GameHistoryPanel extends JPanel {
 
-    private static final String[] COLUMNS = {"Game", "Date", "Level", "1st place", "2nd place", "3rd place",
-            "4th place", "Game time"};
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
     private static final String TABLE_CARD = "table";
     private static final String EMPTY_CARD = "empty";
 
     // The history is read only, so no cell can be typed in
-    private final DefaultTableModel tableModel = new DefaultTableModel(COLUMNS, 0) {
+    private final DefaultTableModel tableModel = new DefaultTableModel(columnTitles(), 0) {
         @Override
         public boolean isCellEditable(int row, int column) {
             return false;
@@ -59,7 +58,7 @@ public class GameHistoryPanel extends JPanel {
     private final CardLayout middleLayout = new CardLayout();
     private final JPanel middle = new JPanel(middleLayout);
     private final JLabel noteLabel = new JLabel(" ");
-    private final JButton backButton = new JButton("Back");
+    private final JButton backButton = new JButton(Texts.get("common.back"));
     private final JComboBox<String> nicknameChoice = new JComboBox<>();
     private final JLabel summaryLabel = new JLabel(" ");
 
@@ -67,21 +66,21 @@ public class GameHistoryPanel extends JPanel {
         super(new BorderLayout(10, 10));
         setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
 
-        JLabel titleLabel = new JLabel("Game history");
+        JLabel titleLabel = new JLabel(Texts.get("history.title"));
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 22f));
-        JPanel playerArea = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
-        playerArea.add(new JLabel("Player"));
+        JPanel playerArea = new JPanel(new FlowLayout(FlowLayout.TRAILING, 8, 0));
+        playerArea.add(new JLabel(Texts.get("history.player")));
         playerArea.add(nicknameChoice);
         playerArea.add(summaryLabel);
         JPanel top = new JPanel(new BorderLayout());
-        top.add(titleLabel, BorderLayout.WEST);
-        top.add(playerArea, BorderLayout.EAST);
+        top.add(titleLabel, BorderLayout.LINE_START);
+        top.add(playerArea, BorderLayout.LINE_END);
         add(top, BorderLayout.NORTH);
 
         historyTable.setRowHeight(24);
         historyTable.getColumnModel().getColumn(0).setMaxWidth(60);
         historyTable.setRowSorter(createSorter());
-        JLabel emptyLabel = new JLabel("No games yet. A game is saved here when it ends or when it is stopped.",
+        JLabel emptyLabel = new JLabel(Texts.get("history.empty"),
                 JLabel.CENTER);
         emptyLabel.setFont(emptyLabel.getFont().deriveFont(18f));
         middle.add(new JScrollPane(historyTable), TABLE_CARD);
@@ -89,9 +88,9 @@ public class GameHistoryPanel extends JPanel {
         add(middle, BorderLayout.CENTER);
 
         JPanel bottom = new JPanel(new BorderLayout());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEFT));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEADING));
         buttons.add(backButton);
-        bottom.add(buttons, BorderLayout.WEST);
+        bottom.add(buttons, BorderLayout.LINE_START);
         bottom.add(noteLabel, BorderLayout.CENTER);
         add(bottom, BorderLayout.SOUTH);
     }
@@ -103,10 +102,11 @@ public class GameHistoryPanel extends JPanel {
     public void showGames(List<GameRecord> games, int skippedRows) {
         tableModel.setRowCount(0);
         for (GameRecord game : games) {
-            Object[] row = new Object[COLUMNS.length];
+            Object[] row = new Object[tableModel.getColumnCount()];
             row[0] = game.getGameId();
             row[1] = game.getEndTime().format(DATE_FORMAT);
-            row[2] = game.getLevel().getDisplayName();
+            // The cell keeps the level itself, the table shows its name in the chosen language
+            row[2] = game.getLevel();
             for (int place = 0; place < 4; place++) {
                 if (place < game.getRankedNicknames().size()) {
                     row[3 + place] = game.getRankedNicknames().get(place);
@@ -119,23 +119,30 @@ public class GameHistoryPanel extends JPanel {
         }
         middleLayout.show(middle, games.isEmpty() ? EMPTY_CARD : TABLE_CARD);
         if (skippedRows > 0) {
-            noteLabel.setText("  Note, broken rows of the history file that could not be loaded, " + skippedRows + ".");
+            noteLabel.setText("  " + Texts.get("history.brokenRows", skippedRows));
         } else {
             noteLabel.setText(" ");
         }
     }
 
-    // Text would sort the dates by the day number and the levels by the alphabet, so these
-    // columns get their own order. A game time of 100 hours or more has more digits, so the shorter
+    // Text would sort the dates by the day number, so the date column gets its own order.
+    // The level cell keeps the level itself, so the levels sort easy, medium, hard in every language. A game time of 100 hours or more has more digits, so the shorter
     // time comes first and two times of the same length sort right as text.
     private TableRowSorter<DefaultTableModel> createSorter() {
         TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(tableModel);
         Comparator<String> byDate = Comparator.comparing(text -> LocalDateTime.parse(text, DATE_FORMAT));
-        Comparator<String> byLevel = Comparator.comparing(text -> DifficultyLevel.valueOf(text.toUpperCase(Locale.ROOT)));
+        Comparator<DifficultyLevel> byLevel = Comparator.naturalOrder();
         sorter.setComparator(1, byDate);
         sorter.setComparator(2, byLevel);
         sorter.setComparator(7, Comparator.comparingInt(String::length).thenComparing(Comparator.naturalOrder()));
         return sorter;
+    }
+
+    // The titles of the columns in the chosen language
+    private static String[] columnTitles() {
+        return new String[] {Texts.get("history.game"), Texts.get("history.date"), Texts.get("history.level"),
+                Texts.get("results.place1"), Texts.get("results.place2"), Texts.get("results.place3"),
+                Texts.get("results.place4"), Texts.get("history.time")};
     }
 
     /**
@@ -158,9 +165,10 @@ public class GameHistoryPanel extends JPanel {
     }
 
     public void showSummary(PlayerSummary summary) {
-        summaryLabel.setText(summary.getNickname() + " played " + summary.getGamesPlayed()
-                + (summary.getGamesPlayed() == 1 ? " game" : " games") + ", won " + summary.getWins() + ", average place "
-                + String.format(Locale.ROOT, "%.1f", summary.getAveragePlace()));
+        // English says game for one game and games for more, so there are two texts
+        String key = summary.getGamesPlayed() == 1 ? "history.summaryOne" : "history.summaryMany";
+        summaryLabel.setText(Texts.get(key, summary.getNickname(), summary.getGamesPlayed(), summary.getWins(),
+                String.format(Locale.ROOT, "%.1f", summary.getAveragePlace())));
     }
 
     public void addNicknameChoiceListener(ActionListener listener) {

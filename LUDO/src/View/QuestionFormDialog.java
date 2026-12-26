@@ -2,6 +2,7 @@ package View;
 
 import Model.Question;
 import Model.QuestionDifficulty;
+import Model.Texts;
 
 import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
@@ -16,6 +17,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import java.awt.BorderLayout;
+import java.awt.ComponentOrientation;
 import java.awt.FlowLayout;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -44,17 +46,17 @@ public class QuestionFormDialog extends JDialog {
      * Creates the window. The question is null for a new question, or the question to edit.
      */
     public QuestionFormDialog(JFrame owner, Question question) {
-        super(owner, question == null ? "Add a question" : "Edit question " + question.getId(), true);
+        super(owner, question == null ? Texts.get("form.addTitle") : Texts.get("form.editTitle", question.getId()), true);
         JPanel form = new JPanel(new GridBagLayout());
         form.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
         GridBagConstraints place = new GridBagConstraints();
         place.insets = new Insets(4, 4, 4, 4);
-        place.anchor = GridBagConstraints.WEST;
+        place.anchor = GridBagConstraints.LINE_START;
         place.fill = GridBagConstraints.HORIZONTAL;
 
         place.gridx = 0;
         place.gridy = 0;
-        form.add(new JLabel("Question"), place);
+        form.add(new JLabel(Texts.get("form.question")), place);
         place.gridx = 1;
         questionTextArea.setLineWrap(true);
         questionTextArea.setWrapStyleWord(true);
@@ -64,21 +66,21 @@ public class QuestionFormDialog extends JDialog {
         ButtonGroup correctGroup = new ButtonGroup();
         for (int answer = 0; answer < Question.OPTION_COUNT; answer++) {
             answerFields[answer] = new JTextField(40);
-            correctButtons[answer] = new JRadioButton("Correct");
+            correctButtons[answer] = new JRadioButton(Texts.get("form.correct"));
             correctGroup.add(correctButtons[answer]);
             JPanel answerRow = new JPanel(new BorderLayout(6, 0));
             answerRow.add(answerFields[answer], BorderLayout.CENTER);
-            answerRow.add(correctButtons[answer], BorderLayout.EAST);
+            answerRow.add(correctButtons[answer], BorderLayout.LINE_END);
             place.gridx = 0;
             place.gridy = answer + 1;
-            form.add(new JLabel("Answer " + (answer + 1)), place);
+            form.add(new JLabel(Texts.get("form.answer", answer + 1)), place);
             place.gridx = 1;
             form.add(answerRow, place);
         }
 
         place.gridx = 0;
         place.gridy = Question.OPTION_COUNT + 1;
-        form.add(new JLabel("Level"), place);
+        form.add(new JLabel(Texts.get("form.level")), place);
         place.gridx = 1;
         place.fill = GridBagConstraints.NONE;
         form.add(levelChoice, place);
@@ -87,14 +89,14 @@ public class QuestionFormDialog extends JDialog {
             fillWith(question);
         }
 
-        JButton saveButton = new JButton("Save");
-        JButton cancelButton = new JButton("Cancel");
+        JButton saveButton = new JButton(Texts.get("form.save"));
+        JButton cancelButton = new JButton(Texts.get("common.cancel"));
         saveButton.addActionListener(event -> {
             saved = true;
             setVisible(false);
         });
         cancelButton.addActionListener(event -> setVisible(false));
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING));
         buttons.add(saveButton);
         buttons.add(cancelButton);
 
@@ -104,6 +106,13 @@ public class QuestionFormDialog extends JDialog {
         setContentPane(content);
         // The window grows with the main window, so its text is as easy to read as the screens
         UiScale.apply(getContentPane(), UiScale.getCurrentFactor());
+        // In Hebrew and Arabic the window starts on the right, but the questions are written in English,
+        // so the question and the answers are still typed from left to right
+        TextDirection.applyTo(getRootPane());
+        questionTextArea.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
+        for (JTextField field : answerFields) {
+            field.setComponentOrientation(ComponentOrientation.LEFT_TO_RIGHT);
+        }
         pack();
         setLocationRelativeTo(owner);
     }

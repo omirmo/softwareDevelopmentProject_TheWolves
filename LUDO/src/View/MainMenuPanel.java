@@ -24,11 +24,11 @@ import java.awt.event.ActionListener;
  */
 public class MainMenuPanel extends JPanel {
 
-    private final JButton newGameButton = new JButton("New Game");
-    private final JButton gameHistoryButton = new JButton("Game History");
-    private final JButton questionManagementButton = new JButton("Question Management");
+    private final JButton newGameButton = new JButton(Texts.get("menu.newGame"));
+    private final JButton gameHistoryButton = new JButton(Texts.get("menu.history"));
+    private final JButton questionManagementButton = new JButton(Texts.get("menu.questions"));
     private final JButton settingsButton = new JButton(Texts.get("settings.button"));
-    private final JButton exitButton = new JButton("Exit");
+    private final JButton exitButton = new JButton(Texts.get("menu.exit"));
 
     public MainMenuPanel() {
         // GridBagLayout with a single child keeps that child centered in the panel
@@ -38,9 +38,9 @@ public class MainMenuPanel extends JPanel {
         menuColumn.setLayout(new BoxLayout(menuColumn, BoxLayout.Y_AXIS));
         menuColumn.setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
 
-        JLabel titleLabel = new JLabel("LUDO");
+        JLabel titleLabel = new JLabel(Texts.get("menu.title"));
         titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 48f));
-        JLabel teamLabel = new JLabel("Team Wolf");
+        JLabel teamLabel = new JLabel(Texts.get("menu.team"));
         teamLabel.setFont(teamLabel.getFont().deriveFont(18f));
 
         menuColumn.add(centered(titleLabel));

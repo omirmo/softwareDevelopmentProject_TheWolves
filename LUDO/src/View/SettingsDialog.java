@@ -52,6 +52,8 @@ public class SettingsDialog extends JDialog {
         getRootPane().setDefaultButton(closeButton);
         // The window grows with the main window, so its text is as easy to read as the screens
         UiScale.apply(getContentPane(), UiScale.getCurrentFactor());
+        // In Hebrew and Arabic the window starts on the right
+        TextDirection.applyTo(getRootPane());
         pack();
         // The tabs fill up as features are added, so the window never starts too small for them
         float factor = UiScale.getCurrentFactor();

@@ -4,6 +4,7 @@ import Model.Question;
 import Model.QuestionBank;
 import Model.QuestionDatabase;
 import Model.QuestionManager;
+import Model.Texts;
 import View.MainWindow;
 import View.QuestionFormDialog;
 import View.QuestionManagementPanel;
@@ -45,8 +46,7 @@ public class QuestionManagementController {
             // Rows that are not valid questions are not in the list, so the administrator should know they exist
             int skippedRows = database.getSkippedRowCount();
             if (skippedRows > 0) {
-                mainWindow.showErrorMessage("Rows of the question database that are not valid questions, " + skippedRows
-                        + ". They are not shown here and they are never used in a game.");
+                mainWindow.showErrorMessage(Texts.get("qmc.skipped", skippedRows));
             }
             mainWindow.showQuestionManagementScreen();
         } catch (IllegalStateException databaseProblem) {
@@ -66,7 +66,7 @@ public class QuestionManagementController {
                 Question added = questionManager.addQuestion(form.getQuestionText(), form.getAnswers(),
                         form.getCorrectAnswerIndex(), form.getLevel());
                 refreshList();
-                mainWindow.showInformationMessage("Question " + added.getId() + " was added. It counts from the next game.");
+                mainWindow.showInformationMessage(Texts.get("qmc.added", added.getId()));
                 return;
             } catch (IllegalArgumentException | IllegalStateException problem) {
                 mainWindow.showErrorMessage(problem.getMessage());
@@ -85,7 +85,7 @@ public class QuestionManagementController {
                 questionManager.updateQuestion(chosen.getId(), form.getQuestionText(), form.getAnswers(),
                         form.getCorrectAnswerIndex(), form.getLevel());
                 refreshList();
-                mainWindow.showInformationMessage("Question " + chosen.getId() + " was saved. It counts from the next game.");
+                mainWindow.showInformationMessage(Texts.get("qmc.saved", chosen.getId()));
                 return;
             } catch (IllegalArgumentException | IllegalStateException problem) {
                 mainWindow.showErrorMessage(problem.getMessage());
@@ -98,8 +98,8 @@ public class QuestionManagementController {
         if (chosen == null) {
             return;
         }
-        boolean sure = mainWindow.askForConfirmation("Delete the question?",
-                "Delete question " + chosen.getId() + "? A deleted question cannot be brought back.");
+        boolean sure = mainWindow.askForConfirmation(Texts.get("qmc.deleteTitle"),
+                Texts.get("qmc.deleteText", chosen.getId()));
         if (!sure) {
             return;
         }
@@ -116,7 +116,7 @@ public class QuestionManagementController {
     private Question findChosenQuestion() {
         int chosenId = questionPanel.getSelectedQuestionId();
         if (chosenId < 0) {
-            mainWindow.showInformationMessage("Please choose a question in the table first.");
+            mainWindow.showInformationMessage(Texts.get("qmc.chooseFirst"));
             return null;
         }
         for (Question question : questionManager.getAllQuestions()) {
@@ -124,7 +124,7 @@ public class QuestionManagementController {
                 return question;
             }
         }
-        mainWindow.showErrorMessage("Question " + chosenId + " is not in the bank any more.");
+        mainWindow.showErrorMessage(Texts.get("qmc.gone", chosenId));
         refreshList();
         return null;
     }

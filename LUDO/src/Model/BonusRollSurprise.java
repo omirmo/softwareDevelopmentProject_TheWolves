@@ -9,7 +9,7 @@ public class BonusRollSurprise implements SurpriseEffect {
 
     @Override
     public String getName() {
-        return "Bonus UltraBoost roll";
+        return Texts.get("surprise.bonusRoll");
     }
 
     @Override

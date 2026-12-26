@@ -10,7 +10,7 @@ public class BackThreeSurprise implements SurpriseEffect {
 
     @Override
     public String getName() {
-        return "Back 3 squares";
+        return Texts.get("surprise.backThree");
     }
 
     @Override

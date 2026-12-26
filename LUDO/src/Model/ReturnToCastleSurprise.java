@@ -7,7 +7,7 @@ public class ReturnToCastleSurprise implements SurpriseEffect {
 
     @Override
     public String getName() {
-        return "Back to the castle";
+        return Texts.get("surprise.returnToCastle");
     }
 
     @Override

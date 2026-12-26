@@ -3,6 +3,7 @@ package Controller;
 import Model.AdminAccount;
 import Model.LoginResult;
 import Model.QuestionDatabase;
+import Model.Texts;
 import View.MainWindow;
 
 /**
@@ -50,14 +51,12 @@ public class AdminController {
             return;
         }
         if (result == LoginResult.LOCKED) {
-            mainWindow.showErrorMessage("Too many wrong passwords. Please try again in "
-                    + seconds(account.getSecondsLeftInLock(now)) + ".");
+            mainWindow.showErrorMessage(Texts.get("admin.locked", seconds(account.getSecondsLeftInLock(now))));
         } else if (result == LoginResult.WRONG_PASSWORD) {
             // The message tells nothing about the real password, see FR ADMIN 9
-            String message = "Wrong password.";
+            String message = Texts.get("admin.wrong");
             if (account.isLocked(now)) {
-                message = message + " That was the third wrong password, the login is locked for "
-                        + seconds(account.getSecondsLeftInLock(now)) + ".";
+                message = message + " " + Texts.get("admin.nowLocked", seconds(account.getSecondsLeftInLock(now)));
             }
             mainWindow.showErrorMessage(message);
         } else if (result == LoginResult.MUST_CHANGE_PASSWORD) {
@@ -71,7 +70,7 @@ public class AdminController {
 
     // The number with the word second or seconds
     private static String seconds(long count) {
-        return count + (count == 1 ? " second" : " seconds");
+        return Texts.get(count == 1 ? "admin.second" : "admin.seconds", count);
     }
 
     // Asks for a new password until the model accepts one or the administrator cancels.
@@ -80,12 +79,12 @@ public class AdminController {
         while (true) {
             String newPassword = mainWindow.askNewAdminPassword();
             if (newPassword == null) {
-                mainWindow.showInformationMessage("The password was not changed, so the question management stays closed.");
+                mainWindow.showInformationMessage(Texts.get("admin.notChanged"));
                 return false;
             }
             try {
                 account.changePassword(newPassword);
-                mainWindow.showInformationMessage("The new password was saved. Please use it from now on.");
+                mainWindow.showInformationMessage(Texts.get("admin.saved"));
                 return true;
             } catch (IllegalArgumentException brokenRule) {
                 // The model explains which rule the password broke, and the window opens again
