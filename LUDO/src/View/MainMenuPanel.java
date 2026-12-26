@@ -43,6 +43,9 @@ public class MainMenuPanel extends JPanel {
         JLabel teamLabel = new JLabel(Texts.get("menu.team"));
         teamLabel.setFont(teamLabel.getFont().deriveFont(18f));
 
+        // The logo of Team Wolf stands above the name of the game
+        menuColumn.add(centered(new BrandMark(140)));
+        menuColumn.add(Box.createVerticalStrut(10));
         menuColumn.add(centered(titleLabel));
         menuColumn.add(centered(teamLabel));
         menuColumn.add(Box.createVerticalStrut(30));

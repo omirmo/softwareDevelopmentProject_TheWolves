@@ -38,6 +38,8 @@ public class GameSetupController {
             List<Player> players = new ArrayList<>();
             for (int playerIndex = 0; playerIndex < setupForm.getSelectedPlayerCount(); playerIndex++) {
                 players.add(new Player(setupForm.getNicknameForPlayer(playerIndex), setupForm.getColorForPlayer(playerIndex)));
+                // The avatar chosen in the same row goes with the new player
+                players.get(playerIndex).setAvatarNumber(setupForm.getAvatarForPlayer(playerIndex));
             }
             GameSession newGame = new GameSession(setupForm.getSelectedDifficultyLevel(), players, random);
             gameController.startGame(newGame);

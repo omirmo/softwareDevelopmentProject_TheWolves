@@ -16,6 +16,8 @@ import java.util.List;
 public class Player {
 
     public static final int PIECES_PER_PLAYER = 4;
+    // The avatar of a player who did not choose one
+    public static final int DEFAULT_AVATAR = 1;
 
     // The SRS allows nicknames of 1 to 15 characters, see FR SETUP 2
     public static final int MAX_NICKNAME_LENGTH = 15;
@@ -27,6 +29,8 @@ public class Player {
     private final List<GamePiece> pieces;
     // Set by the surprise E5. The game skips the next turn of the player and then clears it.
     private boolean missesNextTurn = false;
+    // The avatar the player chose on the setup screen, counted from 1
+    private int avatarNumber = DEFAULT_AVATAR;
 
     public Player(String nickname, PlayerColor color) {
         if (nickname == null || nickname.isBlank()) {
@@ -92,6 +96,22 @@ public class Player {
 
     public void setMissesNextTurn(boolean missesNextTurn) {
         this.missesNextTurn = missesNextTurn;
+    }
+
+    public int getAvatarNumber() {
+        return avatarNumber;
+    }
+
+    /**
+     * Keeps the avatar the player chose. The avatar only changes the picture next to the name,
+     * never the rules. A number below 1 is not an avatar, so the player gets the default one.
+     */
+    public void setAvatarNumber(int avatarNumber) {
+        if (avatarNumber < 1) {
+            this.avatarNumber = DEFAULT_AVATAR;
+        } else {
+            this.avatarNumber = avatarNumber;
+        }
     }
 
     public int countPiecesInCastle() {

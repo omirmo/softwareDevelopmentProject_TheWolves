@@ -151,10 +151,16 @@ public class GamePanel extends JPanel implements GameEventListener {
         Player currentPlayer = game.getCurrentPlayer();
         turnLabel.setText(Texts.get("gp.turn", currentPlayer.getNickname()));
         turnLabel.setForeground(ColorPalette.colorFor(currentPlayer.getColor()));
+        // The avatar of the player stands before the name, and after the end nobody has one
+        Avatars.showOn(turnLabel, game.isGameOver() ? null : currentPlayer);
         // After the end nobody has a turn any more
         if (game.isGameOver()) {
             turnLabel.setText(Texts.get("gp.gameOver"));
             turnLabel.setForeground(Color.BLACK);
+        }
+        // The game over text takes the text color of the look, so it is also readable in the dark look
+        if (game.isGameOver()) {
+            turnLabel.setForeground(Look.colors().getText());
         }
 
         waitingForRoll = game.getTurnPhase() == TurnPhase.WAITING_FOR_ROLL;
