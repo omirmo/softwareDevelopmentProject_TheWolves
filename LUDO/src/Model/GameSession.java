@@ -122,6 +122,8 @@ public class GameSession {
      * checks that the list isnt null, that it contains 2 to 4 players, and checks their colors and names
      */
     private static void checkPlayersAreValid(List<Player> players) {
+        // The messages a player can cause come from the texts files, so they show in the chosen language.
+        // A message that only a mistake in our own code can cause, like a missing list, stays in English.
         if (players == null) {
             throw new IllegalArgumentException("A game needs a list of players.");
         }
@@ -137,13 +139,11 @@ public class GameSession {
                 throw new IllegalArgumentException("One of the players is missing.");
             }
             if (!colorsInUse.add(player.getColor())) {
-                throw new IllegalArgumentException(
-                        "Each player must have a different color, but " + player.getColor().getDisplayName() + " was chosen twice.");
+                throw new IllegalArgumentException(Texts.get("setup.sameColor", player.getColor().getDisplayName()));
             }
             // Dana and dana count as the same nickname, so we compare them in lower case
             if (!nicknamesInUse.add(player.getNickname().toLowerCase(Locale.ROOT))) {
-                throw new IllegalArgumentException(
-                        "Each player must have a different nickname, but " + player.getNickname() + " was used twice.");
+                throw new IllegalArgumentException(Texts.get("setup.sameNickname", player.getNickname()));
             }
         }
     }

@@ -1,6 +1,7 @@
 package View;
 
 import Model.Question;
+import Model.Texts;
 
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
@@ -159,14 +160,14 @@ public class MainWindow extends JFrame {
      * when two players picked the same color.
      */
     public void showErrorMessage(String message) {
-        JOptionPane.showMessageDialog(this, message, "Cannot continue", JOptionPane.WARNING_MESSAGE);
+        JOptionPane.showMessageDialog(this, message, Texts.get("popup.cannotContinue"), JOptionPane.WARNING_MESSAGE);
     }
 
     /**
      * Shows a small popup with good news or a short explanation.
      */
     public void showInformationMessage(String message) {
-        JOptionPane.showMessageDialog(this, message, "Ludo", JOptionPane.INFORMATION_MESSAGE);
+        JOptionPane.showMessageDialog(this, message, Texts.get("popup.info"), JOptionPane.INFORMATION_MESSAGE);
     }
 
     /**

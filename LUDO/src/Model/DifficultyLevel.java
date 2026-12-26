@@ -1,6 +1,7 @@
 package Model;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -14,9 +15,9 @@ import java.util.Optional;
  * around it, and Hard adds that ring of 64 squares plus another ring of 72 squares.
  */
 public enum DifficultyLevel {
-    EASY("Easy", List.of(52), 4, 4, 0, 0, null),
-    MEDIUM("Medium", List.of(52, 64), 8, 8, 6, 2, DiceType.BOOST),
-    HARD("Hard", List.of(52, 64, 72), 12, 12, 9, 3, DiceType.ULTRA_BOOST);
+    EASY(List.of(52), 4, 4, 0, 0, null),
+    MEDIUM(List.of(52, 64), 8, 8, 6, 2, DiceType.BOOST),
+    HARD(List.of(52, 64, 72), 12, 12, 9, 3, DiceType.ULTRA_BOOST);
 
     // Every level has one start square per color, so there are always four of them
     public static final int START_TILE_COUNT = 4;
@@ -31,7 +32,6 @@ public enum DifficultyLevel {
     // and the spec gives the same number of squares to each of them
     private static final int QUESTION_DIFFICULTY_COUNT = 3;
 
-    private final String displayName;
     private final List<Integer> trackTileCounts;
     private final int protectionTileCount;
     private final int arrowTileCount;
@@ -40,9 +40,8 @@ public enum DifficultyLevel {
     // Stays null on the Easy level, because Easy uses only the regular step die
     private final DiceType multiplierDiceType;
 
-    DifficultyLevel(String displayName, List<Integer> trackTileCounts, int protectionTileCount, int arrowTileCount,
+    DifficultyLevel(List<Integer> trackTileCounts, int protectionTileCount, int arrowTileCount,
                     int questionTileCount, int surpriseTileCount, DiceType multiplierDiceType) {
-        this.displayName = displayName;
         this.trackTileCounts = trackTileCounts;
         this.protectionTileCount = protectionTileCount;
         this.arrowTileCount = arrowTileCount;
@@ -51,8 +50,11 @@ public enum DifficultyLevel {
         this.multiplierDiceType = multiplierDiceType;
     }
 
+    /**
+     * The name of the level in the chosen language. The texts files call it level.easy and so on.
+     */
     public String getDisplayName() {
-        return displayName;
+        return Texts.get("level." + name().toLowerCase(Locale.ROOT));
     }
 
     /**
@@ -121,6 +123,6 @@ public enum DifficultyLevel {
 
     @Override
     public String toString() {
-        return displayName;
+        return getDisplayName();
     }
 }

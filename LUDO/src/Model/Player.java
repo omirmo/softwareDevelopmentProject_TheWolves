@@ -30,33 +30,30 @@ public class Player {
 
     public Player(String nickname, PlayerColor color) {
         if (nickname == null || nickname.isBlank()) {
-            throw new IllegalArgumentException("Please enter a nickname for every player.");
+            throw new IllegalArgumentException(Texts.get("player.noNickname"));
         }
         if (color == null) {
-            throw new IllegalArgumentException("Every player must choose a color.");
+            throw new IllegalArgumentException(Texts.get("player.noColor"));
         }
         // We trim so that a name typed with extra spaces is the same name without them
         String trimmedNickname = nickname.trim();
         if (trimmedNickname.length() > MAX_NICKNAME_LENGTH) {
-            throw new IllegalArgumentException("The nickname " + trimmedNickname + " is too long. A nickname can have at most "
-                    + MAX_NICKNAME_LENGTH + " characters.");
+            throw new IllegalArgumentException(Texts.get("player.tooLong", trimmedNickname, MAX_NICKNAME_LENGTH));
         }
         // The game history is saved in a CSV file where a comma separates the columns,
         // so a comma inside a nickname would break the saved row
         if (trimmedNickname.contains(",")) {
-            throw new IllegalArgumentException("The nickname " + trimmedNickname + " has a comma. Please choose a nickname without commas.");
+            throw new IllegalArgumentException(Texts.get("player.comma", trimmedNickname));
         }
         // A double quote starts a quoted cell in a CSV file, so Excel would join the cells after it
         if (trimmedNickname.contains("\"")) {
-            throw new IllegalArgumentException("The nickname " + trimmedNickname + " has a double quote. "
-                    + "Please choose a nickname without double quotes.");
+            throw new IllegalArgumentException(Texts.get("player.quote", trimmedNickname));
         }
         // The history file is often opened in Excel. A nickname that starts with an equals sign,
         // a plus, a minus or an at sign would be read there as a formula, and a formula can run
         // commands on the computer of whoever opens the file. So such a nickname is not allowed.
         if (FORMULA_SIGNS.indexOf(trimmedNickname.charAt(0)) >= 0) {
-            throw new IllegalArgumentException("The nickname " + trimmedNickname + " starts with "
-                    + trimmedNickname.charAt(0) + ". A nickname cannot start with = + - or @.");
+            throw new IllegalArgumentException(Texts.get("player.badStart", trimmedNickname, trimmedNickname.charAt(0)));
         }
         this.nickname = trimmedNickname;
         this.color = color;

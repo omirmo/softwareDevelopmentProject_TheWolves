@@ -1,5 +1,7 @@
 package View;
 
+import Model.Texts;
+
 import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JDialog;
@@ -26,17 +28,17 @@ public class AdminLoginDialog extends JDialog {
 
     public AdminLoginDialog(JFrame owner) {
         // true makes the window modal, so the menu waits until the window is closed
-        super(owner, "Administrator login", true);
+        super(owner, Texts.get("login.title"), true);
         JPanel content = new JPanel(new BorderLayout(10, 10));
         content.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
 
         JPanel fields = new JPanel(new GridLayout(2, 1, 4, 4));
-        fields.add(new JLabel("Question management is for the administrator only. Enter the password."));
+        fields.add(new JLabel(Texts.get("login.prompt")));
         fields.add(passwordField);
         content.add(fields, BorderLayout.CENTER);
 
-        JButton logInButton = new JButton("Log In");
-        JButton cancelButton = new JButton("Cancel");
+        JButton logInButton = new JButton(Texts.get("login.logIn"));
+        JButton cancelButton = new JButton(Texts.get("common.cancel"));
         logInButton.addActionListener(event -> keepPasswordAndClose());
         // Pressing Enter in the field is the same as pressing Log In
         passwordField.addActionListener(event -> keepPasswordAndClose());
