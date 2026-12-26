@@ -217,6 +217,8 @@ public class MainWindow extends JFrame {
      * Closes the window. Since it is the only window, the application ends with it.
      */
     public void closeWindow() {
+        // The music plays on a thread of its own that would keep the program open, so it stops first
+        MusicPlayer.shared().close();
         dispose();
     }
 }
