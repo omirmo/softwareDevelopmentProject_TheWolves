@@ -1,6 +1,10 @@
 package View;
 
+import Model.AppSettings;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.File;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -9,10 +13,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Unit tests of SoundChoices, the rules of mute all, music, sounds and their volumes.
  *
- * The music is never started here, so nothing is heard while the tests run.
- * Every test method checks one thing only.
+ * The music is never started here, so nothing is heard while the tests run. The saved choices
+ * go to a new settings file that JUnit makes for every test. Every test method checks one thing only.
  */
 public class SoundChoicesTest {
+
+    // JUnit creates this folder before every test and deletes it after the test
+    @TempDir
+    File testFolder;
+
+    // A new settings file in the folder of the test
+    private File settingsFile() {
+        return new File(testFolder, AppSettings.FILE_NAME);
+    }
 
     // MU01. At first the music and the sounds are both heard
     @Test
@@ -122,5 +135,44 @@ public class SoundChoicesTest {
         copy.setMuteAll(true);
 
         assertFalse(choices.isMuteAll());
+    }
+
+    // MU12. Saved choices are read back after the game was closed and opened again
+    @Test
+    void savedChoicesAreReadAgain() {
+        SoundChoices choices = new SoundChoices();
+        choices.setMuteAll(true);
+        choices.setEffectsVolume(35);
+        choices.save(new AppSettings(settingsFile()));
+
+        SoundChoices reopened = SoundChoices.load(new AppSettings(settingsFile()));
+
+        assertTrue(reopened.isMuteAll() && reopened.getEffectsVolume() == 35);
+    }
+
+    // MU13. A choice that was never saved gets its default value
+    @Test
+    void unsavedChoiceGetsDefault() {
+        SoundChoices loaded = SoundChoices.load(new AppSettings(settingsFile()));
+
+        assertEquals(SoundChoices.DEFAULT_MUSIC_VOLUME, loaded.getMusicVolume());
+    }
+
+    // MU14. A saved volume above 100, for example from a file changed by hand, is read as 100
+    @Test
+    void savedVolumeAboveMaximumIsReadAsMaximum() {
+        AppSettings settings = new AppSettings(settingsFile());
+        settings.setInt(SoundChoices.MUSIC_VOLUME, 400);
+
+        assertEquals(100, SoundChoices.load(settings).getMusicVolume());
+    }
+
+    // MU15. A saved volume that is not a number gets the default value
+    @Test
+    void savedVolumeThatIsNotANumberGetsDefault() {
+        AppSettings settings = new AppSettings(settingsFile());
+        settings.set(SoundChoices.EFFECTS_VOLUME, "loud");
+
+        assertEquals(SoundChoices.DEFAULT_EFFECTS_VOLUME, SoundChoices.load(settings).getEffectsVolume());
     }
 }
