@@ -36,8 +36,7 @@ public class MainWindow extends JFrame {
     private static final String RESULTS_SCREEN = "results";
 
     private final CardLayout screenLayout = new CardLayout();
-    // The holder of all screens also paints the background the player chose, see Backdrop
-    private final JPanel screenContainer = new BackdropPanel(screenLayout);
+    private final JPanel screenContainer = new JPanel(screenLayout);
     private final MainMenuPanel mainMenuPanel = new MainMenuPanel();
     private final GameSetupPanel gameSetupPanel = new GameSetupPanel();
     private final GamePanel gamePanel = new GamePanel();

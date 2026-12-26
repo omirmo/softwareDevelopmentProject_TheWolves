@@ -6,6 +6,7 @@ import Model.QuestionDatabase;
 import Model.Texts;
 import View.MainWindow;
 import View.SettingsDialog;
+import View.StartScreen;
 import View.TextDirection;
 
 import javax.swing.SwingUtilities;
@@ -45,6 +46,8 @@ public final class LudoApplication {
         // The saved choices of the player, like the language, are used before any screen is made
         SettingsDialog.applySavedSettings(AppSettings.shared());
         openWindow(null, false);
+        // A short start screen with the logo of the team, over the main menu
+        StartScreen.showOver(currentWindow);
 
         // An error that nobody expected shows a message and the game keeps running, see REL 1 in our SRS
         Thread.setDefaultUncaughtExceptionHandler((thread, error) -> showUnexpectedError(currentWindow, error));
