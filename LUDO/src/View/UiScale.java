@@ -2,6 +2,8 @@ package View;
 
 import javax.swing.Box;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
+import javax.swing.JFrame;
 import javax.swing.JTable;
 import javax.swing.UIManager;
 import javax.swing.border.Border;
@@ -10,6 +12,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.Window;
 import javax.swing.table.TableColumn;
 
 /**
@@ -22,6 +25,9 @@ import javax.swing.table.TableColumn;
  *
  * Every component remembers its first font and sizes, so the factor is always used on the first
  * values and the text never grows twice when the window changes many times.
+ *
+ * The player can also choose a bigger text size in the Look tab, see TextSize. Its number is
+ * multiplied into the factor, so the text, and the boxes around it, are bigger in every window size.
  */
 public final class UiScale {
 
@@ -46,6 +52,8 @@ public final class UiScale {
 
     // The factor of the main window right now. The small windows that open on top of it use it too.
     private static float currentFactor = 1f;
+    // The number of the text size the player chose, 1 for the normal size, see TextSize
+    private static float textFactor = 1f;
     // The first fonts of the message popups, kept so they can be scaled again and again
     private static Font firstMessageFont;
     private static Font firstMessageButtonFont;
@@ -58,11 +66,68 @@ public final class UiScale {
      * The factor for a window of this size. It is 1 for the design size and for smaller windows,
      * so a small window never gets smaller text, and it is never more than 3.
      * The smaller of the two directions decides, so a wide but low window does not overflow.
+     * The text size the player chose multiplies it, and still the factor never passes 3.
      */
     public static float factorFor(int windowWidth, int windowHeight) {
         float byWidth = windowWidth / (float) DESIGN_WIDTH;
         float byHeight = windowHeight / (float) DESIGN_HEIGHT;
-        return keepInRange(Math.min(byWidth, byHeight));
+        return keepInRange(keepInRange(Math.min(byWidth, byHeight)) * textFactor);
+    }
+
+    /**
+     * The number of the text size the player chose, 1 for the normal size.
+     */
+    public static float getTextFactor() {
+        return textFactor;
+    }
+
+    /**
+     * Uses the number of a text size from now on, see TextSize. The windows that are open keep
+     * their size until rescaleOpenWindows scales them again.
+     */
+    public static void setTextFactor(float factor) {
+        if (factor < 1f) {
+            throw new IllegalArgumentException("The text can only be made bigger than the normal size.");
+        }
+        textFactor = factor;
+    }
+
+    /**
+     * Scales every open window again, right after the player chose another text size.
+     * The main window gets the factor of its size, and every small window on top of it, like the
+     * settings window, gets the same factor and its new size.
+     */
+    public static void rescaleOpenWindows() {
+        for (Window window : Window.getWindows()) {
+            if (window instanceof JFrame && window.isShowing()) {
+                rescaleMainWindow((JFrame) window);
+            }
+        }
+        for (Window window : Window.getWindows()) {
+            if (window instanceof JDialog && window.isShowing()) {
+                rescaleSmallWindow((JDialog) window);
+            }
+        }
+    }
+
+    /**
+     * Scales the main window again with the factor of its size, the same way it does when it grows.
+     */
+    static void rescaleMainWindow(JFrame mainWindow) {
+        float factor = factorFor(mainWindow.getWidth(), mainWindow.getHeight());
+        setCurrentFactor(factor);
+        apply(mainWindow.getContentPane(), factor);
+        mainWindow.getContentPane().revalidate();
+        mainWindow.repaint();
+    }
+
+    /**
+     * Scales a small window again with the factor of the main window and makes it fit its new text.
+     */
+    static void rescaleSmallWindow(JDialog smallWindow) {
+        apply(smallWindow.getContentPane(), currentFactor);
+        smallWindow.pack();
+        smallWindow.repaint();
     }
 
     /**
