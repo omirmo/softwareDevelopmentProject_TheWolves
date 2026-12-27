@@ -61,6 +61,7 @@ public class GameController implements GameEventListener {
         gamePanel.addRollDiceListener(event -> rollDiceForCurrentPlayer());
         gamePanel.addExitGameListener(event -> askToLeaveGame());
         gamePanel.getBoardPanel().addPieceClickListener(this::moveChosenPiece);
+        gamePanel.getBoardPanel().addPieceHoverListener(this::previewLanding);
         mainWindow.setCloseRequest(this::askToCloseWindow);
     }
 
@@ -137,6 +138,16 @@ public class GameController implements GameEventListener {
         showWaitingPopups();
         askWaitingQuestions();
         finishGameIfOver();
+    }
+
+    // The mouse points at a piece. The game says where that piece would land with the roll, and the
+    // board glows that square. A piece that cannot move, or no piece at all, removes the glow.
+    private void previewLanding(GamePiece pointedPiece) {
+        if (currentGame == null || pointedPiece == null) {
+            gamePanel.getBoardPanel().clearLandingPreview();
+            return;
+        }
+        gamePanel.getBoardPanel().showLandingPreview(pointedPiece, currentGame.getLandingPositionOf(pointedPiece));
     }
 
     /**
