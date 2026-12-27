@@ -4,9 +4,15 @@ import Model.AppSettings;
 import Model.Texts;
 
 import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JCheckBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Window;
 
 /**
  * One tab of the settings window, with the choices about the board, like the colorblind mode, the
@@ -14,19 +20,53 @@ import java.awt.BorderLayout;
  *
  * Every tab of the settings window is its own class, so each feature changes only its own file.
  * The choices of this tab are saved in AppSettings, and applySaved uses them when the game starts.
+ * The board reads them every time it paints, so they work at once, also during a game.
  */
 public class BoardSettingsSection extends JPanel {
 
     public BoardSettingsSection(SettingsContext context) {
         super(new BorderLayout(10, 10));
         setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
-        add(new JLabel(Texts.get("settings.comingSoon")), BorderLayout.NORTH);
+        JPanel choices = new JPanel();
+        choices.setLayout(new BoxLayout(choices, BoxLayout.Y_AXIS));
+
+        JCheckBox colorblindBox = new JCheckBox(Texts.get("board.colorblind"), BoardOptions.isColorblind());
+        colorblindBox.addActionListener(event -> {
+            BoardOptions.setColorblind(context.getSettings(), colorblindBox.isSelected());
+            repaintAllWindows();
+        });
+        addChoice(choices, colorblindBox, Texts.get("board.colorblind.help"));
+
+        add(choices, BorderLayout.NORTH);
+    }
+
+    // Adds a check box with a short line under it that explains what it does
+    private static void addChoice(JPanel choices, JCheckBox box, String explanation) {
+        choices.add(leftAligned(box));
+        JLabel help = new JLabel(explanation);
+        // The explanation moves a little in, so it is clear which box it belongs to
+        help.setBorder(BorderFactory.createEmptyBorder(0, 24, 0, 0));
+        choices.add(leftAligned(help));
+        choices.add(Box.createVerticalStrut(10));
+    }
+
+    // BoxLayout lines components up by their alignment value, so every item gets the same one
+    private static Component leftAligned(JComponent component) {
+        component.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return component;
+    }
+
+    // The board behind the settings window paints again, so the player sees the change right away
+    private static void repaintAllWindows() {
+        for (Window window : Window.getWindows()) {
+            window.repaint();
+        }
     }
 
     /**
      * Uses the saved choices of this tab. The start of the game calls it once, before any screen is made.
      */
     public static void applySaved(AppSettings settings) {
-        // Nothing is saved for this tab yet
+        BoardOptions.load(settings);
     }
 }
