@@ -21,6 +21,7 @@ import java.awt.Point;
 import java.awt.Polygon;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.Shape;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
@@ -43,19 +44,24 @@ import java.util.function.Consumer;
  */
 public class BoardPanel extends JPanel {
 
+    private static final Color LINE_COLOR = new Color(120, 130, 140);
+
     // Remembers where a piece was drawn, so a mouse click can be matched to a piece
     private static class PieceOnScreen {
         private final GamePiece piece;
         private final Rectangle area;
+        // The outline of the piece, a circle or in the colorblind mode the shape of its color
+        private final Shape outline;
 
-        PieceOnScreen(GamePiece piece, Rectangle area) {
+        PieceOnScreen(GamePiece piece, Rectangle area, Shape outline) {
             this.piece = piece;
             this.area = area;
+            this.outline = outline;
         }
 
-        // Only a click on the round piece counts, not one on the corners of the box around it
+        // Only a click on the piece itself counts, not one on the corners of the box around it
         boolean isHitBy(Point clickPoint) {
-            return new Ellipse2D.Double(area.x, area.y, area.width, area.height).contains(clickPoint);
+            return outline.contains(clickPoint);
         }
     }
 
@@ -94,8 +100,7 @@ public class BoardPanel extends JPanel {
 
     public BoardPanel() {
         setPreferredSize(new Dimension(600, 600));
-        // White in the light look and dark grey in the dark look, see Look
-        setBackground(Look.colors().getBoardBackground());
+        setBackground(Color.WHITE);
         addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent event) {
@@ -179,6 +184,9 @@ public class BoardPanel extends JPanel {
         drawTrack(pen);
         drawHomePaths(pen);
         drawCenter(pen);
+        if (BoardOptions.isColorblind()) {
+            drawColorblindMarks(pen);
+        }
         drawPieces(pen);
     }
 
@@ -187,8 +195,8 @@ public class BoardPanel extends JPanel {
             Point corner = layout.getCastleCorner(color);
             pen.setColor(ColorPalette.colorFor(color));
             pen.fillRect(cellX(corner.x), cellY(corner.y), 6 * cellSize, 6 * cellSize);
-            // The inner square where the four pieces wait, white in the light look
-            pen.setColor(Look.colors().getSquare());
+            // The white inner square where the four pieces wait
+            pen.setColor(Color.WHITE);
             pen.fillRect(cellX(corner.x + 1), cellY(corner.y + 1), 4 * cellSize, 4 * cellSize);
         }
     }
@@ -212,7 +220,7 @@ public class BoardPanel extends JPanel {
             fillCell(pen, cell, ColorPalette.lightColorFor(square.getQuestionDifficulty()));
             drawTextInCell(pen, cell, "?", ColorPalette.darkColorFor(square.getQuestionDifficulty()));
         } else {
-            fillCell(pen, cell, Look.colors().getSquare());
+            fillCell(pen, cell, Color.WHITE);
         }
         if (square.getType() == SquareType.SAFE) {
             drawStar(pen, cell);
@@ -340,20 +348,30 @@ public class BoardPanel extends JPanel {
             pen.setStroke(new BasicStroke(4));
             pen.drawOval(left - 4, top - 4, diameter + 8, diameter + 8);
         }
+        // A piece is round, and in the colorblind mode it has the shape of its color
+        Shape outline = new Ellipse2D.Double(left, top, diameter, diameter);
+        if (BoardOptions.isColorblind()) {
+            outline = ColorMarks.shapeFor(piece.getOwnerColor(), left + diameter / 2.0, top + diameter / 2.0, diameter);
+        }
         pen.setColor(ColorPalette.colorFor(piece.getOwnerColor()));
-        pen.fillOval(left, top, diameter, diameter);
+        pen.fill(outline);
         pen.setColor(Color.BLACK);
         pen.setStroke(new BasicStroke(1.5f));
-        pen.drawOval(left, top, diameter, diameter);
-        drawCenteredText(pen, String.valueOf(piece.getPieceNumber()), area, Color.WHITE);
+        pen.draw(outline);
+        // The bright yellow of the colorblind mode needs a dark number to stay easy to read
+        Color numberColor = Color.WHITE;
+        if (BoardOptions.isColorblind()) {
+            numberColor = markLineColor(piece.getOwnerColor());
+        }
+        drawCenteredText(pen, String.valueOf(piece.getPieceNumber()), area, numberColor);
 
-        piecesOnScreen.add(new PieceOnScreen(piece, area));
+        piecesOnScreen.add(new PieceOnScreen(piece, area, outline));
     }
 
     private void fillCell(Graphics2D pen, Point cell, Color fillColor) {
         pen.setColor(fillColor);
         pen.fillRect(cellX(cell.x), cellY(cell.y), cellSize, cellSize);
-        pen.setColor(Look.colors().getLine());
+        pen.setColor(LINE_COLOR);
         pen.setStroke(new BasicStroke(1));
         pen.drawRect(cellX(cell.x), cellY(cell.y), cellSize, cellSize);
     }
@@ -370,7 +388,7 @@ public class BoardPanel extends JPanel {
             double angle = Math.PI / 5 * corner - Math.PI / 2;
             star.addPoint((int) (middleX + radius * Math.cos(angle)), (int) (middleY + radius * Math.sin(angle)));
         }
-        pen.setColor(Look.colors().getSymbol());
+        pen.setColor(Color.DARK_GRAY);
         pen.setStroke(new BasicStroke(1.5f));
         pen.drawPolygon(star);
     }
@@ -416,6 +434,73 @@ public class BoardPanel extends JPanel {
         int textY = area.y + (area.height - metrics.getHeight()) / 2 + metrics.getAscent();
         pen.setColor(textColor);
         pen.drawString(text, textX, textY);
+    }
+
+    // In the colorblind mode every colored place gets the shape of its color too, and every
+    // question square shows its level with one, two or three dots, so colors are never the only clue
+    private void drawColorblindMarks(Graphics2D pen) {
+        pen.setStroke(new BasicStroke(Math.max(1.5f, cellSize / 14f)));
+        for (PlayerColor color : PlayerColor.values()) {
+            // A big pale shape in the middle of the castle, between the four waiting spots
+            Point corner = layout.getCastleCorner(color);
+            Color pale = ColorPalette.colorFor(color);
+            pen.setColor(new Color(pale.getRed(), pale.getGreen(), pale.getBlue(), 90));
+            pen.fill(ColorMarks.shapeFor(color, cellX(corner.x) + 3 * cellSize, cellY(corner.y) + 3 * cellSize, cellSize * 1.4));
+            // A small white shape on every square of the home path
+            for (Square square : board.getHomePath(color)) {
+                drawMarkInCell(pen, color, layout.getHomePathCell(color, square.getIndexInPath()), 0.5, 0.5, 0.4,
+                        markLineColor(color));
+            }
+        }
+        for (int ringNumber = 0; ringNumber < board.getRingCount(); ringNumber++) {
+            for (Square square : board.getRing(ringNumber)) {
+                Point cell = layout.getTrackCell(square);
+                if (square.getType() == SquareType.START) {
+                    drawMarkInCell(pen, square.getColor(), cell, 0.22, 0.22, 0.26, markLineColor(square.getColor()));
+                } else if (square.getType() == SquareType.ARROW) {
+                    drawMarkInCell(pen, square.getColor(), cell, 0.2, 0.2, 0.24, Color.DARK_GRAY);
+                } else if (square.getType() == SquareType.QUESTION) {
+                    drawLevelDots(pen, cell, square.getQuestionDifficulty().ordinal() + 1,
+                            ColorPalette.darkColorFor(square.getQuestionDifficulty()));
+                }
+            }
+        }
+        // A small white shape in every colored triangle of the center, where the finished pieces stand
+        for (PlayerColor color : PlayerColor.values()) {
+            Point2D.Double spot = layout.getFinishSpot(color);
+            pen.setColor(markLineColor(color));
+            pen.draw(ColorMarks.shapeFor(color, boardCorner.x + spot.x * cellSize, boardCorner.y + spot.y * cellSize,
+                    cellSize * 0.4));
+        }
+    }
+
+    // White shows well on the dark colors, the bright yellow of the colorblind mode needs dark gray
+    private static Color markLineColor(PlayerColor color) {
+        if (color == PlayerColor.YELLOW) {
+            return Color.DARK_GRAY;
+        }
+        return Color.WHITE;
+    }
+
+    // Draws the outline of the shape of a color inside a cell. Right, down and size are parts of the cell.
+    private void drawMarkInCell(Graphics2D pen, PlayerColor color, Point cell, double right, double down, double size,
+            Color lineColor) {
+        pen.setColor(lineColor);
+        pen.draw(ColorMarks.shapeFor(color, cellX(cell.x) + right * cellSize, cellY(cell.y) + down * cellSize,
+                size * cellSize));
+    }
+
+    // One dot for an easy question, two for a medium one and three for a hard one, under the question mark
+    private void drawLevelDots(Graphics2D pen, Point cell, int dots, Color dotColor) {
+        int dotSize = Math.max(3, cellSize / 9);
+        int gap = dotSize / 2;
+        int rowWidth = dots * dotSize + (dots - 1) * gap;
+        int left = cellX(cell.x) + (cellSize - rowWidth) / 2;
+        int top = cellY(cell.y) + cellSize - dotSize - Math.max(2, cellSize / 14);
+        pen.setColor(dotColor);
+        for (int dot = 0; dot < dots; dot++) {
+            pen.fillOval(left + dot * (dotSize + gap), top, dotSize, dotSize);
+        }
     }
 
     // Turns a column or a row of the grid into a pixel position on the panel
