@@ -20,11 +20,13 @@ import java.awt.event.ActionListener;
  *
  * It offers the four options of FR MENU 1. Game History opens the saved games, and
  * Question Management opens the login of the administrator first. Settings opens the
- * settings window of the language, the look, the board and the sound.
+ * settings window of the language, the look, the board and the sound. How to Play opens
+ * a screen that explains the rules of the game.
  */
 public class MainMenuPanel extends JPanel {
 
     private final JButton newGameButton = new JButton(Texts.get("menu.newGame"));
+    private final JButton howToPlayButton = new JButton(Texts.get("menu.howToPlay"));
     private final JButton gameHistoryButton = new JButton(Texts.get("menu.history"));
     private final JButton questionManagementButton = new JButton(Texts.get("menu.questions"));
     private final JButton settingsButton = new JButton(Texts.get("settings.button"));
@@ -49,8 +51,8 @@ public class MainMenuPanel extends JPanel {
         menuColumn.add(centered(titleLabel));
         menuColumn.add(centered(teamLabel));
         menuColumn.add(Box.createVerticalStrut(30));
-        for (JButton button : new JButton[] {newGameButton, gameHistoryButton, questionManagementButton, settingsButton,
-                exitButton}) {
+        for (JButton button : new JButton[] {newGameButton, howToPlayButton, gameHistoryButton, questionManagementButton,
+                settingsButton, exitButton}) {
             // All buttons get the same size so the menu looks like one neat column
             button.setMaximumSize(new Dimension(260, 40));
             menuColumn.add(centered(button));
@@ -67,6 +69,10 @@ public class MainMenuPanel extends JPanel {
 
     public void addNewGameListener(ActionListener listener) {
         newGameButton.addActionListener(listener);
+    }
+
+    public void addHowToPlayListener(ActionListener listener) {
+        howToPlayButton.addActionListener(listener);
     }
 
     public void addGameHistoryListener(ActionListener listener) {
