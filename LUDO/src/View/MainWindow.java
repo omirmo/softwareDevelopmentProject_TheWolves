@@ -36,7 +36,7 @@ public class MainWindow extends JFrame {
     private static final String RESULTS_SCREEN = "results";
 
     private final CardLayout screenLayout = new CardLayout();
-    private final JPanel screenContainer = new JPanel(screenLayout);
+    private final JPanel screenContainer = newScreenHolder(screenLayout);
     private final MainMenuPanel mainMenuPanel = new MainMenuPanel();
     private final GameSetupPanel gameSetupPanel = new GameSetupPanel();
     private final GamePanel gamePanel = new GamePanel();
@@ -95,6 +95,14 @@ public class MainWindow extends JFrame {
         UiScale.apply(screenContainer, factor);
         screenContainer.revalidate();
         screenContainer.repaint();
+    }
+
+    /**
+     * Makes the holder of all the screens. It also paints the background the player chose, see Backdrop.
+     * It is a method of its own so a test can check that the holder really paints the backgrounds.
+     */
+    static BackdropPanel newScreenHolder(CardLayout layout) {
+        return new BackdropPanel(layout);
     }
 
     // Shows one screen. Some screens build new rows when they open, so they are scaled again here.
