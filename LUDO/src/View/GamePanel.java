@@ -7,15 +7,19 @@ import Model.GameSession;
 import Model.Player;
 import Model.Texts;
 import Model.TurnPhase;
+import javax.swing.AbstractAction;
+import javax.swing.ActionMap;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.InputMap;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.KeyStroke;
 import javax.swing.Timer;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -23,7 +27,11 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.event.KeyEvent;
 
 /**
  * The game screen, screen S3 of the SRS and of our prototype.
@@ -41,6 +49,8 @@ public class GamePanel extends JPanel implements GameEventListener {
     private static final int MAX_MESSAGE_LINES = 200;
     // How long the roll button rests after a roll that passed the turn to the next player
     public static final int ROLL_REST_MILLIS = 600;
+    // The name of the action of the Space key in the action map of the panel
+    static final String ROLL_KEY_ACTION = "rollDice";
 
 
     private final BoardPanel boardPanel = new BoardPanel();
@@ -73,6 +83,46 @@ public class GamePanel extends JPanel implements GameEventListener {
         setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         add(boardPanel, BorderLayout.CENTER);
         add(createSideColumn(), BorderLayout.LINE_END);
+        setUpKeys();
+    }
+
+    // Space rolls the dice, the same as a click on the Roll dice button. The keys belong to the
+    // window of the game, so they work wherever the focus is in it. A popup, like a question, is a
+    // window of its own, so while it is open the keys of the game do nothing.
+    private void setUpKeys() {
+        InputMap keys = getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
+        ActionMap actions = getActionMap();
+        keys.put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), ROLL_KEY_ACTION);
+        actions.put(ROLL_KEY_ACTION, new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                rollByKey();
+            }
+        });
+        // The game screen itself takes the focus, so the window always has a place for the keys.
+        // The buttons never take it, because Space would press the button with the focus instead,
+        // for example the Exit game button.
+        setFocusable(true);
+        rollDiceButton.setFocusable(false);
+        settingsButton.setFocusable(false);
+        muteButton.setFocusable(false);
+        exitGameButton.setFocusable(false);
+        // The button that opened the game is hidden now and lost the focus, so the game screen
+        // takes it as soon as it shows, and the very first Space of the game works too
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentShown(ComponentEvent event) {
+                requestFocusInWindow();
+            }
+        });
+    }
+
+    // The key works only when the button would work, so the short rest after a passed turn holds
+    // the key too, and it waits while a piece still walks on the board
+    void rollByKey() {
+        if (rollDiceButton.isEnabled() && !boardPanel.isWalking()) {
+            rollDiceButton.doClick(0);
+        }
     }
 
     private JPanel createSideColumn() {
@@ -207,6 +257,8 @@ public class GamePanel extends JPanel implements GameEventListener {
         boardPanel.showBoard(game.getBoard(), game.getPlayers());
         boardPanel.setHighlightedPieces(game.getLegalPieces());
         boardPanel.reportHoverAgain();
+        // The keys need the focus inside the game window
+        requestFocusInWindow();
     }
 
     // Shows every die of the roll and the steps it gives, as FR DICE 10 asks
