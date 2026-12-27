@@ -32,6 +32,7 @@ import java.awt.event.ActionListener;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
+import java.util.function.IntConsumer;
 
 /**
  * The game screen, screen S3 of the SRS and of our prototype.
@@ -51,6 +52,8 @@ public class GamePanel extends JPanel implements GameEventListener {
     public static final int ROLL_REST_MILLIS = 600;
     // The name of the action of the Space key in the action map of the panel
     static final String ROLL_KEY_ACTION = "rollDice";
+    // The keys 1 to 4 choose a piece, their actions are named choosePiece1 to choosePiece4
+    static final String PIECE_KEY_ACTION = "choosePiece";
 
 
     private final BoardPanel boardPanel = new BoardPanel();
@@ -62,6 +65,10 @@ public class GamePanel extends JPanel implements GameEventListener {
     private final DicePanel dicePanel = new DicePanel();
     private final JLabel stepsLabel = new JLabel(" ");
     private final JButton rollDiceButton = new JButton(Texts.get("gp.roll"));
+    // A short line under the button that tells the players about the keys
+    private final JLabel keysHintLabel = new JLabel(Texts.get("board.keysHint"));
+    // Hears the number of the piece the player chose with a key
+    private IntConsumer pieceKeyListener;
     // A JLabel cannot wrap long text onto a second line, so we use read only text areas instead
     private final JTextArea messageArea = createTextArea(8);
     private final JScrollPane messageScroll = new JScrollPane(messageArea);
@@ -86,7 +93,8 @@ public class GamePanel extends JPanel implements GameEventListener {
         setUpKeys();
     }
 
-    // Space rolls the dice, the same as a click on the Roll dice button. The keys belong to the
+    // Space rolls the dice, the same as a click on the Roll dice button, and the keys 1 to 4, on the
+    // top row or on the number pad, choose that piece of the current player. The keys belong to the
     // window of the game, so they work wherever the focus is in it. A popup, like a question, is a
     // window of its own, so while it is open the keys of the game do nothing.
     private void setUpKeys() {
@@ -99,6 +107,18 @@ public class GamePanel extends JPanel implements GameEventListener {
                 rollByKey();
             }
         });
+        for (int number = 1; number <= Player.PIECES_PER_PLAYER; number++) {
+            final int pieceNumber = number;
+            String actionName = PIECE_KEY_ACTION + number;
+            keys.put(KeyStroke.getKeyStroke(KeyEvent.VK_0 + number, 0), actionName);
+            keys.put(KeyStroke.getKeyStroke(KeyEvent.VK_NUMPAD0 + number, 0), actionName);
+            actions.put(actionName, new AbstractAction() {
+                @Override
+                public void actionPerformed(ActionEvent event) {
+                    chooseByKey(pieceNumber);
+                }
+            });
+        }
         // The game screen itself takes the focus, so the window always has a place for the keys.
         // The buttons never take it, because Space would press the button with the focus instead,
         // for example the Exit game button.
@@ -125,6 +145,21 @@ public class GamePanel extends JPanel implements GameEventListener {
         }
     }
 
+    // The controller decides if the piece may move, the same way as for a click. The key only waits
+    // while a piece still walks on the board.
+    void chooseByKey(int pieceNumber) {
+        if (pieceKeyListener != null && !boardPanel.isWalking()) {
+            pieceKeyListener.accept(pieceNumber);
+        }
+    }
+
+    /**
+     * The listener gets the number of the piece, 1 to 4, that the player chose with a key.
+     */
+    public void addPieceKeyListener(IntConsumer listener) {
+        this.pieceKeyListener = listener;
+    }
+
     private JPanel createSideColumn() {
         JPanel column = new JPanel();
         column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
@@ -144,6 +179,7 @@ public class GamePanel extends JPanel implements GameEventListener {
         column.add(leftAligned(stepsLabel));
         column.add(Box.createVerticalStrut(8));
         column.add(leftAligned(rollDiceButton));
+        column.add(leftAligned(keysHintLabel));
         column.add(Box.createVerticalStrut(20));
         column.add(leftAligned(new JLabel(Texts.get("gp.messages"))));
         messageScroll.setPreferredSize(new Dimension(300, 190));
