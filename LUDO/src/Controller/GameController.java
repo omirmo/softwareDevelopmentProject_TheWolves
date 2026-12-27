@@ -62,6 +62,7 @@ public class GameController implements GameEventListener {
         gamePanel.addExitGameListener(event -> askToLeaveGame());
         gamePanel.getBoardPanel().addPieceClickListener(this::moveChosenPiece);
         gamePanel.getBoardPanel().addPieceHoverListener(this::previewLanding);
+        gamePanel.addPieceKeyListener(this::choosePieceByNumber);
         mainWindow.setCloseRequest(this::askToCloseWindow);
     }
 
@@ -138,6 +139,20 @@ public class GameController implements GameEventListener {
         showWaitingPopups();
         askWaitingQuestions();
         finishGameIfOver();
+    }
+
+    // A key from 1 to 4 chooses that piece of the current player, the same as a click on it, so the
+    // question, the sounds and the walk all happen too. It works only while the game waits for a piece.
+    private void choosePieceByNumber(int pieceNumber) {
+        if (currentGame == null || currentGame.getTurnPhase() != TurnPhase.WAITING_FOR_PIECE_CHOICE) {
+            return;
+        }
+        for (GamePiece piece : currentGame.getCurrentPlayer().getPieces()) {
+            if (piece.getPieceNumber() == pieceNumber) {
+                moveChosenPiece(piece);
+                return;
+            }
+        }
     }
 
     // The mouse points at a piece. The game says where that piece would land with the roll, and the
