@@ -22,8 +22,8 @@ import java.awt.event.WindowEvent;
  * move between screens, so the screens never need to know about each other.
  *
  * The screens are S1 the main menu, S2 the game setup, S3 the game, S5 the results,
- * S6 the game history and S8 the question management. The question window S4, the login
- * window S7 and the question form S9 are small windows that open on top of this one.
+ * S6 the game history, S8 the question management and the How to play screen. The question
+ * window S4, the login window S7 and the question form S9 are small windows that open on top of this one.
  */
 public class MainWindow extends JFrame {
 
@@ -34,6 +34,7 @@ public class MainWindow extends JFrame {
     private static final String GAME_HISTORY_SCREEN = "gameHistory";
     private static final String QUESTION_MANAGEMENT_SCREEN = "questionManagement";
     private static final String RESULTS_SCREEN = "results";
+    private static final String HOW_TO_PLAY_SCREEN = "howToPlay";
 
     private final CardLayout screenLayout = new CardLayout();
     private final JPanel screenContainer = newScreenHolder(screenLayout);
@@ -43,6 +44,7 @@ public class MainWindow extends JFrame {
     private final ResultsPanel resultsPanel = new ResultsPanel();
     private final GameHistoryPanel gameHistoryPanel = new GameHistoryPanel();
     private final QuestionManagementPanel questionManagementPanel = new QuestionManagementPanel();
+    private final HowToPlayPanel howToPlayPanel = new HowToPlayPanel();
     // What the X of the window does, the game controller replaces it
     private Runnable closeRequest = this::closeWindow;
 
@@ -66,6 +68,7 @@ public class MainWindow extends JFrame {
         screenContainer.add(resultsPanel, RESULTS_SCREEN);
         screenContainer.add(gameHistoryPanel, GAME_HISTORY_SCREEN);
         screenContainer.add(questionManagementPanel, QUESTION_MANAGEMENT_SCREEN);
+        screenContainer.add(howToPlayPanel, HOW_TO_PLAY_SCREEN);
         setContentPane(screenContainer);
         // In Hebrew and Arabic the screens start on the right, and the popups follow the window
         TextDirection.applyTo(this);
@@ -137,6 +140,10 @@ public class MainWindow extends JFrame {
         return questionManagementPanel;
     }
 
+    public HowToPlayPanel getHowToPlayPanel() {
+        return howToPlayPanel;
+    }
+
     /**
      * Sets what happens when the user clicks the X of the window. The game controller asks first while
      * a game runs. Until it is set the X closes the game.
@@ -167,6 +174,11 @@ public class MainWindow extends JFrame {
 
     public void showQuestionManagementScreen() {
         showScreen(QUESTION_MANAGEMENT_SCREEN);
+    }
+
+    public void showHowToPlayScreen() {
+        howToPlayPanel.showFromTheTop();
+        showScreen(HOW_TO_PLAY_SCREEN);
     }
 
     /**
