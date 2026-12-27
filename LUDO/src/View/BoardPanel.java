@@ -93,6 +93,17 @@ public class BoardPanel extends JPanel {
     private List<GamePiece> highlightedPieces = List.of();
     private final List<PieceOnScreen> piecesOnScreen = new ArrayList<>();
     private Consumer<GamePiece> pieceClickListener;
+    // Hears which piece the mouse points at now, or null when it points at no piece
+    private Consumer<GamePiece> pieceHoverListener;
+    // The piece the mouse pointed at last, and where the mouse is. The point is null outside the board.
+    private GamePiece hoveredPiece;
+    private Point mousePoint;
+    // The piece of the landing preview and the route position it would reach. The game decides
+    // the position, the panel only draws it. NOT_ON_ROUTE means no preview is shown.
+    private GamePiece previewPiece;
+    private int previewPosition = GamePiece.NOT_ON_ROUTE;
+    // Where the preview was drawn in the last paint, null when nothing was drawn
+    private Rectangle previewArea;
     // Where every piece stood after the last showBoard, so the next one can see what moved
     private Map<GamePiece, Integer> lastPicture = Map.of();
     // The pieces that walk square by square on the screen right now
@@ -111,14 +122,29 @@ public class BoardPanel extends JPanel {
         setPreferredSize(new Dimension(600, 600));
         // White in the light look and dark grey in the dark look, see Look
         setBackground(Look.colors().getBoardBackground());
-        addMouseListener(new MouseAdapter() {
+        // One listener hears the clicks, and the moves of the mouse for the landing preview
+        MouseAdapter mouse = new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent event) {
                 if (SwingUtilities.isLeftMouseButton(event)) {
                     reportClickedPiece(event.getPoint());
                 }
             }
-        });
+
+            @Override
+            public void mouseMoved(MouseEvent event) {
+                mousePoint = event.getPoint();
+                reportHoveredPiece(pieceAt(mousePoint));
+            }
+
+            @Override
+            public void mouseExited(MouseEvent event) {
+                mousePoint = null;
+                reportHoveredPiece(null);
+            }
+        };
+        addMouseListener(mouse);
+        addMouseMotionListener(mouse);
     }
 
     /**
@@ -207,30 +233,109 @@ public class BoardPanel extends JPanel {
         this.pieceClickListener = listener;
     }
 
+    /**
+     * The listener hears the piece the mouse points at every time it changes, and null when the
+     * mouse leaves the pieces. The game uses it to show where that piece would land.
+     */
+    public void addPieceHoverListener(Consumer<GamePiece> listener) {
+        this.pieceHoverListener = listener;
+    }
+
+    // Tells the listener only about a change, so moving inside one piece does not ask again and again
+    private void reportHoveredPiece(GamePiece piece) {
+        if (piece == hoveredPiece) {
+            return;
+        }
+        hoveredPiece = piece;
+        if (pieceHoverListener != null) {
+            pieceHoverListener.accept(piece);
+        }
+    }
+
+    /**
+     * Tells the listener again which piece is under the mouse now. The game calls it after every
+     * new state, so a player who keeps the mouse on a piece sees the preview of the new roll.
+     */
+    public void reportHoverAgain() {
+        hoveredPiece = null;
+        if (mousePoint != null) {
+            reportHoveredPiece(pieceAt(mousePoint));
+        }
+    }
+
+    /**
+     * Shows where this piece would land. The route position comes from the game, and
+     * NOT_ON_ROUTE, for a piece that cannot move, removes the preview.
+     */
+    public void showLandingPreview(GamePiece piece, int routePosition) {
+        if (piece == null || routePosition == GamePiece.NOT_ON_ROUTE) {
+            clearLandingPreview();
+            return;
+        }
+        previewPiece = piece;
+        previewPosition = routePosition;
+        repaint();
+    }
+
+    /**
+     * Removes the landing preview, for example after a move or when the turn passes.
+     */
+    public void clearLandingPreview() {
+        previewPiece = null;
+        previewPosition = GamePiece.NOT_ON_ROUTE;
+        repaint();
+    }
+
+    // The piece of the preview, null when no preview is shown. Used by the tests.
+    GamePiece getPreviewPiece() {
+        return previewPiece;
+    }
+
+    // Where the preview was drawn in the last paint, null when nothing was drawn. Used by the tests.
+    Rectangle getPreviewArea() {
+        return previewArea;
+    }
+
+    // Where this piece was drawn in the last paint, null when it was not drawn. Used by the tests.
+    Rectangle areaOf(GamePiece piece) {
+        for (PieceOnScreen pieceOnScreen : piecesOnScreen) {
+            if (pieceOnScreen.piece == piece) {
+                return pieceOnScreen.area;
+            }
+        }
+        return null;
+    }
+
     private void reportClickedPiece(Point clickPoint) {
         if (pieceClickListener == null) {
             return;
         }
-        // Pieces that share a square stand side by side, so a click hits one piece only.
-        // If a click ever hits more than one, we prefer one with a black ring, because that is
-        // the piece the player most likely meant. Otherwise we take the piece drawn last.
-        GamePiece clickedPiece = null;
-        for (int index = piecesOnScreen.size() - 1; index >= 0; index--) {
-            PieceOnScreen pieceOnScreen = piecesOnScreen.get(index);
-            if (!pieceOnScreen.isHitBy(clickPoint)) {
-                continue;
-            }
-            if (highlightedPieces.contains(pieceOnScreen.piece)) {
-                clickedPiece = pieceOnScreen.piece;
-                break;
-            }
-            if (clickedPiece == null) {
-                clickedPiece = pieceOnScreen.piece;
-            }
-        }
+        GamePiece clickedPiece = pieceAt(clickPoint);
         if (clickedPiece != null) {
             pieceClickListener.accept(clickedPiece);
         }
+    }
+
+    // The piece drawn at this point, or null when the point is on no piece
+    private GamePiece pieceAt(Point point) {
+        // Pieces that share a square stand side by side, so a click hits one piece only.
+        // If a click ever hits more than one, we prefer one with a black ring, because that is
+        // the piece the player most likely meant. Otherwise we take the piece drawn last.
+        GamePiece foundPiece = null;
+        for (int index = piecesOnScreen.size() - 1; index >= 0; index--) {
+            PieceOnScreen pieceOnScreen = piecesOnScreen.get(index);
+            if (!pieceOnScreen.isHitBy(point)) {
+                continue;
+            }
+            if (highlightedPieces.contains(pieceOnScreen.piece)) {
+                foundPiece = pieceOnScreen.piece;
+                break;
+            }
+            if (foundPiece == null) {
+                foundPiece = pieceOnScreen.piece;
+            }
+        }
+        return foundPiece;
     }
 
     @Override
@@ -258,6 +363,7 @@ public class BoardPanel extends JPanel {
         if (BoardOptions.isMarks()) {
             drawMarks(pen);
         }
+        drawLandingPreview(pen);
         drawPieces(pen);
     }
 
@@ -582,6 +688,42 @@ public class BoardPanel extends JPanel {
                 pen.drawLine(left + cellSize - crossInset, top + crossInset, left + crossInset, top + cellSize - crossInset);
             }
         }
+    }
+
+    // The square where the chosen piece would land glows softly in the color of the piece, under the
+    // pieces, so the pieces and the marks stay easy to see. A dashed frame with a dark edge goes around
+    // it, so it also shows on a square of the same color, in the dark look and in the colorblind mode,
+    // where the dashes tell it apart from the solid ring of a piece that already landed.
+    private void drawLandingPreview(Graphics2D pen) {
+        previewArea = null;
+        if (previewPiece == null || previewPosition == GamePiece.NOT_ON_ROUTE) {
+            return;
+        }
+        PlayerColor color = previewPiece.getOwnerColor();
+        Rectangle area;
+        if (previewPosition >= board.getFinishPosition()) {
+            // The finish is the colored triangle of the center, so a square around its spot glows
+            Point2D.Double spot = layout.getFinishSpot(color);
+            area = new Rectangle(boardCorner.x + (int) ((spot.x - 0.5) * cellSize),
+                    boardCorner.y + (int) ((spot.y - 0.5) * cellSize), cellSize, cellSize);
+        } else {
+            Point cell = cellOf(board.getSquareOnRoute(color, previewPosition), color);
+            area = new Rectangle(cellX(cell.x), cellY(cell.y), cellSize, cellSize);
+        }
+        Color pieceColor = ColorPalette.colorFor(color);
+        pen.setColor(new Color(pieceColor.getRed(), pieceColor.getGreen(), pieceColor.getBlue(), 80));
+        pen.fillRect(area.x + 1, area.y + 1, area.width - 1, area.height - 1);
+        float width = Math.max(2f, cellSize / 10f);
+        int inset = Math.max(2, cellSize / 12);
+        Rectangle frame = new Rectangle(area.x + inset, area.y + inset, area.width - 2 * inset, area.height - 2 * inset);
+        pen.setColor(new Color(30, 30, 30, 220));
+        pen.setStroke(new BasicStroke(width + 2f));
+        pen.draw(frame);
+        float[] dashes = {Math.max(3f, cellSize / 6f), Math.max(2f, cellSize / 10f)};
+        pen.setColor(Color.WHITE);
+        pen.setStroke(new BasicStroke(width, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, dashes, 0f));
+        pen.draw(frame);
+        previewArea = area;
     }
 
     // The cell of a square, on a ring or on the home path of the given color
