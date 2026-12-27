@@ -41,6 +41,13 @@ public class BoardSettingsSection extends JPanel {
         animationsBox.addActionListener(event -> BoardOptions.setAnimations(context.getSettings(), animationsBox.isSelected()));
         addChoice(choices, animationsBox, Texts.get("board.animations.help"));
 
+        JCheckBox marksBox = new JCheckBox(Texts.get("board.marks"), BoardOptions.isMarks());
+        marksBox.addActionListener(event -> {
+            BoardOptions.setMarks(context.getSettings(), marksBox.isSelected());
+            repaintAllWindows();
+        });
+        addChoice(choices, marksBox, Texts.get("board.marks.help"));
+
         add(choices, BorderLayout.NORTH);
     }
 
