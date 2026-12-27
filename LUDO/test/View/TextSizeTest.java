@@ -1,13 +1,19 @@
 package View;
 
+import Model.AppSettings;
+import Model.Language;
+import Model.Texts;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import java.awt.Font;
+import java.io.File;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -24,6 +30,10 @@ public class TextSizeTest {
 
     private static final Font FIRST_FONT = new Font("Dialog", Font.PLAIN, 10);
 
+    // JUnit creates this folder before every test and deletes it after the test
+    @TempDir
+    File testFolder;
+
     private JLabel label;
     // A main window or a small window a test made, closed after the test
     private JFrame mainWindow;
@@ -38,6 +48,7 @@ public class TextSizeTest {
     // The text size and the factor are shared, so every test leaves them back at 1
     @AfterEach
     void putNormalSizeBack() {
+        TextSize.setCurrent(TextSize.NORMAL);
         UiScale.setTextFactor(1f);
         UiScale.setCurrentFactor(1f);
         if (mainWindow != null) {
@@ -141,5 +152,76 @@ public class TextSizeTest {
         UiScale.rescaleMainWindow(mainWindow);
 
         assertEquals(12f, label.getFont().getSize2D(), 0.01f);
+    }
+
+    // TS11. The Look tab offers three sizes, from the normal one to the biggest
+    @Test
+    void threeSizesInOrder() {
+        assertEquals(List.of(TextSize.NORMAL, TextSize.LARGE, TextSize.LARGEST), List.of(TextSize.values()));
+    }
+
+    // TS12. The normal size keeps the text as big as it always was
+    @Test
+    void normalSizeKeepsTheText() {
+        assertEquals(1f, TextSize.NORMAL.getFactor());
+    }
+
+    // TS13. The biggest size still fits the game screen at the design size, the messages keep two lines
+    @Test
+    void biggestSizeStillFits() {
+        assertEquals(1.3f, TextSize.LARGEST.getFactor());
+    }
+
+    // TS14. A saved short name gives back its size
+    @Test
+    void shortNameGivesItsSize() {
+        assertEquals(TextSize.LARGE, TextSize.fromCode("large"));
+    }
+
+    // TS15. An unknown short name, for example from a changed file, gives the normal size
+    @Test
+    void unknownNameGivesNormal() {
+        assertEquals(TextSize.NORMAL, TextSize.fromCode("huge"));
+    }
+
+    // TS16. A game that never saved a text size starts with the normal size
+    @Test
+    void nothingSavedGivesNormal() {
+        AppSettings settings = new AppSettings(new File(testFolder, AppSettings.FILE_NAME));
+
+        assertEquals(TextSize.NORMAL, TextSize.saved(settings));
+    }
+
+    // TS17. A saved text size is read back the next time the game starts
+    @Test
+    void savedSizeComesBack() {
+        new AppSettings(new File(testFolder, AppSettings.FILE_NAME)).set(TextSize.SETTING, "largest");
+
+        assertEquals(TextSize.LARGEST, TextSize.saved(new AppSettings(new File(testFolder, AppSettings.FILE_NAME))));
+    }
+
+    // TS18. Using a text size gives its number to UiScale
+    @Test
+    void usingASizeGivesItsNumber() {
+        TextSize.setCurrent(TextSize.LARGE);
+
+        assertEquals(1.15f, UiScale.getTextFactor());
+    }
+
+    // TS19. Using no text size is refused
+    @Test
+    void noSizeIsRefused() {
+        assertThrows(IllegalArgumentException.class, () -> TextSize.setCurrent(null));
+    }
+
+    // TS20. The sizes have names in Hebrew too, the name of the large size is the Hebrew word for large
+    @Test
+    void sizeNamesInHebrew() {
+        Texts.setLanguage(Language.HEBREW);
+        try {
+            assertEquals("\u05d2\u05d3\u05d5\u05dc", TextSize.LARGE.toString());
+        } finally {
+            Texts.setLanguage(Language.ENGLISH);
+        }
     }
 }
