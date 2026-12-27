@@ -1,14 +1,13 @@
 package View;
 
 import Model.AppSettings;
-import View.Backdrop;
-
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
@@ -173,5 +172,22 @@ public class BackdropTest {
             assertTrue(hardToReadPart(painted(backdrop, false), Color.BLACK) <= 0.02, backdrop.name() + " light");
             assertTrue(hardToReadPart(painted(backdrop, true), Look.DARK.getText()) <= 0.02, backdrop.name() + " dark");
         }
+    }
+
+    // BG10. The main window holds its screens in the panel that paints the background, and the
+    // background the player chose is really seen behind a screen
+    @Test
+    void mainWindowPaintsTheChosenBackground() {
+        BackdropPanel holder = MainWindow.newScreenHolder(new CardLayout());
+        holder.add(new JPanel(), "screen");
+        holder.setSize(600, 400);
+        holder.doLayout();
+        Backdrop.setCurrent(Backdrop.SEA);
+        BufferedImage picture = new BufferedImage(600, 400, BufferedImage.TYPE_INT_RGB);
+        Graphics2D pen = picture.createGraphics();
+        holder.paint(pen);
+        pen.dispose();
+
+        assertEquals(painted(Backdrop.SEA, false).getRGB(300, 380), picture.getRGB(300, 380));
     }
 }

@@ -85,10 +85,14 @@ public class AvatarsTest {
         assertEquals(5, Avatars.checked(5));
     }
 
-    // AV05. Without picture files the avatar is the drawing, and a wrong number draws avatar 1
+    // AV05. The avatar is the picture file of the team, or the drawing when the file is missing.
+    // A wrong number shows avatar 1
     @Test
-    void withoutFilesTheAvatarIsTheDrawing() {
-        assertEquals(Avatars.drawnImage(3, 40).getRGB(20, 37), Avatars.image(3, 40).getRGB(20, 37));
+    void avatarIsTheFileOrTheDrawing() {
+        BufferedImage file = WolfBrand.readImage(Avatars.IMAGE_PATH + "3.png");
+        BufferedImage expected = file == null ? Avatars.drawnImage(3, 40) : WolfBrand.fitInSquare(file, 40);
+
+        assertEquals(expected.getRGB(20, 37), Avatars.image(3, 40).getRGB(20, 37));
         assertEquals(Avatars.image(1, 40).getRGB(20, 37), Avatars.image(99, 40).getRGB(20, 37));
     }
 
