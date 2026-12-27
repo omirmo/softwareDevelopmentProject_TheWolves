@@ -7,15 +7,19 @@ import Model.GameSession;
 import Model.Player;
 import Model.Texts;
 import Model.TurnPhase;
+import javax.swing.AbstractAction;
+import javax.swing.ActionMap;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
+import javax.swing.InputMap;
 import javax.swing.JButton;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
+import javax.swing.KeyStroke;
 import javax.swing.Timer;
 import java.awt.BorderLayout;
 import java.awt.Color;
@@ -23,7 +27,12 @@ import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
+import java.awt.event.KeyEvent;
+import java.util.function.IntConsumer;
 
 /**
  * The game screen, screen S3 of the SRS and of our prototype.
@@ -41,6 +50,10 @@ public class GamePanel extends JPanel implements GameEventListener {
     private static final int MAX_MESSAGE_LINES = 200;
     // How long the roll button rests after a roll that passed the turn to the next player
     public static final int ROLL_REST_MILLIS = 600;
+    // The name of the action of the Space key in the action map of the panel
+    static final String ROLL_KEY_ACTION = "rollDice";
+    // The keys 1 to 4 choose a piece, their actions are named choosePiece1 to choosePiece4
+    static final String PIECE_KEY_ACTION = "choosePiece";
 
 
     private final BoardPanel boardPanel = new BoardPanel();
@@ -52,6 +65,10 @@ public class GamePanel extends JPanel implements GameEventListener {
     private final DicePanel dicePanel = new DicePanel();
     private final JLabel stepsLabel = new JLabel(" ");
     private final JButton rollDiceButton = new JButton(Texts.get("gp.roll"));
+    // A short line under the button that tells the players about the keys
+    private final JLabel keysHintLabel = new JLabel(Texts.get("board.keysHint"));
+    // Hears the number of the piece the player chose with a key
+    private IntConsumer pieceKeyListener;
     // A JLabel cannot wrap long text onto a second line, so we use read only text areas instead
     private final JTextArea messageArea = createTextArea(8);
     private final JScrollPane messageScroll = new JScrollPane(messageArea);
@@ -73,6 +90,74 @@ public class GamePanel extends JPanel implements GameEventListener {
         setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         add(boardPanel, BorderLayout.CENTER);
         add(createSideColumn(), BorderLayout.LINE_END);
+        setUpKeys();
+    }
+
+    // Space rolls the dice, the same as a click on the Roll dice button, and the keys 1 to 4, on the
+    // top row or on the number pad, choose that piece of the current player. The keys belong to the
+    // window of the game, so they work wherever the focus is in it. A popup, like a question, is a
+    // window of its own, so while it is open the keys of the game do nothing.
+    private void setUpKeys() {
+        InputMap keys = getInputMap(JComponent.WHEN_IN_FOCUSED_WINDOW);
+        ActionMap actions = getActionMap();
+        keys.put(KeyStroke.getKeyStroke(KeyEvent.VK_SPACE, 0), ROLL_KEY_ACTION);
+        actions.put(ROLL_KEY_ACTION, new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent event) {
+                rollByKey();
+            }
+        });
+        for (int number = 1; number <= Player.PIECES_PER_PLAYER; number++) {
+            final int pieceNumber = number;
+            String actionName = PIECE_KEY_ACTION + number;
+            keys.put(KeyStroke.getKeyStroke(KeyEvent.VK_0 + number, 0), actionName);
+            keys.put(KeyStroke.getKeyStroke(KeyEvent.VK_NUMPAD0 + number, 0), actionName);
+            actions.put(actionName, new AbstractAction() {
+                @Override
+                public void actionPerformed(ActionEvent event) {
+                    chooseByKey(pieceNumber);
+                }
+            });
+        }
+        // The game screen itself takes the focus, so the window always has a place for the keys.
+        // The buttons never take it, because Space would press the button with the focus instead,
+        // for example the Exit game button.
+        setFocusable(true);
+        rollDiceButton.setFocusable(false);
+        settingsButton.setFocusable(false);
+        muteButton.setFocusable(false);
+        exitGameButton.setFocusable(false);
+        // The button that opened the game is hidden now and lost the focus, so the game screen
+        // takes it as soon as it shows, and the very first Space of the game works too
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentShown(ComponentEvent event) {
+                requestFocusInWindow();
+            }
+        });
+    }
+
+    // The key works only when the button would work, so the short rest after a passed turn holds
+    // the key too, and it waits while a piece still walks on the board
+    void rollByKey() {
+        if (rollDiceButton.isEnabled() && !boardPanel.isWalking()) {
+            rollDiceButton.doClick(0);
+        }
+    }
+
+    // The controller decides if the piece may move, the same way as for a click. The key only waits
+    // while a piece still walks on the board.
+    void chooseByKey(int pieceNumber) {
+        if (pieceKeyListener != null && !boardPanel.isWalking()) {
+            pieceKeyListener.accept(pieceNumber);
+        }
+    }
+
+    /**
+     * The listener gets the number of the piece, 1 to 4, that the player chose with a key.
+     */
+    public void addPieceKeyListener(IntConsumer listener) {
+        this.pieceKeyListener = listener;
     }
 
     private JPanel createSideColumn() {
@@ -94,6 +179,7 @@ public class GamePanel extends JPanel implements GameEventListener {
         column.add(leftAligned(stepsLabel));
         column.add(Box.createVerticalStrut(8));
         column.add(leftAligned(rollDiceButton));
+        column.add(leftAligned(keysHintLabel));
         column.add(Box.createVerticalStrut(20));
         column.add(leftAligned(new JLabel(Texts.get("gp.messages"))));
         messageScroll.setPreferredSize(new Dimension(300, 190));
@@ -202,8 +288,13 @@ public class GamePanel extends JPanel implements GameEventListener {
         }
         playersArea.setText(playersText.toString());
 
+        // A preview of the last state is old now, the game shows it again for the piece under the mouse
+        boardPanel.clearLandingPreview();
         boardPanel.showBoard(game.getBoard(), game.getPlayers());
         boardPanel.setHighlightedPieces(game.getLegalPieces());
+        boardPanel.reportHoverAgain();
+        // The keys need the focus inside the game window
+        requestFocusInWindow();
     }
 
     // Shows every die of the roll and the steps it gives, as FR DICE 10 asks

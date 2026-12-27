@@ -72,6 +72,20 @@ public class MoveRules {
     }
 
     /**
+     * The route position where this piece would stop with this roll, without moving anything.
+     * It uses the same move as a real move, so a Double Block on the way stops the piece in front
+     * of it here too. A piece that cannot use the roll gives NOT_ON_ROUTE. The game screen shows
+     * this place before the player chooses, see the landing preview in our SRS.
+     */
+    public int findLandingPosition(GamePiece piece, DiceRollResult roll) {
+        PieceMove move = createMove(piece, roll);
+        if (move == null || !move.canMoveAtAll()) {
+            return GamePiece.NOT_ON_ROUTE;
+        }
+        return move.findTargetPosition();
+    }
+
+    /**
      * Finds the pieces the player may choose. If a Double Block of another player is in the
      * way, the player must choose a piece that can walk all its steps. Only when no piece
      * can do that, the blocked pieces may move and stop in front of the block, see FR CAPT 4.
