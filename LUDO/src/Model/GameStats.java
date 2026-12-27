@@ -3,6 +3,7 @@ package Model;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The statistics of all the saved games, shown in the Statistics tab of the history screen.
@@ -56,6 +57,12 @@ public final class GameStats {
         }
     }
 
+    // A game time with more hours than this cannot be real, so it is left out of the average.
+    // It also keeps the sum of all the seconds far below the largest number a long can hold.
+    private static final int MAX_HOUR_DIGITS = 6;
+    private static final int SECONDS_IN_MINUTE = 60;
+    private static final int SECONDS_IN_HOUR = 3600;
+
     private final List<GameRecord> games;
     private final List<PlayerStats> players;
 
@@ -81,6 +88,66 @@ public final class GameStats {
      */
     public List<PlayerStats> getPlayers() {
         return players;
+    }
+
+    public int getGameCount() {
+        return games.size();
+    }
+
+    /**
+     * How many saved games were played on this level.
+     */
+    public int getGamesOn(DifficultyLevel level) {
+        int count = 0;
+        for (GameRecord game : games) {
+            if (game.getLevel() == level) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /**
+     * The average game time in the HH MM SS form of the history, rounded to a whole second.
+     * With no games it is zero, and a game of 100 hours or more gives more digits for the hours.
+     */
+    public String getAverageDuration() {
+        long totalSeconds = 0;
+        int countedGames = 0;
+        for (GameRecord game : games) {
+            long seconds = toSeconds(game.getDuration());
+            if (seconds >= 0) {
+                totalSeconds += seconds;
+                countedGames++;
+            }
+        }
+        if (countedGames == 0) {
+            return formatSeconds(0);
+        }
+        // Adding half of the count before dividing rounds to the nearest second
+        long average = (totalSeconds + countedGames / 2) / countedGames;
+        return formatSeconds(average);
+    }
+
+    // The seconds of a game time like 01:05:04, or minus one for a time with too many hours.
+    // GameRecord already checked the form, so the three parts are always numbers.
+    private static long toSeconds(String duration) {
+        String[] parts = duration.split(":");
+        if (parts[0].length() > MAX_HOUR_DIGITS) {
+            return -1;
+        }
+        long hours = Long.parseLong(parts[0]);
+        long minutes = Long.parseLong(parts[1]);
+        long seconds = Long.parseLong(parts[2]);
+        return hours * SECONDS_IN_HOUR + minutes * SECONDS_IN_MINUTE + seconds;
+    }
+
+    // Seconds written back in the HH MM SS form, with at least two digits for the hours
+    private static String formatSeconds(long totalSeconds) {
+        long hours = totalSeconds / SECONDS_IN_HOUR;
+        long minutes = totalSeconds % SECONDS_IN_HOUR / SECONDS_IN_MINUTE;
+        long seconds = totalSeconds % SECONDS_IN_MINUTE;
+        return String.format(Locale.ROOT, "%02d:%02d:%02d", hours, minutes, seconds);
     }
 
     // One line of numbers for every nickname of the games, found the same way as the list of nicknames
