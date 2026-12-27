@@ -197,6 +197,19 @@ public class GameSession {
     }
 
     /**
+     * The route position where this piece would land if the current player chose it now.
+     * Only a piece the player may choose after the roll has a landing place, every other piece,
+     * and every piece before the roll, gives NOT_ON_ROUTE. Nothing in the game changes here.
+     * The finish position means the piece would reach the finish.
+     */
+    public int getLandingPositionOf(GamePiece piece) {
+        if (turnPhase != TurnPhase.WAITING_FOR_PIECE_CHOICE || !legalPieces.contains(piece)) {
+            return GamePiece.NOT_ON_ROUTE;
+        }
+        return moveRules.findLandingPosition(piece, lastRoll);
+    }
+
+    /**
      * Adds a listener that hears about every event of this game from now on.
      */
     public void addGameEventListener(GameEventListener listener) {
