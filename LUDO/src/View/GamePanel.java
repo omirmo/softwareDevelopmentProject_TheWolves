@@ -48,6 +48,8 @@ public class GamePanel extends JPanel implements GameEventListener {
     private final JLabel nextActionLabel = new JLabel(" ");
     private final JLabel clockLabel = new JLabel(Texts.get("gp.clock", "00:00:00"));
     private final JLabel diceLabel = new JLabel(Texts.get("gp.notRolled"));
+    // The dice drawn with their dots, they roll for a moment after every roll
+    private final DicePanel dicePanel = new DicePanel();
     private final JLabel stepsLabel = new JLabel(" ");
     private final JButton rollDiceButton = new JButton(Texts.get("gp.roll"));
     // A JLabel cannot wrap long text onto a second line, so we use read only text areas instead
@@ -87,6 +89,7 @@ public class GamePanel extends JPanel implements GameEventListener {
         column.add(Box.createVerticalStrut(10));
         column.add(leftAligned(clockLabel));
         column.add(Box.createVerticalStrut(20));
+        column.add(leftAligned(dicePanel));
         column.add(leftAligned(diceLabel));
         column.add(leftAligned(stepsLabel));
         column.add(Box.createVerticalStrut(8));
@@ -205,6 +208,7 @@ public class GamePanel extends JPanel implements GameEventListener {
 
     // Shows every die of the roll and the steps it gives, as FR DICE 10 asks
     private void showRoll(DiceRollResult roll) {
+        dicePanel.showRoll(roll);
         if (roll.hasMultiplierDice()) {
             diceLabel.setText(Texts.get("gp.stepMulti", roll.getStepDiceValue(),
                     roll.getMultiplierDiceType().orElseThrow().getDisplayName(), roll.getMultiplierDiceValue()));
@@ -257,6 +261,7 @@ public class GamePanel extends JPanel implements GameEventListener {
     public void clearForNewGame() {
         // A rest left from the last game must not keep the button off in the new game
         rollRestTimer.stop();
+        dicePanel.clear();
         diceLabel.setText(Texts.get("gp.notRolled"));
         stepsLabel.setText(" ");
         messageArea.setText("");
