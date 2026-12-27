@@ -202,8 +202,11 @@ public class GamePanel extends JPanel implements GameEventListener {
         }
         playersArea.setText(playersText.toString());
 
+        // A preview of the last state is old now, the game shows it again for the piece under the mouse
+        boardPanel.clearLandingPreview();
         boardPanel.showBoard(game.getBoard(), game.getPlayers());
         boardPanel.setHighlightedPieces(game.getLegalPieces());
+        boardPanel.reportHoverAgain();
     }
 
     // Shows every die of the roll and the steps it gives, as FR DICE 10 asks
