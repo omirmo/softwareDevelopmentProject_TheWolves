@@ -26,6 +26,7 @@ import java.awt.Shape;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -97,6 +98,10 @@ public class BoardPanel extends JPanel {
     // The pieces that walk square by square on the screen right now
     private final List<PieceWalk> walks = new ArrayList<>();
     private final Timer walkTimer = new Timer(PieceWalk.FRAME_MILLIS, event -> nextWalkFrame());
+    // The short marks of the last change and the time they appeared, they fade away by themselves
+    private List<BoardMarks.EventMark> eventMarks = List.of();
+    private long eventMarksStart = 0;
+    private final Timer fadeTimer = new Timer(100, event -> fadeMarks());
 
     // These two are set at the start of every paint
     private int cellSize;
@@ -127,17 +132,19 @@ public class BoardPanel extends JPanel {
         }
         this.board = boardToShow;
         this.players = List.copyOf(playersToShow);
-        startWalks(newBoard);
+        followChanges(newBoard);
         repaint();
     }
 
     // Compares the new places of the pieces with the last ones. A piece that moved along its route
-    // walks there square by square. The screen refreshes often without any change, that never stops
-    // a walk. A new change ends the older walks at once, because the new places are the true ones.
-    private void startWalks(boolean newBoard) {
+    // walks there square by square, and the changes get short marks. The screen refreshes often
+    // without any change, that never stops a walk. A new change ends the older walks and marks at
+    // once, because the new places are the true ones.
+    private void followChanges(boolean newBoard) {
         Map<GamePiece, Integer> picture = BoardChanges.picture(players);
         if (newBoard) {
             walks.clear();
+            eventMarks = List.of();
         } else if (BoardChanges.anyChange(lastPicture, picture)) {
             walks.clear();
             if (BoardOptions.isAnimations()) {
@@ -145,6 +152,9 @@ public class BoardPanel extends JPanel {
                     walks.add(new PieceWalk(walk.piece, walk.from, walk.to));
                 }
             }
+            eventMarks = BoardMarks.marksBetween(board, lastPicture, picture);
+            eventMarksStart = System.currentTimeMillis();
+            fadeTimer.restart();
         }
         lastPicture = picture;
         if (walks.isEmpty()) {
@@ -152,6 +162,15 @@ public class BoardPanel extends JPanel {
         } else if (!walkTimer.isRunning()) {
             walkTimer.start();
         }
+    }
+
+    // Lets the short marks fade, and removes them when they cannot be seen any more
+    private void fadeMarks() {
+        if (System.currentTimeMillis() - eventMarksStart >= BoardMarks.LIFE_MILLIS) {
+            eventMarks = List.of();
+            fadeTimer.stop();
+        }
+        repaint();
     }
 
     // One frame of every walk. A piece that arrived stops walking and stands on its real square.
@@ -235,6 +254,9 @@ public class BoardPanel extends JPanel {
         drawCenter(pen);
         if (BoardOptions.isColorblind()) {
             drawColorblindMarks(pen);
+        }
+        if (BoardOptions.isMarks()) {
+            drawMarks(pen);
         }
         drawPieces(pen);
     }
@@ -527,6 +549,69 @@ public class BoardPanel extends JPanel {
             pen.draw(ColorMarks.shapeFor(color, boardCorner.x + spot.x * cellSize, boardCorner.y + spot.y * cellSize,
                     cellSize * 0.4));
         }
+    }
+
+    // The pale shields of the Double Blocks and the fading rings and crosses of the last change
+    private void drawMarks(Graphics2D pen) {
+        for (Map.Entry<Square, PlayerColor> block : BoardMarks.findBlocks(board, players).entrySet()) {
+            drawShield(pen, layout.getTrackCell(block.getKey()), block.getValue());
+        }
+        int alpha = BoardMarks.alphaAt(System.currentTimeMillis() - eventMarksStart);
+        if (alpha == 0) {
+            return;
+        }
+        pen.setStroke(new BasicStroke(Math.max(2f, cellSize / 12f)));
+        for (BoardMarks.EventMark mark : eventMarks) {
+            Point cell = cellOf(mark.square, mark.color);
+            Color color = ColorPalette.colorFor(mark.color);
+            int left = cellX(cell.x);
+            int top = cellY(cell.y);
+            int inset = Math.max(2, cellSize / 20);
+            if (mark.kind == BoardMarks.Kind.LANDED) {
+                // A soft glow in the color of the piece fills the square, so it shows around the piece
+                pen.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha / 2));
+                pen.fillRect(left + 1, top + 1, cellSize - 1, cellSize - 1);
+                pen.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha));
+                pen.drawRect(left + inset, top + inset, cellSize - 2 * inset, cellSize - 2 * inset);
+            } else {
+                // A cross in the color of the piece that was sent home from here
+                pen.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), alpha));
+                int crossInset = cellSize / 5;
+                pen.drawOval(left + inset, top + inset, cellSize - 2 * inset, cellSize - 2 * inset);
+                pen.drawLine(left + crossInset, top + crossInset, left + cellSize - crossInset, top + cellSize - crossInset);
+                pen.drawLine(left + cellSize - crossInset, top + crossInset, left + crossInset, top + cellSize - crossInset);
+            }
+        }
+    }
+
+    // The cell of a square, on a ring or on the home path of the given color
+    private Point cellOf(Square square, PlayerColor color) {
+        if (square.isOnHomePath()) {
+            return layout.getHomePathCell(color, square.getIndexInPath());
+        }
+        return layout.getTrackCell(square);
+    }
+
+    // A shield with a flat top and a round point at the bottom, pale, so the pieces stay easy to see
+    private void drawShield(Graphics2D pen, Point cell, PlayerColor owner) {
+        double left = cellX(cell.x) + cellSize * 0.08;
+        double top = cellY(cell.y) + cellSize * 0.06;
+        double width = cellSize * 0.84;
+        double height = cellSize * 0.9;
+        Path2D.Double shield = new Path2D.Double();
+        shield.moveTo(left, top);
+        shield.lineTo(left + width, top);
+        shield.lineTo(left + width, top + height * 0.45);
+        shield.quadTo(left + width, top + height * 0.85, left + width / 2, top + height);
+        shield.quadTo(left, top + height * 0.85, left, top + height * 0.45);
+        shield.closePath();
+        Color color = ColorPalette.colorFor(owner);
+        pen.setColor(new Color(color.getRed(), color.getGreen(), color.getBlue(), 90));
+        pen.fill(shield);
+        // A dark edge, so the shield also shows on a square of its own color, like a start square
+        pen.setColor(new Color(40, 40, 40, 160));
+        pen.setStroke(new BasicStroke(Math.max(1.5f, cellSize / 16f)));
+        pen.draw(shield);
     }
 
     // White shows well on the dark colors, the bright yellow of the colorblind mode needs dark gray
