@@ -12,9 +12,12 @@ public final class BoardOptions {
 
     // The names of the choices in the settings file
     static final String COLORBLIND = "board.colorblind";
+    static final String ANIMATIONS = "board.animations";
 
     // Colors that people with color blindness can tell apart, and a shape for every color
     private static boolean colorblind = false;
+    // The dice roll for a moment and the pieces walk square by square
+    private static boolean animations = true;
 
     // Nobody creates an object of this class, it only holds the choices
     private BoardOptions() {
@@ -25,10 +28,23 @@ public final class BoardOptions {
      */
     public static void load(AppSettings settings) {
         colorblind = settings.getBoolean(COLORBLIND, false);
+        animations = settings.getBoolean(ANIMATIONS, true);
     }
 
     public static boolean isColorblind() {
         return colorblind;
+    }
+
+    public static boolean isAnimations() {
+        return animations;
+    }
+
+    /**
+     * Turns the animations on or off and saves the choice.
+     */
+    public static void setAnimations(AppSettings settings, boolean on) {
+        animations = on;
+        settings.setBoolean(ANIMATIONS, on);
     }
 
     /**

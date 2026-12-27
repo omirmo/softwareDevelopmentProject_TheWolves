@@ -37,6 +37,10 @@ public class BoardSettingsSection extends JPanel {
         });
         addChoice(choices, colorblindBox, Texts.get("board.colorblind.help"));
 
+        JCheckBox animationsBox = new JCheckBox(Texts.get("board.animations"), BoardOptions.isAnimations());
+        animationsBox.addActionListener(event -> BoardOptions.setAnimations(context.getSettings(), animationsBox.isSelected()));
+        addChoice(choices, animationsBox, Texts.get("board.animations.help"));
+
         add(choices, BorderLayout.NORTH);
     }
 
