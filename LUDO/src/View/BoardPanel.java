@@ -208,6 +208,13 @@ public class BoardPanel extends JPanel {
         repaint();
     }
 
+    /**
+     * True while a piece still walks on the screen. The keys of the game wait until it arrived.
+     */
+    public boolean isWalking() {
+        return !walks.isEmpty();
+    }
+
     // The walk of a piece, or null when the piece does not walk now
     private PieceWalk walkOf(GamePiece piece) {
         for (PieceWalk walk : walks) {
