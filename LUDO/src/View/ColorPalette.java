@@ -10,6 +10,15 @@ import java.awt.Color;
  *
  * The model only knows the names of the four colors. Picking the exact shade is a question
  * of how things look, so it belongs to the view. We use the same shades as our prototype.
+ *
+ * In the colorblind mode of the Board tab the four players get other shades. About 8 of every
+ * 100 men and 1 of every 200 women are born with a color vision deficiency, mostly of the red green
+ * kind, and red and green are exactly two of the Ludo players. The shades come from the Okabe and
+ * Ito palette, made popular by Bang Wong in Nature Methods 2011. Only the blue is darker than the
+ * blue of that palette, because its blue and its bluish green look alike to people with the rare
+ * blue yellow kind. ColorblindSimulationTest checks all four shades for every kind.
+ * WCAG 2.2 rule 1.4.1 says color must never be the only way to tell things apart, so the mode
+ * also gives every player a shape, see ColorMarks.
  */
 public final class ColorPalette {
 
@@ -54,6 +63,10 @@ public final class ColorPalette {
     }
 
     public static Color colorFor(PlayerColor playerColor) {
+        // The colorblind mode has its own shades, see colorblindColorFor
+        if (BoardOptions.isColorblind()) {
+            return colorblindColorFor(playerColor);
+        }
         switch (playerColor) {
             case GREEN:
                 return new Color(46, 158, 79);
@@ -63,6 +76,25 @@ public final class ColorPalette {
                 return new Color(30, 136, 229);
             case RED:
                 return new Color(229, 57, 53);
+            default:
+                throw new IllegalArgumentException("Unknown color " + playerColor);
+        }
+    }
+
+    /**
+     * The shades of the colorblind mode. Green becomes the bluish green 009E73 of Okabe and Ito,
+     * yellow their yellow F0E442, red their vermillion D55E00, and blue a deep blue 0048BA.
+     */
+    static Color colorblindColorFor(PlayerColor playerColor) {
+        switch (playerColor) {
+            case GREEN:
+                return new Color(0, 158, 115);
+            case YELLOW:
+                return new Color(240, 228, 66);
+            case BLUE:
+                return new Color(0, 72, 186);
+            case RED:
+                return new Color(213, 94, 0);
             default:
                 throw new IllegalArgumentException("Unknown color " + playerColor);
         }
