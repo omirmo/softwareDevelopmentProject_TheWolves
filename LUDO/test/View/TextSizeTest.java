@@ -8,9 +8,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.swing.JComboBox;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Font;
 import java.io.File;
 import java.util.List;
@@ -223,5 +226,74 @@ public class TextSizeTest {
         } finally {
             Texts.setLanguage(Language.ENGLISH);
         }
+    }
+
+    // TS21. Choosing a text size in the Look tab saves it for the next game
+    @Test
+    void choosingASizeSavesIt() {
+        AppSettings settings = new AppSettings(new File(testFolder, AppSettings.FILE_NAME));
+
+        LookSettingsSection.chooseTextSize(new LookTest.FakeSettingsContext(settings), TextSize.LARGE);
+
+        assertEquals(TextSize.LARGE, TextSize.saved(new AppSettings(new File(testFolder, AppSettings.FILE_NAME))));
+    }
+
+    // TS22. Choosing a text size in the Look tab uses it right away
+    @Test
+    void choosingASizeUsesIt() {
+        AppSettings settings = new AppSettings(new File(testFolder, AppSettings.FILE_NAME));
+
+        LookSettingsSection.chooseTextSize(new LookTest.FakeSettingsContext(settings), TextSize.LARGEST);
+
+        assertEquals(TextSize.LARGEST, TextSize.current());
+    }
+
+    // TS23. A new text size does not make the screens again, so it can change during a game
+    @Test
+    void choosingASizeKeepsTheScreens() {
+        LookTest.FakeSettingsContext context =
+                new LookTest.FakeSettingsContext(new AppSettings(new File(testFolder, AppSettings.FILE_NAME)));
+
+        LookSettingsSection.chooseTextSize(context, TextSize.LARGE);
+
+        assertEquals(0, context.rebuildCount);
+    }
+
+    // TS24. The start of the game uses the saved text size before any screen is made
+    @Test
+    void startUsesTheSavedSize() {
+        AppSettings settings = new AppSettings(new File(testFolder, AppSettings.FILE_NAME));
+        settings.set(TextSize.SETTING, "largest");
+
+        LookSettingsSection.applySaved(settings);
+
+        assertEquals(1.3f, UiScale.getTextFactor());
+    }
+
+    // TS25. The Look tab shows the text size used now in its text size box
+    @Test
+    void lookTabShowsTheSizeUsedNow() {
+        TextSize.setCurrent(TextSize.LARGE);
+        AppSettings settings = new AppSettings(new File(testFolder, AppSettings.FILE_NAME));
+
+        LookSettingsSection tab = new LookSettingsSection(new LookTest.FakeSettingsContext(settings));
+
+        assertEquals(TextSize.LARGE, findTextSizeBox(tab).getSelectedItem());
+    }
+
+    // Looks through the tab for the box that lists the text sizes
+    private static JComboBox<?> findTextSizeBox(Container container) {
+        for (Component inside : container.getComponents()) {
+            if (inside instanceof JComboBox && ((JComboBox<?>) inside).getItemAt(0) instanceof TextSize) {
+                return (JComboBox<?>) inside;
+            }
+            if (inside instanceof Container) {
+                JComboBox<?> found = findTextSizeBox((Container) inside);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        return null;
     }
 }

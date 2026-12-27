@@ -18,7 +18,7 @@ import java.awt.Window;
 
 /**
  * One tab of the settings window, with the choices about the look of the game, like the dark mode,
- * the background and the avatar.
+ * the background, the text size and the avatar.
  *
  * Every tab of the settings window is its own class, so each feature changes only its own file.
  * The choices of this tab are saved in AppSettings, and applySaved uses them when the game starts.
@@ -52,7 +52,29 @@ public class LookSettingsSection extends JPanel {
         backgroundBox.addActionListener(event -> chooseBackground(context, (Backdrop) backgroundBox.getSelectedItem()));
         backgroundRow.add(backgroundBox);
         choices.add(lineStart(backgroundRow));
+
+        // The text size only scales the open windows again, so it can change during a game too
+        choices.add(Box.createVerticalStrut(16));
+        JPanel textSizeRow = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
+        textSizeRow.add(new JLabel(Texts.get("look.textSize")));
+        textSizeRow.add(Box.createHorizontalStrut(10));
+        JComboBox<TextSize> textSizeBox = new JComboBox<>(TextSize.values());
+        textSizeBox.setSelectedItem(TextSize.current());
+        textSizeBox.addActionListener(event -> chooseTextSize(context, (TextSize) textSizeBox.getSelectedItem()));
+        textSizeRow.add(textSizeBox);
+        choices.add(lineStart(textSizeRow));
+        choices.add(lineStart(new JLabel(Texts.get("look.textSizeNote"))));
         add(choices, BorderLayout.NORTH);
+    }
+
+    /**
+     * Saves the chosen text size, uses it and scales every open window again with it,
+     * so the bigger or smaller text shows right away, also in the settings window itself.
+     */
+    static void chooseTextSize(SettingsContext context, TextSize size) {
+        context.getSettings().set(TextSize.SETTING, size.getCode());
+        TextSize.setCurrent(size);
+        UiScale.rescaleOpenWindows();
     }
 
     /**
@@ -87,6 +109,8 @@ public class LookSettingsSection extends JPanel {
      */
     public static void applySaved(AppSettings settings) {
         Backdrop.setCurrent(Backdrop.saved(settings));
+        // The main window reads the text size when it scales its screens for the first time
+        TextSize.setCurrent(TextSize.saved(settings));
         // The light look is the look the game already starts with, so only the dark look changes anything
         if (Look.isDarkSaved(settings)) {
             Look.useDark(true);
