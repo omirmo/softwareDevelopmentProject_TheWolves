@@ -9,6 +9,7 @@ import Model.SquareType;
 
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -43,8 +44,6 @@ import java.util.function.Consumer;
  * That way the whole board always fits and grows or shrinks with the window.
  */
 public class BoardPanel extends JPanel {
-
-    private static final Color LINE_COLOR = new Color(120, 130, 140);
 
     // Remembers where a piece was drawn, so a mouse click can be matched to a piece
     private static class PieceOnScreen {
@@ -93,6 +92,11 @@ public class BoardPanel extends JPanel {
     private List<GamePiece> highlightedPieces = List.of();
     private final List<PieceOnScreen> piecesOnScreen = new ArrayList<>();
     private Consumer<GamePiece> pieceClickListener;
+    // Where every piece stood after the last showBoard, so the next one can see what moved
+    private Map<GamePiece, Integer> lastPicture = Map.of();
+    // The pieces that walk square by square on the screen right now
+    private final List<PieceWalk> walks = new ArrayList<>();
+    private final Timer walkTimer = new Timer(PieceWalk.FRAME_MILLIS, event -> nextWalkFrame());
 
     // These two are set at the start of every paint
     private int cellSize;
@@ -100,7 +104,8 @@ public class BoardPanel extends JPanel {
 
     public BoardPanel() {
         setPreferredSize(new Dimension(600, 600));
-        setBackground(Color.WHITE);
+        // White in the light look and dark grey in the dark look, see Look
+        setBackground(Look.colors().getBoardBackground());
         addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent event) {
@@ -116,12 +121,56 @@ public class BoardPanel extends JPanel {
      */
     
     public void showBoard(Board boardToShow, List<Player> playersToShow) {
-        if (boardToShow != board) {
+        boolean newBoard = boardToShow != board;
+        if (newBoard) {
             layout = new BoardLayout(boardToShow.getRingCount());
         }
         this.board = boardToShow;
         this.players = List.copyOf(playersToShow);
+        startWalks(newBoard);
         repaint();
+    }
+
+    // Compares the new places of the pieces with the last ones. A piece that moved along its route
+    // walks there square by square. The screen refreshes often without any change, that never stops
+    // a walk. A new change ends the older walks at once, because the new places are the true ones.
+    private void startWalks(boolean newBoard) {
+        Map<GamePiece, Integer> picture = BoardChanges.picture(players);
+        if (newBoard) {
+            walks.clear();
+        } else if (BoardChanges.anyChange(lastPicture, picture)) {
+            walks.clear();
+            if (BoardOptions.isAnimations()) {
+                for (BoardChanges.Walk walk : BoardChanges.walksBetween(lastPicture, picture)) {
+                    walks.add(new PieceWalk(walk.piece, walk.from, walk.to));
+                }
+            }
+        }
+        lastPicture = picture;
+        if (walks.isEmpty()) {
+            walkTimer.stop();
+        } else if (!walkTimer.isRunning()) {
+            walkTimer.start();
+        }
+    }
+
+    // One frame of every walk. A piece that arrived stops walking and stands on its real square.
+    private void nextWalkFrame() {
+        walks.removeIf(walk -> !walk.nextFrame());
+        if (walks.isEmpty()) {
+            walkTimer.stop();
+        }
+        repaint();
+    }
+
+    // The walk of a piece, or null when the piece does not walk now
+    private PieceWalk walkOf(GamePiece piece) {
+        for (PieceWalk walk : walks) {
+            if (walk.getPiece() == piece) {
+                return walk;
+            }
+        }
+        return null;
     }
 
     /**
@@ -195,8 +244,8 @@ public class BoardPanel extends JPanel {
             Point corner = layout.getCastleCorner(color);
             pen.setColor(ColorPalette.colorFor(color));
             pen.fillRect(cellX(corner.x), cellY(corner.y), 6 * cellSize, 6 * cellSize);
-            // The white inner square where the four pieces wait
-            pen.setColor(Color.WHITE);
+            // The inner square where the four pieces wait, white in the light look
+            pen.setColor(Look.colors().getSquare());
             pen.fillRect(cellX(corner.x + 1), cellY(corner.y + 1), 4 * cellSize, 4 * cellSize);
         }
     }
@@ -220,7 +269,7 @@ public class BoardPanel extends JPanel {
             fillCell(pen, cell, ColorPalette.lightColorFor(square.getQuestionDifficulty()));
             drawTextInCell(pen, cell, "?", ColorPalette.darkColorFor(square.getQuestionDifficulty()));
         } else {
-            fillCell(pen, cell, Color.WHITE);
+            fillCell(pen, cell, Look.colors().getSquare());
         }
         if (square.getType() == SquareType.SAFE) {
             drawStar(pen, cell);
@@ -326,7 +375,13 @@ public class BoardPanel extends JPanel {
         if (piece.isFinished()) {
             return layout.getFinishSpot(piece.getOwnerColor());
         }
-        Square square = board.getSquareOnRoute(piece.getOwnerColor(), piece.getRoutePosition());
+        // A walking piece is shown on the square it has reached so far
+        int routePosition = piece.getRoutePosition();
+        PieceWalk walk = walkOf(piece);
+        if (walk != null) {
+            routePosition = walk.currentPosition();
+        }
+        Square square = board.getSquareOnRoute(piece.getOwnerColor(), routePosition);
         Point cell;
         if (square.isOnHomePath()) {
             cell = layout.getHomePathCell(piece.getOwnerColor(), square.getIndexInPath());
@@ -371,7 +426,7 @@ public class BoardPanel extends JPanel {
     private void fillCell(Graphics2D pen, Point cell, Color fillColor) {
         pen.setColor(fillColor);
         pen.fillRect(cellX(cell.x), cellY(cell.y), cellSize, cellSize);
-        pen.setColor(LINE_COLOR);
+        pen.setColor(Look.colors().getLine());
         pen.setStroke(new BasicStroke(1));
         pen.drawRect(cellX(cell.x), cellY(cell.y), cellSize, cellSize);
     }
@@ -388,7 +443,7 @@ public class BoardPanel extends JPanel {
             double angle = Math.PI / 5 * corner - Math.PI / 2;
             star.addPoint((int) (middleX + radius * Math.cos(angle)), (int) (middleY + radius * Math.sin(angle)));
         }
-        pen.setColor(Color.DARK_GRAY);
+        pen.setColor(Look.colors().getSymbol());
         pen.setStroke(new BasicStroke(1.5f));
         pen.drawPolygon(star);
     }
