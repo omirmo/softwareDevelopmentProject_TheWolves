@@ -1,12 +1,16 @@
 package View;
 
 import Model.AppSettings;
+import Model.Language;
 import Model.PlayerColor;
+import Model.Texts;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.swing.Box;
 import javax.swing.JCheckBox;
+import javax.swing.JPanel;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Container;
@@ -169,6 +173,32 @@ public class ColorblindTest {
         @Override
         public void rebuildScreens() {
             throw new IllegalStateException("The board tab never makes the screens again.");
+        }
+    }
+
+    // CB10. In Hebrew every choice of the Board tab starts on the right, like the rest of the window
+    @Test
+    void boardTabStartsOnTheRightInHebrew() {
+        Texts.setLanguage(Language.HEBREW);
+        try {
+            AppSettings settings = new AppSettings(new File(testFolder, AppSettings.FILE_NAME));
+            assertLinesEndOnTheRight(new BoardSettingsSection(new FakeContext(settings)));
+        } finally {
+            Texts.setLanguage(Language.ENGLISH);
+        }
+    }
+
+    // Lays the tab out like the window does and checks that every line of its column ends at the
+    // right edge, the place where a line starts in Hebrew and Arabic
+    private static void assertLinesEndOnTheRight(JPanel tab) {
+        tab.setSize(500, 400);
+        tab.doLayout();
+        Container column = (Container) tab.getComponent(0);
+        column.doLayout();
+        for (Component line : column.getComponents()) {
+            if (!(line instanceof Box.Filler)) {
+                assertEquals(column.getWidth(), line.getX() + line.getWidth());
+            }
         }
     }
 }
