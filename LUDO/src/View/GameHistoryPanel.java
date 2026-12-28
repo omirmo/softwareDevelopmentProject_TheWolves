@@ -40,7 +40,7 @@ import java.util.Locale;
  * around, see FR HIST 4.
  * A second tab shows the statistics of the saved games, the games and wins of every nickname,
  * its share of wins and its best place, and above them the number of games, the average game
- * time and the games of every level.
+ * time and the games of every level. Its columns sort the same way, by a click on their title.
  */
 public class GameHistoryPanel extends JPanel {
 
@@ -84,6 +84,9 @@ public class GameHistoryPanel extends JPanel {
         }
     };
     private final JTable statsTable = new JTable(statsModel);
+    // Shows the statistics, or the message for an empty history in their place
+    private final CardLayout statsLayout = new CardLayout();
+    private final JPanel statsMiddle = new JPanel(statsLayout);
     private final JLabel overallLabel = new JLabel(" ");
     private final JLabel levelsLabel = new JLabel(" ");
 
@@ -173,10 +176,15 @@ public class GameHistoryPanel extends JPanel {
         for (int column = 1; column < statsModel.getColumnCount(); column++) {
             statsTable.getColumnModel().getColumn(column).setCellRenderer(column == 3 ? percent : middleNumber);
         }
+        statsTable.setRowSorter(createStatsSorter());
+        JLabel emptyLabel = new JLabel(Texts.get("stats.empty"), JLabel.CENTER);
+        emptyLabel.setFont(emptyLabel.getFont().deriveFont(18f));
         JPanel tab = new JPanel(new BorderLayout());
         tab.add(numbers, BorderLayout.NORTH);
         tab.add(new JScrollPane(statsTable), BorderLayout.CENTER);
-        return tab;
+        statsMiddle.add(tab, TABLE_CARD);
+        statsMiddle.add(emptyLabel, EMPTY_CARD);
+        return statsMiddle;
     }
 
     /**
@@ -198,6 +206,15 @@ public class GameHistoryPanel extends JPanel {
             levels.append(Texts.get("stats.levelGames", level.getDisplayName(), stats.getGamesOn(level)));
         }
         levelsLabel.setText(levels.toString());
+        statsLayout.show(statsMiddle, stats.getGameCount() == 0 ? EMPTY_CARD : TABLE_CARD);
+    }
+
+    // A click on a column title sorts the statistics by it, and a second click turns the order around.
+    // The numbers sort as numbers by their column class, and the nicknames without caring about capital letters.
+    private TableRowSorter<DefaultTableModel> createStatsSorter() {
+        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(statsModel);
+        sorter.setComparator(0, String.CASE_INSENSITIVE_ORDER);
+        return sorter;
     }
 
     // The titles of the columns of the statistics in the chosen language

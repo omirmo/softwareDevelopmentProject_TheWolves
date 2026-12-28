@@ -14,6 +14,7 @@ import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Rectangle;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -64,6 +65,24 @@ public class StatisticsTabTest {
             }
         }
         return found;
+    }
+
+    // A new screen in this language with these games
+    private void showScreen(Language language, List<GameRecord> games) {
+        Texts.setLanguage(language);
+        panel = new GameHistoryPanel();
+        panel.showGames(games, 0);
+        panel.showStatistics(GameStats.of(games));
+    }
+
+    // The label of the statistics tab that has exactly this text
+    private JLabel labelWithText(String text) {
+        for (JLabel label : statsLabels()) {
+            if (text.equals(label.getText())) {
+                return label;
+            }
+        }
+        return null;
     }
 
     private JTabbedPane tabs() {
@@ -138,5 +157,79 @@ public class StatisticsTabTest {
         panel.showStatistics(GameStats.of(oneGame));
 
         assertEquals(2, statsTable().getRowCount());
+    }
+
+    // ST33. A click on the Wins title sorts the fewest wins first
+    @Test
+    void winsColumnSorts() {
+        statsTable().getRowSorter().toggleSortOrder(2);
+
+        assertEquals(1, statsTable().getValueAt(0, 2));
+    }
+
+    // ST34. The players sort without caring about capital letters, so adam comes before Zed
+    @Test
+    void playersSortWithoutCapitalLetters() {
+        showScreen(Language.ENGLISH, List.of(
+                new GameRecord(1, DifficultyLevel.EASY, END_TIME, List.of("Zed", "adam"), "00:10:00")));
+        statsTable().getRowSorter().toggleSortOrder(0);
+
+        assertEquals("adam", statsTable().getValueAt(0, 0));
+    }
+
+    // ST35. The share of wins sorts as a number, so 100 comes after 67 and not before it like text
+    @Test
+    void winRateSortsAsNumber() {
+        showScreen(Language.ENGLISH, List.of(
+                new GameRecord(1, DifficultyLevel.EASY, END_TIME, List.of("Zohar", "Noa"), "00:10:00"),
+                new GameRecord(2, DifficultyLevel.EASY, END_TIME, List.of("Dana", "Omer"), "00:10:00"),
+                new GameRecord(3, DifficultyLevel.EASY, END_TIME, List.of("Dana", "Omer"), "00:10:00"),
+                new GameRecord(4, DifficultyLevel.EASY, END_TIME, List.of("Omer", "Dana"), "00:10:00")));
+        statsTable().getRowSorter().toggleSortOrder(3);
+
+        assertEquals(100, statsTable().getValueAt(3, 3));
+    }
+
+    // ST36. With no saved games the tab shows the message that there are no statistics yet
+    @Test
+    void noGamesShowTheMessage() {
+        showScreen(Language.ENGLISH, List.of());
+
+        assertEquals(true, labelWithText(Texts.get("stats.empty")).isVisible());
+    }
+
+    // ST37. With saved games the message is hidden and the table is shown
+    @Test
+    void gamesHideTheMessage() {
+        assertEquals(false, labelWithText(Texts.get("stats.empty")).isVisible());
+    }
+
+    // ST38. The titles of the statistics columns are in Hebrew, here Wins
+    @Test
+    void columnTitlesAreInHebrew() {
+        showScreen(Language.HEBREW, fourGames);
+
+        assertEquals("\u05e0\u05d9\u05e6\u05d7\u05d5\u05e0\u05d5\u05ea", statsTable().getColumnName(2));
+    }
+
+    // ST39. In Hebrew the column of the players stands on the right side of the table
+    @Test
+    void playersColumnIsOnTheRightInHebrew() {
+        showScreen(Language.HEBREW, fourGames);
+        TextDirection.applyTo(panel);
+        JTable table = statsTable();
+        table.setSize(500, 200);
+        table.doLayout();
+        Rectangle playerCell = table.getCellRect(0, 0, true);
+
+        assertEquals(table.getWidth(), playerCell.x + playerCell.width);
+    }
+
+    // ST40. The statistics tab is called by its Arabic name in Arabic
+    @Test
+    void tabTitleIsInArabic() {
+        showScreen(Language.ARABIC, fourGames);
+
+        assertEquals("\u0627\u0644\u0625\u062d\u0635\u0627\u0626\u064a\u0627\u062a", tabs().getTitleAt(1));
     }
 }
