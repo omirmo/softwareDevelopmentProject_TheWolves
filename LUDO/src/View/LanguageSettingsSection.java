@@ -4,12 +4,10 @@ import Model.AppSettings;
 import Model.Language;
 import Model.Texts;
 
-import javax.swing.BorderFactory;
 import javax.swing.JComboBox;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
 import java.awt.BorderLayout;
-import java.awt.FlowLayout;
+import java.awt.Dimension;
 
 /**
  * One tab of the settings window, with the choice of the language of the screens.
@@ -29,19 +27,17 @@ public class LanguageSettingsSection extends JPanel {
 
     public LanguageSettingsSection(SettingsContext context) {
         super(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        setBorder(new Padding(8, 0, 8, 0));
 
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEADING, 8, 0));
-        row.add(new JLabel(Texts.get("settings.language.label")));
+        SettingsColumn column = new SettingsColumn();
         // The language of the screens right now is the one chosen in the list
         languageChoice.setSelectedItem(Texts.getLanguage());
-        row.add(languageChoice);
-        add(row, BorderLayout.NORTH);
-
+        languageChoice.setPreferredSize(new Dimension(170, 38));
+        column.addChoice(SettingsColumn.newName(Texts.get("settings.language.label")), languageChoice);
+        column.addSpace(6);
         // During a game the list is off and the note says why, otherwise the note tells what a choice does
-        JLabel note = new JLabel(Texts.get(context.isGameRunning() ? "settings.duringGame" : "settings.language.note"));
-        note.setVerticalAlignment(JLabel.TOP);
-        add(note, BorderLayout.CENTER);
+        column.addNote(Texts.get(context.isGameRunning() ? "settings.duringGame" : "settings.language.note"));
+        add(column, BorderLayout.NORTH);
         languageChoice.setEnabled(!context.isGameRunning());
         // The listener comes after the first choice above, so opening the tab changes nothing
         languageChoice.addActionListener(event -> chooseLanguage(context, (Language) languageChoice.getSelectedItem()));

@@ -3,17 +3,10 @@ package View;
 import Model.AppSettings;
 import Model.Texts;
 
-import javax.swing.BorderFactory;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
-import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
-import javax.swing.JComponent;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
 import java.awt.BorderLayout;
-import java.awt.Component;
-import java.awt.FlowLayout;
+import java.awt.Dimension;
 import java.awt.Window;
 
 /**
@@ -27,38 +20,33 @@ public class LookSettingsSection extends JPanel {
 
     public LookSettingsSection(SettingsContext context) {
         super(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
-        JPanel choices = new JPanel();
-        choices.setLayout(new BoxLayout(choices, BoxLayout.Y_AXIS));
+        setBorder(new Padding(8, 0, 8, 0));
+        SettingsColumn choices = new SettingsColumn();
 
         // The look changes the colors of the open screens at once, so it can change during a game too
-        JCheckBox darkBox = new JCheckBox(Texts.get("look.darkMode"), Look.isDark());
-        darkBox.addActionListener(event -> chooseDark(context, darkBox.isSelected()));
-        choices.add(lineStart(darkBox));
-        choices.add(lineStart(new JLabel(Texts.get("look.darkModeNote"))));
+        SwitchRow darkRow = new SwitchRow(Texts.get("look.darkMode"), Look.isDark());
+        darkRow.addActionListener(event -> chooseDark(context, darkRow.isSelected()));
+        choices.addLine(darkRow);
+        choices.addSpace(2);
+        choices.addNote(Texts.get("look.darkModeNote"));
+        choices.addSeparator();
 
         // The background only repaints the screens, so it can change during a game too
-        choices.add(Box.createVerticalStrut(16));
-        JPanel backgroundRow = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
-        backgroundRow.add(new JLabel(Texts.get("look.background")));
-        backgroundRow.add(Box.createHorizontalStrut(10));
         JComboBox<Backdrop> backgroundBox = new JComboBox<>(Backdrop.values());
         backgroundBox.setSelectedItem(Backdrop.current());
+        backgroundBox.setPreferredSize(new Dimension(190, 38));
         backgroundBox.addActionListener(event -> chooseBackground(context, (Backdrop) backgroundBox.getSelectedItem()));
-        backgroundRow.add(backgroundBox);
-        choices.add(lineStart(backgroundRow));
+        choices.addChoice(SettingsColumn.newName(Texts.get("look.background")), backgroundBox);
+        choices.addSeparator();
 
         // The text size only scales the open windows again, so it can change during a game too
-        choices.add(Box.createVerticalStrut(16));
-        JPanel textSizeRow = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
-        textSizeRow.add(new JLabel(Texts.get("look.textSize")));
-        textSizeRow.add(Box.createHorizontalStrut(10));
         JComboBox<TextSize> textSizeBox = new JComboBox<>(TextSize.values());
         textSizeBox.setSelectedItem(TextSize.current());
+        textSizeBox.setPreferredSize(new Dimension(190, 38));
         textSizeBox.addActionListener(event -> chooseTextSize(context, (TextSize) textSizeBox.getSelectedItem()));
-        textSizeRow.add(textSizeBox);
-        choices.add(lineStart(textSizeRow));
-        choices.add(lineStart(new JLabel(Texts.get("look.textSizeNote"))));
+        choices.addChoice(SettingsColumn.newName(Texts.get("look.textSize")), textSizeBox);
+        choices.addSpace(2);
+        choices.addNote(Texts.get("look.textSizeNote"));
         add(choices, BorderLayout.NORTH);
     }
 
@@ -81,13 +69,6 @@ public class LookSettingsSection extends JPanel {
         for (Window window : Window.getWindows()) {
             window.repaint();
         }
-    }
-
-    // BoxLayout lines components up by their alignment value, so every row gets the same one.
-    // In Hebrew and Arabic a line starts on the right, so the rows stand on the right side there
-    private static Component lineStart(JComponent component) {
-        component.setAlignmentX(Texts.isRightToLeft() ? Component.RIGHT_ALIGNMENT : Component.LEFT_ALIGNMENT);
-        return component;
     }
 
     /**

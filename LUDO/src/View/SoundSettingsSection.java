@@ -3,16 +3,11 @@ package View;
 import Model.AppSettings;
 import Model.Texts;
 
-import javax.swing.BorderFactory;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
-import javax.swing.JCheckBox;
-import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JSlider;
 import java.awt.BorderLayout;
-import java.awt.Component;
+import java.awt.Dimension;
 
 /**
  * One tab of the settings window, with the choices about the sounds and the music.
@@ -29,9 +24,9 @@ public class SoundSettingsSection extends JPanel {
     private final SettingsContext context;
     // The choices shown in the tab. Every change is saved and made the choices of the game.
     private final SoundChoices choices;
-    private final JCheckBox muteAllBox = new JCheckBox(Texts.get("sound.muteAll"));
-    private final JCheckBox musicBox = new JCheckBox(Texts.get("sound.music"));
-    private final JCheckBox effectsBox = new JCheckBox(Texts.get("sound.effects"));
+    private final SwitchRow muteAllBox = new SwitchRow(Texts.get("sound.muteAll"), false);
+    private final SwitchRow musicBox = new SwitchRow(Texts.get("sound.music"), false);
+    private final SwitchRow effectsBox = new SwitchRow(Texts.get("sound.effects"), false);
     private final JSlider musicSlider = createVolumeSlider();
     private final JSlider effectsSlider = createVolumeSlider();
     private final JLabel musicVolumeLabel = new JLabel(Texts.get("sound.musicVolume"));
@@ -41,7 +36,7 @@ public class SoundSettingsSection extends JPanel {
         super(new BorderLayout(10, 10));
         this.context = context;
         this.choices = SoundChoices.load(context.getSettings());
-        setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
+        setBorder(new Padding(8, 0, 8, 0));
 
         muteAllBox.setSelected(choices.isMuteAll());
         musicBox.setSelected(choices.isMusicOn());
@@ -77,35 +72,27 @@ public class SoundSettingsSection extends JPanel {
             }
         });
 
-        JPanel column = new JPanel();
-        column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
-        column.add(leading(muteAllBox));
-        column.add(Box.createVerticalStrut(10));
-        column.add(leading(musicBox));
-        column.add(leading(musicVolumeLabel));
-        column.add(leading(musicSlider));
-        column.add(Box.createVerticalStrut(10));
-        column.add(leading(effectsBox));
-        column.add(leading(effectsVolumeLabel));
-        column.add(leading(effectsSlider));
-        add(column, BorderLayout.NORTH);
+        SettingsColumn column = new SettingsColumn();
+        column.addLine(muteAllBox);
+        column.addSeparator();
+        column.addLine(musicBox);
+        column.addSpace(8);
+        column.addChoice(musicVolumeLabel, musicSlider);
+        column.addSeparator();
+        column.addLine(effectsBox);
+        column.addSpace(8);
+        column.addChoice(effectsVolumeLabel, effectsSlider);
         // The music and the sounds are free to use, the tab says where they come from
-        add(new JLabel(Texts.get("sound.credits")), BorderLayout.SOUTH);
+        column.addSeparator();
+        column.addNote(Texts.get("sound.credits"));
+        add(column, BorderLayout.NORTH);
         showWhatCounts();
     }
 
     private static JSlider createVolumeSlider() {
         JSlider slider = new JSlider(0, SoundPlayer.MAX_VOLUME);
-        slider.setMajorTickSpacing(25);
-        slider.setPaintTicks(true);
+        slider.setPreferredSize(new Dimension(300, 26));
         return slider;
-    }
-
-    // BoxLayout lines components up by their alignment value, so every item gets the same one.
-    // In Hebrew and Arabic a line starts on the right, so the items stand on the right side there
-    private static Component leading(JComponent component) {
-        component.setAlignmentX(Texts.isRightToLeft() ? Component.RIGHT_ALIGNMENT : Component.LEFT_ALIGNMENT);
-        return component;
     }
 
     // Saves the choices, makes them count right away and greys out what Mute all overrides
