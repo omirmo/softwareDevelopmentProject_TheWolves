@@ -3,10 +3,12 @@ package View;
 import Model.AppSettings;
 import Model.Texts;
 
+import javax.swing.ButtonGroup;
 import javax.swing.JComboBox;
 import javax.swing.JPanel;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
+import java.awt.GridLayout;
 import java.awt.Window;
 
 /**
@@ -32,11 +34,9 @@ public class LookSettingsSection extends JPanel {
         choices.addSeparator();
 
         // The background only repaints the screens, so it can change during a game too
-        JComboBox<Backdrop> backgroundBox = new JComboBox<>(Backdrop.values());
-        backgroundBox.setSelectedItem(Backdrop.current());
-        backgroundBox.setPreferredSize(new Dimension(190, 38));
-        backgroundBox.addActionListener(event -> chooseBackground(context, (Backdrop) backgroundBox.getSelectedItem()));
-        choices.addChoice(SettingsColumn.newName(Texts.get("look.background")), backgroundBox);
+        choices.addLine(SettingsColumn.newName(Texts.get("look.background")));
+        choices.addSpace(8);
+        choices.addLine(createBackgroundCards(context));
         choices.addSeparator();
 
         // The text size only scales the open windows again, so it can change during a game too
@@ -48,6 +48,20 @@ public class LookSettingsSection extends JPanel {
         choices.addSpace(2);
         choices.addNote(Texts.get("look.textSizeNote"));
         add(choices, BorderLayout.NORTH);
+    }
+
+    // All the backgrounds with their pictures, three in a row, and only one of them is chosen
+    private static JPanel createBackgroundCards(SettingsContext context) {
+        JPanel cards = new JPanel(new GridLayout(0, 3, 10, 10));
+        ButtonGroup group = new ButtonGroup();
+        for (Backdrop backdrop : Backdrop.values()) {
+            BackdropCard card = new BackdropCard(backdrop);
+            card.setSelected(backdrop == Backdrop.current());
+            card.addActionListener(event -> chooseBackground(context, backdrop));
+            group.add(card);
+            cards.add(card);
+        }
+        return cards;
     }
 
     /**
