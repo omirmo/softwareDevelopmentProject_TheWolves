@@ -2,6 +2,7 @@ package View;
 
 import Model.AppSettings;
 
+import javax.swing.UIDefaults;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
 import javax.swing.plaf.ColorUIResource;
@@ -137,9 +138,21 @@ public final class Look {
             UIManager.put("swing.boldMetal", Boolean.FALSE);
             MetalLookAndFeel.setCurrentTheme(darkLook ? new DarkTheme() : new LightTheme());
             UIManager.setLookAndFeel(new MetalLookAndFeel());
+            useOurDrawings(UIManager.getLookAndFeelDefaults());
         } catch (UnsupportedLookAndFeelException noSuchLook) {
             // The buttons keep the look they have, only the board and the colors change
         }
+    }
+
+    // Tells Swing which of our classes draw its buttons and which icons the popups show
+    private static void useOurDrawings(UIDefaults defaults) {
+        // Inside a runnable JAR our classes come from their own loader, so Swing must be told which one
+        defaults.put("ClassLoader", Look.class.getClassLoader());
+        defaults.put("ButtonUI", ButtonLook.class.getName());
+        defaults.put("OptionPane.questionIcon", new LineIcon(LineIcon.Sign.QUESTION, 34, Shade.ACCENT_TEXT.get()));
+        defaults.put("OptionPane.informationIcon", new LineIcon(LineIcon.Sign.INFORMATION, 34, Shade.ACCENT_TEXT.get()));
+        defaults.put("OptionPane.warningIcon", new LineIcon(LineIcon.Sign.WARNING, 34, Shade.GOLD.get()));
+        defaults.put("OptionPane.errorIcon", new LineIcon(LineIcon.Sign.WARNING, 34, Shade.DANGER.get()));
     }
 
     /**
