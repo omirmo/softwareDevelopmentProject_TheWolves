@@ -2,6 +2,7 @@ package View;
 
 import Model.AppSettings;
 
+import javax.swing.SwingUtilities;
 import javax.swing.UIDefaults;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
@@ -13,6 +14,7 @@ import javax.swing.plaf.metal.MetalLookAndFeel;
 import javax.swing.text.StyleContext;
 import java.awt.Color;
 import java.awt.Font;
+import java.awt.Window;
 
 /**
  * The light and the dark look of the game, see the Look tab of the settings window.
@@ -130,7 +132,7 @@ public final class Look {
 
     /**
      * Turns the dark look on or off for every window made from now on. Windows that are already
-     * open keep their look, so the settings window makes the screens again right after it.
+     * open change with refreshOpenWindows, see choose.
      */
     public static void useDark(boolean darkLook) {
         setDarkColors(darkLook);
@@ -142,6 +144,19 @@ public final class Look {
             useOurDrawings(UIManager.getLookAndFeelDefaults());
         } catch (UnsupportedLookAndFeelException noSuchLook) {
             // The buttons keep the look they have, only the board and the colors change
+        }
+    }
+
+    /**
+     * Saves the look the player chose, uses it and changes every open window to it at once.
+     * The screens are not made again, so a running game just goes on in the new colors.
+     */
+    public static void choose(AppSettings settings, boolean darkLook) {
+        settings.setBoolean(DARK_SETTING, darkLook);
+        useDark(darkLook);
+        for (Window window : Window.getWindows()) {
+            SwingUtilities.updateComponentTreeUI(window);
+            window.repaint();
         }
     }
 

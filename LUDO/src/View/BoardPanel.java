@@ -120,8 +120,6 @@ public class BoardPanel extends JPanel {
 
     public BoardPanel() {
         setPreferredSize(new Dimension(600, 600));
-        // White in the light look and dark grey in the dark look, see Look
-        setBackground(Look.colors().getBoardBackground());
         // One listener hears the clicks, and the moves of the mouse for the landing preview
         MouseAdapter mouse = new MouseAdapter() {
             @Override
@@ -145,6 +143,12 @@ public class BoardPanel extends JPanel {
         };
         addMouseListener(mouse);
         addMouseMotionListener(mouse);
+    }
+
+    // The area around the board has the color of the look that is used now, see Look
+    @Override
+    public Color getBackground() {
+        return Look.colors().getBoardBackground();
     }
 
     /**

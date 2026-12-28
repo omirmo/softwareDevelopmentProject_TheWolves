@@ -128,16 +128,18 @@ public class LookTest {
         assertFalse(Look.isDarkSaved(new AppSettings(new File(testFolder, "settings.properties"))));
     }
 
-    // LK09. Choosing dark in the Look tab saves it and makes the screens again
+    // LK09. Choosing dark in the Look tab saves it and uses it at once, without making the screens again,
+    // so a running game goes on
     @Test
-    void choosingDarkSavesAndRebuilds() {
+    void choosingDarkSavesAndIsUsedAtOnce() {
         AppSettings settings = new AppSettings(new File(testFolder, "settings.properties"));
         FakeSettingsContext context = new FakeSettingsContext(settings);
 
         LookSettingsSection.chooseDark(context, true);
 
         assertTrue(Look.isDarkSaved(new AppSettings(new File(testFolder, "settings.properties"))));
-        assertEquals(1, context.rebuildCount);
+        assertTrue(Look.isDark());
+        assertEquals(0, context.rebuildCount);
     }
 
     // LK10. The dark theme of Metal fills text fields with a dark blue and writes in a light color
