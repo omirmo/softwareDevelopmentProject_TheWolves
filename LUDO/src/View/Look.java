@@ -5,6 +5,7 @@ import Model.AppSettings;
 import javax.swing.UIDefaults;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
+import javax.swing.plaf.BorderUIResource;
 import javax.swing.plaf.ColorUIResource;
 import javax.swing.plaf.FontUIResource;
 import javax.swing.plaf.metal.DefaultMetalTheme;
@@ -149,6 +150,24 @@ public final class Look {
         // Inside a runnable JAR our classes come from their own loader, so Swing must be told which one
         defaults.put("ClassLoader", Look.class.getClassLoader());
         defaults.put("ButtonUI", ButtonLook.class.getName());
+        defaults.put("TextFieldUI", FieldLook.class.getName());
+        defaults.put("PasswordFieldUI", FieldLook.ForPasswords.class.getName());
+        defaults.put("ComboBoxUI", ListLook.class.getName());
+        defaults.put("TabbedPaneUI", TabsLook.class.getName());
+        defaults.put("ScrollBarUI", BarLook.class.getName());
+        defaults.put("SliderUI", BarLook.ForSliders.class.getName());
+        defaults.put("CheckBox.icon", new SwitchIcon(false));
+        defaults.put("RadioButton.icon", new SwitchIcon(true));
+        // Text areas read better in the font of the labels than in the typewriter font of Java
+        defaults.put("TextArea.font", new FontUIResource(font(Font.PLAIN, 13)));
+        // Tables and scroll areas stand on the cards without old frames, with quiet lines between the rows
+        defaults.put("ScrollPane.border", new BorderUIResource(new Padding(0, 0, 0, 0)));
+        defaults.put("Table.scrollPaneBorder", new BorderUIResource(new Padding(0, 0, 0, 0)));
+        defaults.put("Table.gridColor", new ColorUIResource(Shade.CARD_BORDER.get()));
+        defaults.put("TableHeader.background", new ColorUIResource(Shade.FIELD.get()));
+        defaults.put("TableHeader.foreground", new ColorUIResource(Shade.MUTED.get()));
+        defaults.put("ComboBox.selectionBackground", new ColorUIResource(Shade.CHOSEN_ROW.get()));
+        defaults.put("ToolTip.background", new ColorUIResource(Shade.FIELD.get()));
         defaults.put("OptionPane.questionIcon", new LineIcon(LineIcon.Sign.QUESTION, 34, Shade.ACCENT_TEXT.get()));
         defaults.put("OptionPane.informationIcon", new LineIcon(LineIcon.Sign.INFORMATION, 34, Shade.ACCENT_TEXT.get()));
         defaults.put("OptionPane.warningIcon", new LineIcon(LineIcon.Sign.WARNING, 34, Shade.GOLD.get()));

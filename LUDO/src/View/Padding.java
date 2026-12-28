@@ -1,6 +1,9 @@
 package View;
 
+import javax.swing.JComponent;
 import javax.swing.border.AbstractBorder;
+import javax.swing.plaf.BorderUIResource;
+import javax.swing.plaf.UIResource;
 import java.awt.Component;
 import java.awt.Insets;
 
@@ -22,6 +25,16 @@ public class Padding extends AbstractBorder {
         this.left = left;
         this.bottom = bottom;
         this.right = right;
+    }
+
+    /**
+     * Gives a component this space, unless its screen already chose a border of its own.
+     * The look calls it again after every change between light and dark.
+     */
+    static void useUnlessChosen(JComponent component, int up, int side, int down, int end) {
+        if (component.getBorder() == null || component.getBorder() instanceof UIResource) {
+            component.setBorder(new BorderUIResource(new Padding(up, side, down, end)));
+        }
     }
 
     @Override

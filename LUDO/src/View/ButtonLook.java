@@ -93,7 +93,7 @@ public class ButtonLook extends BasicButtonUI {
         super.installDefaults(button);
         button.setOpaque(false);
         button.setRolloverEnabled(true);
-        button.setBorder(new Padding(8, 18, 8, 18));
+        Padding.useUnlessChosen(button, 8, 18, 8, 18);
         button.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
     }
 
