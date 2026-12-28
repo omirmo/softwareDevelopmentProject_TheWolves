@@ -3,15 +3,8 @@ package View;
 import Model.AppSettings;
 import Model.Texts;
 
-import javax.swing.BorderFactory;
-import javax.swing.Box;
-import javax.swing.BoxLayout;
-import javax.swing.JCheckBox;
-import javax.swing.JComponent;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
 import java.awt.BorderLayout;
-import java.awt.Component;
 import java.awt.Window;
 
 /**
@@ -26,51 +19,37 @@ public class BoardSettingsSection extends JPanel {
 
     public BoardSettingsSection(SettingsContext context) {
         super(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
-        JPanel choices = new JPanel();
-        choices.setLayout(new BoxLayout(choices, BoxLayout.Y_AXIS));
+        setBorder(new Padding(8, 0, 8, 0));
+        SettingsColumn choices = new SettingsColumn();
 
-        JCheckBox colorblindBox = new JCheckBox(Texts.get("board.colorblind"), BoardOptions.isColorblind());
+        SwitchRow colorblindBox = new SwitchRow(Texts.get("board.colorblind"), BoardOptions.isColorblind());
         colorblindBox.addActionListener(event -> {
             BoardOptions.setColorblind(context.getSettings(), colorblindBox.isSelected());
             repaintAllWindows();
         });
         addChoice(choices, colorblindBox, Texts.get("board.colorblind.help"));
 
-        JCheckBox animationsBox = new JCheckBox(Texts.get("board.animations"), BoardOptions.isAnimations());
+        SwitchRow animationsBox = new SwitchRow(Texts.get("board.animations"), BoardOptions.isAnimations());
         animationsBox.addActionListener(event -> BoardOptions.setAnimations(context.getSettings(), animationsBox.isSelected()));
+        choices.addSeparator();
         addChoice(choices, animationsBox, Texts.get("board.animations.help"));
 
-        JCheckBox marksBox = new JCheckBox(Texts.get("board.marks"), BoardOptions.isMarks());
+        SwitchRow marksBox = new SwitchRow(Texts.get("board.marks"), BoardOptions.isMarks());
         marksBox.addActionListener(event -> {
             BoardOptions.setMarks(context.getSettings(), marksBox.isSelected());
             repaintAllWindows();
         });
+        choices.addSeparator();
         addChoice(choices, marksBox, Texts.get("board.marks.help"));
 
         add(choices, BorderLayout.NORTH);
     }
 
-    // Adds a check box with a short line under it that explains what it does
-    private static void addChoice(JPanel choices, JCheckBox box, String explanation) {
-        choices.add(lineStart(box));
-        JLabel help = new JLabel(explanation);
-        // The explanation moves a little in, so it is clear which box it belongs to.
-        // In Hebrew and Arabic it moves in from the right
-        if (Texts.isRightToLeft()) {
-            help.setBorder(BorderFactory.createEmptyBorder(0, 0, 0, 24));
-        } else {
-            help.setBorder(BorderFactory.createEmptyBorder(0, 24, 0, 0));
-        }
-        choices.add(lineStart(help));
-        choices.add(Box.createVerticalStrut(10));
-    }
-
-    // BoxLayout lines components up by their alignment value, so every item gets the same one.
-    // In Hebrew and Arabic a line starts on the right, so the items stand on the right side there
-    private static Component lineStart(JComponent component) {
-        component.setAlignmentX(Texts.isRightToLeft() ? Component.RIGHT_ALIGNMENT : Component.LEFT_ALIGNMENT);
-        return component;
+    // Adds a switch with a short line under it that explains what it does
+    private static void addChoice(SettingsColumn choices, SwitchRow row, String explanation) {
+        choices.addLine(row);
+        choices.addSpace(2);
+        choices.addNote(explanation);
     }
 
     // The board behind the settings window paints again, so the player sees the change right away

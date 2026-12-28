@@ -1,0 +1,140 @@
+package View;
+
+import Model.DifficultyLevel;
+import Model.PlayerColor;
+import org.junit.jupiter.api.Test;
+
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JScrollPane;
+import javax.swing.JTextField;
+import javax.swing.JToggleButton;
+import java.awt.Component;
+import java.awt.Container;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Unit tests of the game setup screen of our design and of SegmentedChoice, its row of buttons
+ * from which one is chosen.
+ *
+ * No window is opened. Every test method checks one thing only.
+ */
+public class GameSetupDesignTest {
+
+    private static <C extends Component> List<C> partsOf(Container container, Class<C> kind) {
+        List<C> parts = new ArrayList<>();
+        for (Component part : container.getComponents()) {
+            if (kind.isInstance(part)) {
+                parts.add(kind.cast(part));
+            }
+            if (part instanceof Container) {
+                parts.addAll(partsOf((Container) part, kind));
+            }
+        }
+        return parts;
+    }
+
+    private static void choose(Container screen, String text) {
+        for (JToggleButton button : partsOf(screen, JToggleButton.class)) {
+            if (button.getText().equals(text)) {
+                button.doClick();
+            }
+        }
+    }
+
+    // SG01. The first value is chosen at the start, and a click chooses another one
+    @Test
+    void clickChoosesAValue() {
+        SegmentedChoice<Integer> choice = new SegmentedChoice<>(List.of(2, 3, 4));
+        assertEquals(2, choice.getSelected());
+        choose(choice, "4");
+        assertEquals(4, choice.getSelected());
+    }
+
+    // SG02. Only one button is chosen at a time
+    @Test
+    void onlyOneButtonIsChosen() {
+        SegmentedChoice<Integer> choice = new SegmentedChoice<>(List.of(2, 3, 4));
+        choose(choice, "3");
+        choose(choice, "4");
+        assertEquals(1, partsOf(choice, JToggleButton.class).stream().filter(JToggleButton::isSelected).count());
+    }
+
+    // SG03. The listener hears every choice of the player
+    @Test
+    void listenerHearsTheChoice() {
+        SegmentedChoice<Integer> choice = new SegmentedChoice<>(List.of(2, 3, 4));
+        int[] calls = {0};
+        choice.addChoiceListener(() -> calls[0]++);
+        choose(choice, "3");
+        assertEquals(1, calls[0]);
+    }
+
+    // SG04. A choice without values makes no sense
+    @Test
+    void choiceNeedsValues() {
+        assertThrows(IllegalArgumentException.class, () -> new SegmentedChoice<>(List.of()));
+    }
+
+    // SG05. The screen starts with two players on the Easy level, like before
+    @Test
+    void screenStartsWithTwoPlayersOnEasy() {
+        GameSetupPanel setup = new GameSetupPanel();
+        assertEquals(2, setup.getSelectedPlayerCount());
+        assertEquals(DifficultyLevel.EASY, setup.getSelectedDifficultyLevel());
+    }
+
+    // SG06. The chosen level is the level the game gets
+    @Test
+    void chosenLevelIsUsed() {
+        GameSetupPanel setup = new GameSetupPanel();
+        choose(setup, DifficultyLevel.HARD.toString());
+        assertEquals(DifficultyLevel.HARD, setup.getSelectedDifficultyLevel());
+    }
+
+    // SG07. Only the rows of the players who play can be filled in
+    @Test
+    void onlyTheUsedRowsAreOpen() {
+        GameSetupPanel setup = new GameSetupPanel();
+        choose(setup, "3");
+        List<JTextField> fields = partsOf(setup, JTextField.class);
+        assertTrue(fields.get(2).isEnabled());
+        assertFalse(fields.get(3).isEnabled());
+    }
+
+    // SG08. Every color of the list has a dot in this color
+    @Test
+    void colorsHaveADot() {
+        GameSetupPanel setup = new GameSetupPanel();
+        for (JComboBox<?> box : partsOf(setup, JComboBox.class)) {
+            if (box.getItemAt(0) instanceof PlayerColor) {
+                @SuppressWarnings("unchecked")
+                JComboBox<PlayerColor> colors = (JComboBox<PlayerColor>) box;
+                JLabel line = (JLabel) colors.getRenderer().getListCellRendererComponent(
+                        new JList<>(), PlayerColor.BLUE, 0, false, false);
+                assertTrue(line.getIcon() instanceof ColorDot);
+                return;
+            }
+        }
+        throw new AssertionError("The screen has no list of colors.");
+    }
+
+    // SG09. In the smallest window the whole card fits without scrolling
+    @Test
+    void cardFitsInTheSmallestWindow() {
+        GameSetupPanel setup = new GameSetupPanel();
+        JScrollPane scroller = partsOf(setup, JScrollPane.class).get(0);
+        int header = setup.getComponent(0).getPreferredSize().height;
+        // The smallest window is 900 by 600, about 884 by 561 without its frame
+        assertTrue(scroller.getViewport().getView().getPreferredSize().height + header + 18 <= 561,
+                "the card needs " + scroller.getViewport().getView().getPreferredSize());
+        assertTrue(scroller.getViewport().getView().getPreferredSize().width + 40 <= 884);
+    }
+}
