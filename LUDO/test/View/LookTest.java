@@ -73,11 +73,11 @@ public class LookTest {
         return (lighter + 0.05) / (darker + 0.05);
     }
 
-    // LK01. The light look keeps the white board the game always had
+    // LK01. The board of the light look stands on the color of the cards of our design
     @Test
-    void lightLookKeepsWhiteBoard() {
-        assertEquals(Color.WHITE, Look.LIGHT.getSquare());
-        assertEquals(Color.WHITE, Look.LIGHT.getBoardBackground());
+    void lightBoardHasTheColorOfTheCards() {
+        assertEquals(Shade.CARD.get(false), Look.LIGHT.getBoardBackground());
+        assertEquals(Shade.CARD.get(true), Look.DARK.getBoardBackground());
     }
 
     // LK02. The game starts in the light look
@@ -109,10 +109,11 @@ public class LookTest {
         }
     }
 
-    // LK06. The black ring around a piece that may move is easy to see on a dark square
+    // LK06. The ring around a piece that may move is very easy to see on the squares of both looks
     @Test
-    void blackRingShowsOnDarkSquare() {
-        assertTrue(contrast(Color.BLACK, Look.DARK.getSquare()) >= 3);
+    void ringShowsOnTheSquares() {
+        assertTrue(contrast(Look.LIGHT.getRing(), Look.LIGHT.getSquare()) >= 7);
+        assertTrue(contrast(Look.DARK.getRing(), Look.DARK.getSquare()) >= 7);
     }
 
     // LK07. The star of a safe square is easy to see on a dark square
@@ -139,7 +140,7 @@ public class LookTest {
         assertEquals(1, context.rebuildCount);
     }
 
-    // LK10. The dark theme of Metal fills text fields with an almost black color and writes in light grey
+    // LK10. The dark theme of Metal fills text fields with a dark blue and writes in a light color
     @Test
     void darkThemeOfMetal() {
         Look.DarkTheme theme = new Look.DarkTheme();
@@ -191,6 +192,33 @@ public class LookTest {
             assertLinesEndOnTheRight(new LookSettingsSection(new FakeSettingsContext(settings)));
         } finally {
             Texts.setLanguage(Language.ENGLISH);
+        }
+    }
+
+    // LK13. Text, notes and red words are easy to read on the cards and in the boxes of both looks
+    @Test
+    void wordsReadOnCardsAndBoxes() {
+        for (boolean dark : new boolean[] {false, true}) {
+            for (Shade words : new Shade[] {Shade.TEXT, Shade.MUTED, Shade.DANGER, Shade.ACCENT_TEXT, Shade.GOLD}) {
+                assertTrue(contrast(words.get(dark), Shade.CARD.get(dark)) >= 4.5, words + " on a card, dark " + dark);
+                assertTrue(contrast(words.get(dark), Shade.FIELD.get(dark)) >= 4.5, words + " in a box, dark " + dark);
+            }
+        }
+    }
+
+    // LK14. White words are easy to read on the blue of a chosen button, at its lighter top too
+    @Test
+    void whiteReadsOnTheBlueButton() {
+        assertTrue(contrast(Color.WHITE, Shade.ACCENT_TOP.get(false)) >= 4.5);
+        assertTrue(contrast(Color.WHITE, Shade.ACCENT_BOTTOM.get(false)) >= 4.5);
+    }
+
+    // LK15. The text is easy to read on the row of the player whose turn it is and on a chosen row
+    @Test
+    void textReadsOnMarkedRows() {
+        for (boolean dark : new boolean[] {false, true}) {
+            assertTrue(contrast(Shade.TEXT.get(dark), Shade.TURN_ROW.get(dark)) >= 4.5);
+            assertTrue(contrast(Shade.TEXT.get(dark), Shade.CHOSEN_ROW.get(dark)) >= 4.5);
         }
     }
 

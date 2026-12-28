@@ -533,8 +533,8 @@ public class BoardPanel extends JPanel {
         Rectangle area = new Rectangle(left, top, diameter, diameter);
 
         if (highlightedPieces.contains(piece)) {
-            // A thick black ring shows the player which pieces may move now
-            pen.setColor(Color.BLACK);
+            // A thick ring shows the player which pieces may move now, dark on the light board and white on the dark one
+            pen.setColor(Look.colors().getRing());
             pen.setStroke(new BasicStroke(4));
             pen.drawOval(left - 4, top - 4, diameter + 8, diameter + 8);
         }

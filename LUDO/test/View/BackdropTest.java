@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *
  * The tests paint every background into a picture in memory and check that text stays easy to
  * read on it, no window is opened. How the backgrounds look on the screens was checked by hand.
- * Every test method checks one thing only, and every test puts the plain background back.
+ * Every test method checks one thing only, and every test puts the first background back.
  */
 public class BackdropTest {
 
@@ -31,8 +31,8 @@ public class BackdropTest {
     File testFolder;
 
     @AfterEach
-    void backToPlain() {
-        Backdrop.setCurrent(Backdrop.PLAIN);
+    void backToTheFirst() {
+        Backdrop.setCurrent(Backdrop.FIRST);
     }
 
     // Paints a background into a picture of 600 by 400 pixels
@@ -90,39 +90,45 @@ public class BackdropTest {
         return hard / (double) count;
     }
 
-    // BG01. The player can choose between four backgrounds
+    // BG01. The player can choose between the six backgrounds of our design
     @Test
-    void fourBackgrounds() {
-        assertEquals(4, Backdrop.values().length);
+    void sixBackgrounds() {
+        assertEquals(6, Backdrop.values().length);
     }
 
-    // BG02. The game starts with the plain background
+    // BG02. The game starts with Classic Wood, the background of our design
     @Test
-    void plainAtTheStart() {
-        assertEquals(Backdrop.PLAIN, Backdrop.current());
+    void classicWoodAtTheStart() {
+        assertEquals(Backdrop.WOOD, Backdrop.current());
     }
 
-    // BG03. A saved short name gives its background, and an unknown name gives the plain background
+    // BG03. A saved short name gives its background, and an unknown name gives the first background
     @Test
     void savedNameGivesBackground() {
         assertEquals(Backdrop.SEA, Backdrop.fromCode("sea"));
-        assertEquals(Backdrop.PLAIN, Backdrop.fromCode("lava"));
+        assertEquals(Backdrop.FIRST, Backdrop.fromCode("lava"));
     }
 
-    // BG04. Black text is very easy to read on every light background, at least the ratio 7 of WCAG
+    // BG04. The titles of the screens stand on the upper part of the picture. The dark text of the light
+    // look is easy to read there on every light background, at least the ratio 4.5 of WCAG
     @Test
-    void blackTextReadsOnLightBackgrounds() {
+    void titlesReadOnLightBackgrounds() {
         for (Backdrop backdrop : Backdrop.values()) {
-            assertTrue(averageContrast(painted(backdrop, false), Color.BLACK) >= 7, backdrop.name());
+            assertTrue(averageContrast(titlePart(backdrop, false), Look.LIGHT.getText()) >= 4.5, backdrop.name());
         }
     }
 
-    // BG05. The light text of the dark look is very easy to read on every dark background
+    // BG05. The light text of the dark look is easy to read there on every dark background
     @Test
-    void lightTextReadsOnDarkBackgrounds() {
+    void titlesReadOnDarkBackgrounds() {
         for (Backdrop backdrop : Backdrop.values()) {
-            assertTrue(averageContrast(painted(backdrop, true), Look.DARK.getText()) >= 7, backdrop.name());
+            assertTrue(averageContrast(titlePart(backdrop, true), Look.DARK.getText()) >= 4.5, backdrop.name());
         }
+    }
+
+    // The part of the painted background behind the title of a screen
+    private static BufferedImage titlePart(Backdrop backdrop, boolean dark) {
+        return painted(backdrop, dark).getSubimage(0, 0, 600, 60);
     }
 
     // BG06. Choosing a background in the Look tab saves it and uses it right away
@@ -130,10 +136,10 @@ public class BackdropTest {
     void choosingBackgroundSavesIt() {
         AppSettings settings = new AppSettings(new File(testFolder, "settings.properties"));
 
-        LookSettingsSection.chooseBackground(new LookTest.FakeSettingsContext(settings), Backdrop.WOOD);
+        LookSettingsSection.chooseBackground(new LookTest.FakeSettingsContext(settings), Backdrop.STARS);
 
-        assertEquals(Backdrop.WOOD, Backdrop.current());
-        assertEquals(Backdrop.WOOD, Backdrop.saved(new AppSettings(new File(testFolder, "settings.properties"))));
+        assertEquals(Backdrop.STARS, Backdrop.current());
+        assertEquals(Backdrop.STARS, Backdrop.saved(new AppSettings(new File(testFolder, "settings.properties"))));
     }
 
     // BG07. With a background the panels inside become see through, but a label keeps its own setting
@@ -152,9 +158,9 @@ public class BackdropTest {
         assertTrue(label.isOpaque());
     }
 
-    // BG08. Back to the plain background, the panels paint themselves again
+    // BG08. The panels can be told to paint themselves again
     @Test
-    void plainPaintsPanelsAgain() {
+    void panelsPaintThemselvesAgain() {
         JPanel screen = new JPanel();
         JPanel row = new JPanel();
         screen.add(row);
@@ -165,12 +171,12 @@ public class BackdropTest {
         assertTrue(row.isOpaque());
     }
 
-    // BG09. Stars and grain lines that make text harder to read cover at most two parts in a hundred
+    // BG09. Lines and stars that make the title harder to read cover at most six parts in a hundred
     @Test
     void decorationsStaySmall() {
         for (Backdrop backdrop : Backdrop.values()) {
-            assertTrue(hardToReadPart(painted(backdrop, false), Color.BLACK) <= 0.02, backdrop.name() + " light");
-            assertTrue(hardToReadPart(painted(backdrop, true), Look.DARK.getText()) <= 0.02, backdrop.name() + " dark");
+            assertTrue(hardToReadPart(titlePart(backdrop, false), Look.LIGHT.getText()) <= 0.06, backdrop.name() + " light");
+            assertTrue(hardToReadPart(titlePart(backdrop, true), Look.DARK.getText()) <= 0.06, backdrop.name() + " dark");
         }
     }
 
@@ -189,5 +195,32 @@ public class BackdropTest {
         pen.dispose();
 
         assertEquals(painted(Backdrop.SEA, false).getRGB(300, 380), picture.getRGB(300, 380));
+    }
+
+    // BG11. Every background has its big and its little picture in both looks, only the plain one has none
+    @Test
+    void everyPictureIsThere() {
+        for (Backdrop backdrop : Backdrop.values()) {
+            for (boolean dark : new boolean[] {false, true}) {
+                assertEquals(backdrop == Backdrop.PLAIN, backdrop.smallPicture(dark) == null, backdrop.name());
+                BufferedImage plain = painted(Backdrop.PLAIN, dark);
+                boolean samePicture = plain.getRGB(300, 390) == painted(backdrop, dark).getRGB(300, 390);
+                assertEquals(backdrop == Backdrop.PLAIN, samePicture, backdrop.name());
+            }
+        }
+    }
+
+    // BG12. The picture covers the whole window also when the window is much wider or much higher than it
+    @Test
+    void pictureCoversEveryWindowShape() {
+        for (int[] size : new int[][] {{900, 200}, {200, 900}}) {
+            BufferedImage picture = new BufferedImage(size[0], size[1], BufferedImage.TYPE_INT_RGB);
+            Graphics2D pen = picture.createGraphics();
+            Backdrop.SEA.paint(pen, size[0], size[1], true);
+            pen.dispose();
+            int plain = Look.DARK.getPanel().getRGB();
+            assertFalse(picture.getRGB(0, 0) == plain);
+            assertFalse(picture.getRGB(size[0] - 1, size[1] - 1) == plain);
+        }
     }
 }

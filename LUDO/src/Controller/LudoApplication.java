@@ -4,14 +4,13 @@ import Model.AppSettings;
 import Model.DataFolder;
 import Model.QuestionDatabase;
 import Model.Texts;
+import View.Look;
 import View.MainWindow;
 import View.SettingsDialog;
 import View.StartScreen;
 import View.TextDirection;
 
 import javax.swing.SwingUtilities;
-import javax.swing.UIManager;
-import javax.swing.UnsupportedLookAndFeelException;
 import java.io.File;
 import java.util.Random;
 
@@ -42,7 +41,8 @@ public final class LudoApplication {
     }
 
     private static void startApplication() {
-        useSystemLookAndFeel();
+        // The buttons and the lists get the colors of our design before anything is shown
+        Look.useDark(false);
         // The saved choices of the player, like the language, are used before any screen is made
         SettingsDialog.applySavedSettings(AppSettings.shared());
         openWindow(null, false);
@@ -130,16 +130,6 @@ public final class LudoApplication {
             mainWindow.showErrorMessage(text);
         } else {
             SwingUtilities.invokeLater(() -> mainWindow.showErrorMessage(text));
-        }
-    }
-
-    // The system look makes the buttons look like normal Windows buttons.
-    // If it is not available we simply keep the default look of Java, the game works the same.
-    private static void useSystemLookAndFeel() {
-        try {
-            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-        } catch (ReflectiveOperationException | UnsupportedLookAndFeelException ignored) {
-            // Keeping the default look is fine
         }
     }
 }

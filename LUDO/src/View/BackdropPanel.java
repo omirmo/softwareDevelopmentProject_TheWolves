@@ -13,8 +13,7 @@ import java.awt.LayoutManager;
  *
  * A screen is made of panels, and every panel normally paints its own grey area, which would hide
  * the background. So before every paint the panels inside are told to be see through. Text areas,
- * lists and buttons keep their own background, so text on them stays easy to read. With the plain
- * background every panel paints itself again, exactly as before there were backgrounds.
+ * lists, buttons and the cards of our design keep their own background, so text on them stays easy to read.
  *
  * This happens in paint and not in paintComponent, because Swing skips paintComponent of a panel
  * that is fully covered by a panel that paints itself, and then the screens would never change.
@@ -28,19 +27,14 @@ public class BackdropPanel extends JPanel {
     @Override
     public void paint(Graphics graphics) {
         // Rows of a screen may have been added since the last paint, so all panels are checked again
-        setPanelsSeeThrough(this, Backdrop.current() != Backdrop.PLAIN);
+        setPanelsSeeThrough(this, true);
         super.paint(graphics);
     }
 
     @Override
     protected void paintComponent(Graphics graphics) {
-        Backdrop backdrop = Backdrop.current();
-        if (backdrop == Backdrop.PLAIN) {
-            super.paintComponent(graphics);
-            return;
-        }
         Graphics2D pen = (Graphics2D) graphics.create();
-        backdrop.paint(pen, getWidth(), getHeight(), Look.isDark());
+        Backdrop.current().paint(pen, getWidth(), getHeight(), Look.isDark());
         pen.dispose();
     }
 

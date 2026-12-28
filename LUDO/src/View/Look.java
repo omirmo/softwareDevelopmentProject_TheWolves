@@ -5,20 +5,22 @@ import Model.AppSettings;
 import javax.swing.UIManager;
 import javax.swing.UnsupportedLookAndFeelException;
 import javax.swing.plaf.ColorUIResource;
+import javax.swing.plaf.FontUIResource;
 import javax.swing.plaf.metal.DefaultMetalTheme;
 import javax.swing.plaf.metal.MetalLookAndFeel;
+import javax.swing.text.StyleContext;
 import java.awt.Color;
+import java.awt.Font;
 
 /**
  * The light and the dark look of the game, see the Look tab of the settings window.
  *
- * The light look is the normal look of Windows. The dark look uses the Metal look of Java with
- * our own dark colors, because the Windows look keeps its light buttons and lists whatever colors
- * we ask for. Metal paints every button, list and text field in the colors of its theme.
+ * Both looks use the Metal look of Java with our own colors, because the Windows look keeps its
+ * own buttons and lists whatever colors we ask for. Metal paints every button, list and text field
+ * in the colors of its theme, and Shade holds the colors of our design for both looks.
  *
- * The board is drawn by the game itself, so it asks colors for the empty squares, the lines and
- * the stars from here. The colors of the players stay the same in both looks, and the empty
- * squares in the dark look stay grey enough that the black ring around a piece is easy to see.
+ * The board is drawn by the game itself, so it asks the colors of the empty squares, the lines, the
+ * stars and the ring of a piece from here. The colors of the players stay the same in both looks.
  */
 public final class Look {
 
@@ -35,14 +37,16 @@ public final class Look {
         private final Color square;
         private final Color line;
         private final Color symbol;
+        private final Color ring;
 
-        ColorSet(Color panel, Color text, Color boardBackground, Color square, Color line, Color symbol) {
+        ColorSet(Color panel, Color text, Color boardBackground, Color square, Color line, Color symbol, Color ring) {
             this.panel = panel;
             this.text = text;
             this.boardBackground = boardBackground;
             this.square = square;
             this.line = line;
             this.symbol = symbol;
+            this.ring = ring;
         }
 
         // The background of the screens
@@ -74,13 +78,20 @@ public final class Look {
         public Color getSymbol() {
             return symbol;
         }
+
+        // The ring around a piece that may move now, dark on the light board and white on the dark board
+        public Color getRing() {
+            return ring;
+        }
     }
 
-    // The light look keeps the colors the board always had
-    public static final ColorSet LIGHT = new ColorSet(new Color(240, 240, 240), Color.BLACK, Color.WHITE,
-            Color.WHITE, new Color(120, 130, 140), Color.DARK_GRAY);
-    public static final ColorSet DARK = new ColorSet(new Color(43, 45, 48), new Color(230, 232, 235),
-            new Color(43, 45, 48), new Color(112, 118, 126), new Color(56, 60, 66), new Color(240, 242, 245));
+    // The colors come from our design. The empty squares are a little darker than the card around them.
+    public static final ColorSet LIGHT = new ColorSet(new Color(253, 241, 227), Shade.TEXT.get(false),
+            Shade.CARD.get(false), new Color(246, 244, 240), new Color(203, 209, 219), new Color(70, 84, 110),
+            new Color(20, 30, 50));
+    public static final ColorSet DARK = new ColorSet(new Color(13, 42, 91), Shade.TEXT.get(true),
+            Shade.CARD.get(true), new Color(29, 53, 90), new Color(62, 88, 128), new Color(200, 212, 232),
+            Color.WHITE);
 
     // True while the dark look is used
     private static boolean dark = false;
@@ -122,75 +133,139 @@ public final class Look {
     public static void useDark(boolean darkLook) {
         setDarkColors(darkLook);
         try {
-            if (darkLook) {
-                // Metal writes the buttons in bold unless we ask for plain letters like the rest
-                UIManager.put("swing.boldMetal", Boolean.FALSE);
-                MetalLookAndFeel.setCurrentTheme(new DarkTheme());
-                UIManager.setLookAndFeel(new MetalLookAndFeel());
-            } else {
-                UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
-            }
-        } catch (ReflectiveOperationException | UnsupportedLookAndFeelException noSuchLook) {
+            // Metal writes the buttons in bold unless we ask for plain letters like the rest
+            UIManager.put("swing.boldMetal", Boolean.FALSE);
+            MetalLookAndFeel.setCurrentTheme(darkLook ? new DarkTheme() : new LightTheme());
+            UIManager.setLookAndFeel(new MetalLookAndFeel());
+        } catch (UnsupportedLookAndFeelException noSuchLook) {
             // The buttons keep the look they have, only the board and the colors change
         }
     }
 
     /**
-     * The dark colors of the Metal look. Metal reads every color of a button, a list or a text
-     * field from these few colors.
+     * The font of the game in this style and size. Segoe UI is the font of Windows and it has the
+     * Hebrew and the Arabic letters too. StyleContext adds the other fonts of the computer to it,
+     * so a letter that Segoe UI does not have still shows. A computer without it gets the usual font of Java.
      */
-    static final class DarkTheme extends DefaultMetalTheme {
+    public static Font font(int style, int size) {
+        return StyleContext.getDefaultStyleContext().getFont("Segoe UI", style, size);
+    }
 
-        @Override
-        public String getName() {
-            return "Wolf dark";
+    /**
+     * The part that is the same in both themes, the font of the texts. A theme gives Metal the
+     * few colors from which it paints every button, list and text field.
+     */
+    abstract static class WolfTheme extends DefaultMetalTheme {
+
+        private final boolean darkLook;
+
+        WolfTheme(boolean darkLook) {
+            this.darkLook = darkLook;
+        }
+
+        private ColorUIResource shade(Shade shade) {
+            return new ColorUIResource(shade.get(darkLook));
+        }
+
+        private static FontUIResource textFont() {
+            return new FontUIResource(font(Font.PLAIN, 13));
         }
 
         // The edges of a chosen button and the focus
         @Override
         protected ColorUIResource getPrimary1() {
-            return new ColorUIResource(120, 160, 210);
+            return shade(Shade.ACCENT_TEXT);
         }
 
         @Override
         protected ColorUIResource getPrimary2() {
-            return new ColorUIResource(80, 110, 150);
+            return shade(Shade.CHOSEN_ROW);
         }
 
         // The background of chosen text and of a chosen row
         @Override
         protected ColorUIResource getPrimary3() {
-            return new ColorUIResource(62, 92, 132);
+            return shade(Shade.CHOSEN_ROW);
         }
 
         // The edges of buttons and boxes
         @Override
         protected ColorUIResource getSecondary1() {
-            return new ColorUIResource(110, 114, 120);
+            return shade(Shade.FIELD_BORDER);
         }
 
         // A pressed button and text that cannot be used now
         @Override
         protected ColorUIResource getSecondary2() {
-            return new ColorUIResource(120, 124, 130);
+            return shade(Shade.SWITCH_OFF);
         }
 
-        // The background of the screens and of the buttons
+        // The background of the panels and of the buttons
         @Override
         protected ColorUIResource getSecondary3() {
-            return new ColorUIResource(DARK.getPanel());
+            return shade(Shade.CARD);
         }
 
-        // Metal writes text in its black, so in the dark look its black is a light grey
+        // Metal writes text in its black
         @Override
         protected ColorUIResource getBlack() {
-            return new ColorUIResource(DARK.getText());
+            return shade(Shade.TEXT);
         }
 
-        // Metal fills text fields and lists with its white, so in the dark look its white is almost black
+        // Metal fills text fields and lists with its white
         @Override
         protected ColorUIResource getWhite() {
-            return new ColorUIResource(30, 31, 34);
+            return shade(Shade.CARD);
+        }
+
+        @Override
+        public FontUIResource getControlTextFont() {
+            return textFont();
+        }
+
+        @Override
+        public FontUIResource getSystemTextFont() {
+            return textFont();
+        }
+
+        @Override
+        public FontUIResource getUserTextFont() {
+            return textFont();
+        }
+
+        @Override
+        public FontUIResource getMenuTextFont() {
+            return textFont();
+        }
+    }
+
+    /**
+     * The light theme of our design.
+     */
+    static final class LightTheme extends WolfTheme {
+
+        LightTheme() {
+            super(false);
+        }
+
+        @Override
+        public String getName() {
+            return "Wolf light";
+        }
+    }
+
+    /**
+     * The dark theme of our design.
+     */
+    static final class DarkTheme extends WolfTheme {
+
+        DarkTheme() {
+            super(true);
+        }
+
+        @Override
+        public String getName() {
+            return "Wolf dark";
         }
     }
 }
