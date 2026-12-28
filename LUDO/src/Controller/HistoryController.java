@@ -2,6 +2,7 @@ package Controller;
 
 import Model.GameHistory;
 import Model.GameRecord;
+import Model.GameStats;
 import View.GameHistoryPanel;
 import View.MainWindow;
 
@@ -12,6 +13,7 @@ import java.util.List;
  *
  * The history can be opened from the main menu and from the results screen of a finished game.
  * The file is read again every time, so the newest game is always in the list.
+ * The statistics tab is counted again from the same games, so it always agrees with the table.
  */
 public class HistoryController {
 
@@ -35,6 +37,7 @@ public class HistoryController {
             shownGames = games;
             historyPanel.showGames(games, history.getSkippedRowCount());
             historyPanel.showNicknames(GameHistory.findNicknames(games));
+            historyPanel.showStatistics(GameStats.of(games));
             mainWindow.showGameHistoryScreen();
         } catch (IllegalStateException readProblem) {
             mainWindow.showErrorMessage(readProblem.getMessage());
