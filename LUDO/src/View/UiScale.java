@@ -164,6 +164,13 @@ public final class UiScale {
     }
 
     /**
+     * A length on the screen, like a gap or a round corner, in the size of the window right now.
+     */
+    public static int px(int length) {
+        return Math.round(length * currentFactor);
+    }
+
+    /**
      * Remembers the factor of the main window and scales the message popups with it.
      * JOptionPane reads its fonts when a popup opens, so the next popup already has the new size.
      */

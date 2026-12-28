@@ -120,8 +120,6 @@ public class BoardPanel extends JPanel {
 
     public BoardPanel() {
         setPreferredSize(new Dimension(600, 600));
-        // White in the light look and dark grey in the dark look, see Look
-        setBackground(Look.colors().getBoardBackground());
         // One listener hears the clicks, and the moves of the mouse for the landing preview
         MouseAdapter mouse = new MouseAdapter() {
             @Override
@@ -145,6 +143,12 @@ public class BoardPanel extends JPanel {
         };
         addMouseListener(mouse);
         addMouseMotionListener(mouse);
+    }
+
+    // The area around the board has the color of the look that is used now, see Look
+    @Override
+    public Color getBackground() {
+        return Look.colors().getBoardBackground();
     }
 
     /**
@@ -533,8 +537,8 @@ public class BoardPanel extends JPanel {
         Rectangle area = new Rectangle(left, top, diameter, diameter);
 
         if (highlightedPieces.contains(piece)) {
-            // A thick black ring shows the player which pieces may move now
-            pen.setColor(Color.BLACK);
+            // A thick ring shows the player which pieces may move now, dark on the light board and white on the dark one
+            pen.setColor(Look.colors().getRing());
             pen.setStroke(new BasicStroke(4));
             pen.drawOval(left - 4, top - 4, diameter + 8, diameter + 8);
         }

@@ -31,16 +31,11 @@ public class LookSettingsSection extends JPanel {
         JPanel choices = new JPanel();
         choices.setLayout(new BoxLayout(choices, BoxLayout.Y_AXIS));
 
-        // The dark look needs every screen made again, so it can change only when no game runs
+        // The look changes the colors of the open screens at once, so it can change during a game too
         JCheckBox darkBox = new JCheckBox(Texts.get("look.darkMode"), Look.isDark());
         darkBox.addActionListener(event -> chooseDark(context, darkBox.isSelected()));
         choices.add(lineStart(darkBox));
         choices.add(lineStart(new JLabel(Texts.get("look.darkModeNote"))));
-        if (context.isGameRunning()) {
-            darkBox.setEnabled(false);
-            choices.add(Box.createVerticalStrut(6));
-            choices.add(lineStart(new JLabel(Texts.get("settings.duringGame"))));
-        }
 
         // The background only repaints the screens, so it can change during a game too
         choices.add(Box.createVerticalStrut(16));
@@ -96,12 +91,10 @@ public class LookSettingsSection extends JPanel {
     }
 
     /**
-     * Saves the choice of the dark look, turns it on or off and makes the screens again with it.
+     * Saves the choice of the dark look and changes every open window to it.
      */
     static void chooseDark(SettingsContext context, boolean darkLook) {
-        context.getSettings().setBoolean(Look.DARK_SETTING, darkLook);
-        Look.useDark(darkLook);
-        context.rebuildScreens();
+        Look.choose(context.getSettings(), darkLook);
     }
 
     /**
