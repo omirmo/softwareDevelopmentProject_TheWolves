@@ -3,6 +3,7 @@ package View;
 import Model.Player;
 import Model.Texts;
 
+import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.FlowLayout;
@@ -36,7 +37,7 @@ public final class Avatars {
     // The start of the path of the picture files, the number and .png come after it
     public static final String IMAGE_PATH = "/images/avatars/avatar";
     // The size of the avatar next to the name of the player whose turn it is
-    public static final int TURN_SIZE = 32;
+    public static final int TURN_SIZE = 46;
     // The size of the avatars in the ranking at the end of the game
     public static final int RESULT_SIZE = 36;
     // The size of the avatars in the list of the setup screen
@@ -109,6 +110,18 @@ public final class Avatars {
      */
     public static ImageIcon icon(int number, int size) {
         return new ImageIcon(image(number, size));
+    }
+
+    /**
+     * The same picture in pale colors, for the row of a player who does not play.
+     */
+    static BufferedImage pale(BufferedImage picture) {
+        BufferedImage pale = WolfBrand.newSquareImage(picture.getWidth());
+        Graphics2D pen = pale.createGraphics();
+        pen.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.4f));
+        pen.drawImage(picture, 0, 0, null);
+        pen.dispose();
+        return pale;
     }
 
     // Reads all the picture files the first time an avatar is needed
@@ -214,7 +227,7 @@ public final class Avatars {
         if (player == null) {
             label.setIcon(null);
         } else {
-            label.setIcon(icon(player.getAvatarNumber(), TURN_SIZE));
+            label.setIcon(icon(player.getAvatarNumber(), UiScale.px(TURN_SIZE)));
         }
     }
 
@@ -228,7 +241,9 @@ public final class Avatars {
             JLabel line = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
             if (value instanceof Integer) {
                 int number = (Integer) value;
-                line.setIcon(icon(number, CHOICE_SIZE));
+                line.setIcon(icon(number, UiScale.px(CHOICE_SIZE)));
+                line.setDisabledIcon(new ImageIcon(pale(image(number, UiScale.px(CHOICE_SIZE)))));
+                line.setIconTextGap(UiScale.px(8));
                 line.setText(name(number));
             }
             return line;

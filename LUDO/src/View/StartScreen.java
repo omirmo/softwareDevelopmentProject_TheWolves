@@ -2,7 +2,6 @@ package View;
 
 import Model.Texts;
 
-import javax.swing.BorderFactory;
 import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -27,15 +26,14 @@ public class StartScreen extends JWindow {
 
     private StartScreen(JFrame owner) {
         super(owner);
-        JPanel content = new JPanel(new BorderLayout(0, 12));
-        content.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createLineBorder(WolfBrand.BADGE_COLOR, 3),
-                BorderFactory.createEmptyBorder(24, 40, 24, 40)));
-        content.add(new BrandMark(180), BorderLayout.CENTER);
+        // The same card as on the screens, with its round corners and its shadow
+        JPanel content = new CardPanel(new BorderLayout(0, 12), 28);
+        content.add(new BrandMark(200), BorderLayout.CENTER);
         JLabel nameLabel = new JLabel(Texts.get("look.splash"), SwingConstants.CENTER);
         nameLabel.setFont(nameLabel.getFont().deriveFont(Font.BOLD, 22f));
         content.add(nameLabel, BorderLayout.SOUTH);
         setContentPane(content);
+        DialogCard.makeCornersClear(this);
         UiScale.apply(getContentPane(), UiScale.getCurrentFactor());
         pack();
         setLocationRelativeTo(owner);

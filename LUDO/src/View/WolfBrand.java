@@ -85,12 +85,29 @@ public final class WolfBrand {
     static BufferedImage fitInSquare(BufferedImage file, int size) {
         BufferedImage image = newSquareImage(size);
         Graphics2D pen = smoothPen(image);
+        // A big picture that gets small in one step loses points and looks rough. So it is made
+        // half as big again and again, and only the last small step brings it to its size.
+        while (file.getWidth() > 2 * size && file.getHeight() > 2 * size) {
+            file = halfOf(file);
+        }
         double scale = Math.min(size / (double) file.getWidth(), size / (double) file.getHeight());
         int width = (int) Math.round(file.getWidth() * scale);
         int height = (int) Math.round(file.getHeight() * scale);
         pen.drawImage(file, (size - width) / 2, (size - height) / 2, width, height, null);
         pen.dispose();
         return image;
+    }
+
+    // The same picture in half of its size
+    private static BufferedImage halfOf(BufferedImage picture) {
+        int width = Math.max(1, picture.getWidth() / 2);
+        int height = Math.max(1, picture.getHeight() / 2);
+        BufferedImage half = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D pen = half.createGraphics();
+        pen.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        pen.drawImage(picture, 0, 0, width, height, null);
+        pen.dispose();
+        return half;
     }
 
     /**

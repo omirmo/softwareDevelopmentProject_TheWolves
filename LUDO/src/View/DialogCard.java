@@ -16,6 +16,7 @@ import java.awt.Font;
 import java.awt.GraphicsDevice;
 import java.awt.GridBagLayout;
 import java.awt.Point;
+import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -45,14 +46,21 @@ public final class DialogCard {
         content.setOpaque(false);
         card.add(content, BorderLayout.CENTER);
         window.setContentPane(card);
-        GraphicsDevice screen = window.getGraphicsConfiguration().getDevice();
-        if (screen.isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSLUCENT)) {
-            // A clear window, so only the card is seen with its round corners and its shadow
-            window.setBackground(new Color(0, 0, 0, 0));
-        }
+        makeCornersClear(window);
         if (canClose) {
             window.getRootPane().registerKeyboardAction(event -> window.dispose(),
                     KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), JComponent.WHEN_IN_FOCUSED_WINDOW);
+        }
+    }
+
+    /**
+     * Makes the window itself clear, so only the card in it is seen with its round corners and its
+     * shadow. On a computer that cannot show clear windows the corners just stay grey.
+     */
+    static void makeCornersClear(Window window) {
+        GraphicsDevice screen = window.getGraphicsConfiguration().getDevice();
+        if (screen.isWindowTranslucencySupported(GraphicsDevice.WindowTranslucency.PERPIXEL_TRANSLUCENT)) {
+            window.setBackground(new Color(0, 0, 0, 0));
         }
     }
 

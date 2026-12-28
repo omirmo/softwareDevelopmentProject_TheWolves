@@ -185,6 +185,8 @@ public class HowToPlayTest {
     void howToPlayIsTheSecondMenuButton() {
         List<JButton> buttons = new ArrayList<>();
         collectButtons(new MainMenuPanel(), buttons);
+        // The switch of the look has no words, so it is not one of the buttons of the column
+        buttons.removeIf(button -> button.getText().isEmpty());
         assertEquals(Texts.get("menu.howToPlay"), buttons.get(1).getText());
     }
 
@@ -201,7 +203,14 @@ public class HowToPlayTest {
     // HP12. The How to Play button is as wide as the other buttons of the menu
     @Test
     void howToPlayButtonHasTheMenuWidth() {
-        assertEquals(260, howToPlayButtonOf(new MainMenuPanel()).getMaximumSize().width);
+        List<JButton> buttons = new ArrayList<>();
+        collectButtons(new MainMenuPanel(), buttons);
+        for (JButton button : buttons) {
+            // The switch of the look has no words, so it is not one of the buttons of the column
+            if (!button.getText().isEmpty()) {
+                assertEquals(howToPlayButtonOf(new MainMenuPanel()).getMaximumSize(), button.getMaximumSize());
+            }
+        }
     }
 
     // HP13. A screen that was scrolled down opens again at the first part of the rules

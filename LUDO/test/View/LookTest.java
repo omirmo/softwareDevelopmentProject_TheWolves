@@ -67,7 +67,7 @@ public class LookTest {
     }
 
     // The contrast ratio of WCAG, from 1 for the same color to 21 for black on white
-    private static double contrast(Color first, Color second) {
+    static double contrast(Color first, Color second) {
         double lighter = Math.max(brightness(first), brightness(second));
         double darker = Math.min(brightness(first), brightness(second));
         return (lighter + 0.05) / (darker + 0.05);
