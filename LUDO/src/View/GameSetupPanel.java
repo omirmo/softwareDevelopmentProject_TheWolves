@@ -6,18 +6,24 @@ import Model.Player;
 import Model.PlayerColor;
 import Model.Texts;
 
-import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.DefaultListCellRenderer;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import java.awt.BorderLayout;
+import java.awt.Component;
+import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
-import java.awt.Insets;
 import java.awt.event.ActionListener;
 import java.util.ArrayList;
 import java.util.List;
@@ -32,94 +38,187 @@ import java.util.List;
  */
 public class GameSetupPanel extends JPanel {
 
-    private final JComboBox<Integer> playerCountBox = new JComboBox<>();
-    private final JComboBox<DifficultyLevel> difficultyLevelBox = new JComboBox<>(DifficultyLevel.values());
+    // The width of the content of the card, and of the parts of one player row
+    private static final int CONTENT_WIDTH = 690;
+    private static final int LABEL_WIDTH = 92;
+    private static final int NICKNAME_WIDTH = 240;
+    private static final int COLOR_WIDTH = 142;
+    private static final int AVATAR_WIDTH = 192;
+    private static final int ROW_HEIGHT = 40;
+    private static final int GAP = 12;
+
+    // We read the allowed range and the levels from the model so the screen and the rules never disagree
+    private final SegmentedChoice<Integer> playerCountChoice = new SegmentedChoice<>(allowedPlayerCounts());
+    private final SegmentedChoice<DifficultyLevel> difficultyLevelChoice =
+            new SegmentedChoice<>(List.of(DifficultyLevel.values()));
     private final List<JLabel> playerRowLabels = new ArrayList<>();
     private final List<JTextField> nicknameFields = new ArrayList<>();
     // One avatar list in every row, after the color
     private final List<JComboBox<Integer>> avatarBoxes = new ArrayList<>();
     private final List<JComboBox<PlayerColor>> colorBoxes = new ArrayList<>();
-    private final JButton startGameButton = new JButton(Texts.get("setup.start"));
-    private final JButton backButton = new JButton(Texts.get("common.back"));
+    private final JButton startGameButton = ButtonLook.style(new JButton(Texts.get("setup.start")),
+            ButtonLook.Kind.IMPORTANT, LineIcon.Sign.PLAY);
+    private final JButton backButton = ButtonLook.style(new JButton(Texts.get("common.back")),
+            ButtonLook.Kind.NORMAL, LineIcon.Sign.BACK);
 
     public GameSetupPanel() {
         super(new BorderLayout());
-        setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
-
-        JLabel titleLabel = new JLabel(Texts.get("setup.title"));
-        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 22f));
-        add(titleLabel, BorderLayout.NORTH);
-        add(createFormArea(), BorderLayout.CENTER);
-        add(createButtonArea(), BorderLayout.SOUTH);
+        setBorder(new Padding(10, 20, 8, 20));
+        add(new ScreenHeader(Texts.get("setup.title")), BorderLayout.NORTH);
+        add(createCardArea(), BorderLayout.CENTER);
 
         // Whenever the player count changes we turn the matching rows on or off
-        playerCountBox.addActionListener(event -> updatePlayerRowsForSelectedCount());
+        playerCountChoice.addChoiceListener(this::updatePlayerRowsForSelectedCount);
         updatePlayerRowsForSelectedCount();
     }
 
-    private JPanel createFormArea() {
-        JPanel formArea = new JPanel(new GridBagLayout());
-        GridBagConstraints position = new GridBagConstraints();
-        position.insets = new Insets(6, 6, 6, 6);
-        position.anchor = GridBagConstraints.LINE_START;
-
-        // We read the allowed range from the model so the screen and the rules never disagree
+    private static List<Integer> allowedPlayerCounts() {
+        List<Integer> counts = new ArrayList<>();
         for (int count = GameSession.MIN_PLAYERS; count <= GameSession.MAX_PLAYERS; count++) {
-            playerCountBox.addItem(count);
+            counts.add(count);
         }
+        return counts;
+    }
 
-        position.gridy = 0;
-        position.gridx = 0;
-        formArea.add(new JLabel(Texts.get("setup.playerCount")), position);
-        position.gridx = 1;
-        formArea.add(playerCountBox, position);
+    // The card stands in the middle. In a small window with the largest text it can be scrolled.
+    private JScrollPane createCardArea() {
+        CardPanel card = new CardPanel(new BorderLayout(), 20);
+        card.add(createForm());
+        // GridBagLayout with a single child keeps that child centered
+        JPanel middle = new JPanel(new GridBagLayout());
+        middle.add(card);
+        // The background of the game shows around the card
+        return new ClearScroll(middle, true);
+    }
 
-        position.gridy = 1;
-        position.gridx = 0;
-        formArea.add(new JLabel(Texts.get("setup.level")), position);
-        position.gridx = 1;
-        formArea.add(difficultyLevelBox, position);
-        position.gridx = 2;
-        formArea.add(new JLabel(Texts.get("setup.levelNote")), position);
+    // Puts all the parts of the card under each other
+    private JPanel createForm() {
+        JPanel form = new JPanel(new GridBagLayout());
+        GridBagConstraints line = new GridBagConstraints();
+        line.gridx = 0;
+        line.fill = GridBagConstraints.HORIZONTAL;
+        line.weightx = 1;
+        form.add(createTopChoices(), line);
+        form.add(withSpace(new NoteText(Texts.get("setup.levelNote"), Shade.MUTED, CONTENT_WIDTH), 8, 10), line);
+        form.add(CardPanel.newLine(), line);
+        form.add(withSpace(createPlayerRows(), 10, 0), line);
+        form.add(withSpace(new NoteText(Texts.get("setup.nicknameRule", Player.MAX_NICKNAME_LENGTH), Shade.MUTED,
+                CONTENT_WIDTH), 8, 10), line);
+        form.add(CardPanel.newLine(), line);
+        form.add(withSpace(createButtonArea(), 12, 0), line);
+        return form;
+    }
 
-        // We always build rows for the largest number of players and just turn off the extra ones.
-        // That is simpler than adding and removing rows every time the count changes.
+    // The number of players and the level next to each other, each with its name above it
+    private JPanel createTopChoices() {
+        JPanel choices = new JPanel(new GridBagLayout());
+        GridBagConstraints place = new GridBagConstraints();
+        place.fill = GridBagConstraints.HORIZONTAL;
+        place.gridy = 0;
+        place.weightx = 0.38;
+        choices.add(boldLabel(Texts.get("setup.playerCount")), place);
+        place.gridx = 2;
+        place.weightx = 0.62;
+        choices.add(boldLabel(Texts.get("setup.level")), place);
+        place.gridy = 1;
+        place.gridx = 0;
+        place.weightx = 0.38;
+        choices.add(withSpace(playerCountChoice, 6, 0), place);
+        place.gridx = 1;
+        place.weightx = 0;
+        choices.add(Box.createHorizontalStrut(28), place);
+        place.gridx = 2;
+        place.weightx = 0.62;
+        choices.add(withSpace(difficultyLevelChoice, 6, 0), place);
+        return choices;
+    }
+
+    // We always build rows for the largest number of players and just turn off the extra ones.
+    // That is simpler than adding and removing rows every time the count changes.
+    private JPanel createPlayerRows() {
+        JPanel rows = new JPanel();
+        rows.setLayout(new BoxLayout(rows, BoxLayout.Y_AXIS));
         PlayerColor[] allColors = PlayerColor.values();
         for (int playerIndex = 0; playerIndex < GameSession.MAX_PLAYERS; playerIndex++) {
-            JLabel rowLabel = new JLabel(Texts.get("setup.player", playerIndex + 1));
-            JTextField nicknameField = new JTextField(Player.MAX_NICKNAME_LENGTH);
+            JLabel rowLabel = boldLabel(Texts.get("setup.player", playerIndex + 1));
+            JTextField nicknameField = new JTextField();
             JComboBox<PlayerColor> colorBox = new JComboBox<>(allColors);
+            colorBox.setRenderer(new ColorRenderer());
             // Each row starts with a different color, so the default colors are already valid
             colorBox.setSelectedIndex(playerIndex % allColors.length);
             // Each row also starts with a different avatar, so every player has one without choosing
             JComboBox<Integer> avatarBox = Avatars.newChoiceBox(Avatars.defaultFor(playerIndex));
 
-            position.gridy = playerIndex + 2;
-            position.gridx = 0;
-            formArea.add(rowLabel, position);
-            position.gridx = 1;
-            formArea.add(nicknameField, position);
-            position.gridx = 2;
-            formArea.add(Avatars.sideBySide(colorBox, avatarBox), position);
+            // The fields have no words of their own, so a screen reader gets the name of their row
+            nicknameField.getAccessibleContext().setAccessibleName(rowLabel.getText());
+            colorBox.getAccessibleContext().setAccessibleName(rowLabel.getText());
+            avatarBox.getAccessibleContext().setAccessibleName(Texts.get("look.avatar"));
+
+            JPanel row = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
+            row.add(sized(rowLabel, LABEL_WIDTH));
+            row.add(sized(nicknameField, NICKNAME_WIDTH));
+            row.add(Box.createHorizontalStrut(GAP));
+            row.add(sized(colorBox, COLOR_WIDTH));
+            row.add(Box.createHorizontalStrut(GAP));
+            row.add(sized(avatarBox, AVATAR_WIDTH));
+            rows.add(row);
+            rows.add(Box.createVerticalStrut(6));
 
             playerRowLabels.add(rowLabel);
             nicknameFields.add(nicknameField);
             colorBoxes.add(colorBox);
             avatarBoxes.add(avatarBox);
         }
-
-        position.gridy = GameSession.MAX_PLAYERS + 2;
-        position.gridx = 1;
-        position.gridwidth = 2;
-        formArea.add(new JLabel(Texts.get("setup.nicknameRule", Player.MAX_NICKNAME_LENGTH)), position);
-        return formArea;
+        return rows;
     }
 
+    // Gives a part of a player row its width, so the parts of all the rows stand exactly under each other
+    private static JComponent sized(JComponent part, int width) {
+        part.setPreferredSize(new Dimension(width, ROW_HEIGHT));
+        return part;
+    }
+
+    private static JLabel boldLabel(String text) {
+        JLabel label = new JLabel(text);
+        label.setFont(label.getFont().deriveFont(Font.BOLD, 14f));
+        return label;
+    }
+
+    // Leaves an empty space above and under a part of the card
+    private static JPanel withSpace(JComponent part, int above, int under) {
+        JPanel holder = new JPanel(new BorderLayout());
+        holder.setBorder(new Padding(above, 0, under, 0));
+        holder.add(part);
+        return holder;
+    }
+
+    // Back stands at the start of the line and Start game at its end
     private JPanel createButtonArea() {
-        JPanel buttonArea = new JPanel(new FlowLayout(FlowLayout.TRAILING));
-        buttonArea.add(backButton);
-        buttonArea.add(startGameButton);
+        JPanel buttonArea = new JPanel(new BorderLayout());
+        buttonArea.add(backButton, BorderLayout.LINE_START);
+        buttonArea.add(startGameButton, BorderLayout.LINE_END);
         return buttonArea;
+    }
+
+    /**
+     * Shows every color of the list with a dot in this color before its name.
+     */
+    private static final class ColorRenderer extends DefaultListCellRenderer {
+
+        private static final long serialVersionUID = 1L;
+
+        @Override
+        public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected,
+                boolean cellHasFocus) {
+            JLabel line = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+            if (value instanceof PlayerColor) {
+                ColorDot dot = new ColorDot((PlayerColor) value, 11);
+                line.setIcon(dot);
+                line.setDisabledIcon(dot);
+                line.setIconTextGap(UiScale.px(8));
+            }
+            return line;
+        }
     }
 
     private void updatePlayerRowsForSelectedCount() {
@@ -134,11 +233,11 @@ public class GameSetupPanel extends JPanel {
     }
 
     public int getSelectedPlayerCount() {
-        return (Integer) playerCountBox.getSelectedItem();
+        return playerCountChoice.getSelected();
     }
 
     public DifficultyLevel getSelectedDifficultyLevel() {
-        return (DifficultyLevel) difficultyLevelBox.getSelectedItem();
+        return difficultyLevelChoice.getSelected();
     }
 
     /**
