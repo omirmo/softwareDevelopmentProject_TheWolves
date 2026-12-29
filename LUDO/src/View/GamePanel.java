@@ -40,6 +40,7 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.function.IntConsumer;
@@ -106,6 +107,8 @@ public class GamePanel extends JPanel implements GameEventListener {
     private final MuteButton muteButton = new MuteButton();
     // What has to happen when the dice and the pieces stand still, in this order, see whenStill
     private final Deque<Runnable> waitingSteps = new ArrayDeque<>();
+    // Messages of the game that wait for the end of the movement, so they do not tell the result too early
+    private final List<String> waitingMessages = new ArrayList<>();
     // True when the game shown now waits for a roll
     private boolean waitingForRoll = false;
     // Gives the roll button back when the short rest is over
@@ -452,7 +455,7 @@ public class GamePanel extends JPanel implements GameEventListener {
 
     /**
      * Shows only the movement of the last action. The dice are thrown and the pieces walk, and
-     * the name and the avatar on the card stay as they were, so it is still the turn of the same player. The
+     * everything else on the card stays as it was, so it is still the turn of the same player. The
      * controller calls showGameState when the movement is over, and only then the turn passes.
      */
     public void showMovement(GameSession game) {
@@ -508,6 +511,7 @@ public class GamePanel extends JPanel implements GameEventListener {
      * it never changes it.
      */
     public void showGameState(GameSession game) {
+        showWaitingMessages();
         Player currentPlayer = game.getCurrentPlayer();
         turnLabel.setText(Texts.get("gp.turn", currentPlayer.getNickname()));
         turnAvatar.showAvatar(currentPlayer.getAvatarNumber());
@@ -601,11 +605,19 @@ public class GamePanel extends JPanel implements GameEventListener {
     }
 
     /**
-     * Called by the game for every event. The view only writes the message, it changes nothing in the game.
+     * Called by the game for every event. The view only keeps the message, it changes nothing in the
+     * game. The message shows together with the new state, after the dice and the pieces stopped.
      */
     @Override
     public void onGameEvent(GameEvent event) {
-        showMessage(event.getMessage());
+        waitingMessages.add(event.getMessage());
+    }
+
+    private void showWaitingMessages() {
+        for (String message : waitingMessages) {
+            showMessage(message);
+        }
+        waitingMessages.clear();
     }
 
     /**
@@ -626,6 +638,7 @@ public class GamePanel extends JPanel implements GameEventListener {
         rollRestTimer.stop();
         shownRoll = null;
         waitingSteps.clear();
+        waitingMessages.clear();
         boardPanel.stopDice();
         dicePanel.clear();
         diceCards.show(diceArea, NOT_ROLLED_CARD);

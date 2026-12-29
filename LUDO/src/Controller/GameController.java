@@ -46,6 +46,8 @@ public class GameController implements GameEventListener {
     private GameSession currentGame;
     // Messages that wait to be shown in a popup, in the order the events happened
     private final List<String> popupMessages = new ArrayList<>();
+    // Events whose sound waits until the pieces stand still
+    private final List<GameEvent> waitingSoundEvents = new ArrayList<>();
     // The game time when the game ended. It stays null while the game is still running.
     private String finalGameTime;
     // True once the finished game is in the history, so it is never saved twice
@@ -88,8 +90,9 @@ public class GameController implements GameEventListener {
         // The game screen is an observer of the game, it writes every event into the message list
         newGame.addGameEventListener(gamePanel);
         newGame.addGameEventListener(this);
-        newGame.addGameEventListener(gameSounds);
+        newGame.addGameEventListener(this::playOrKeepSound);
         popupMessages.clear();
+        waitingSoundEvents.clear();
         finalGameTime = null;
         gameSaved = false;
         resultsShown = false;
@@ -135,7 +138,7 @@ public class GameController implements GameEventListener {
 
     // The model finishes an action at once, and a roll without a move even passes the turn at once. The
     // players still have to see it happen. So first only the dice and the pieces move, and the name, the
-    // avatar and the popups wait until everything stands still. Only then the turn ends on
+    // avatar, the messages and the popups wait until everything stands still. Only then the turn ends on
     // the screen. The roller is the player who rolled, or null when the action was not a roll.
     private void showMovementAndGoOn(Player roller) {
         gamePanel.showMovement(currentGame);
@@ -147,6 +150,7 @@ public class GameController implements GameEventListener {
         if (currentGame == null) {
             return;
         }
+        playWaitingSounds();
         refreshGameScreen();
         showWaitingPopups();
         // When the roll had no move the turn already passed, so the button rests for a moment
@@ -205,6 +209,23 @@ public class GameController implements GameEventListener {
         if (mustNotBeMissed) {
             popupMessages.add(event.getMessage());
         }
+    }
+
+    // The sound of the dice and of a move starts together with the movement. Every other sound, like a
+    // capture or a surprise, tells what happened at the end of it, so it waits for the end.
+    private void playOrKeepSound(GameEvent event) {
+        if (event.getType() == GameEventType.DICE_ROLLED || event.getType() == GameEventType.PIECE_MOVED) {
+            gameSounds.onGameEvent(event);
+        } else {
+            waitingSoundEvents.add(event);
+        }
+    }
+
+    private void playWaitingSounds() {
+        for (GameEvent event : waitingSoundEvents) {
+            gameSounds.onGameEvent(event);
+        }
+        waitingSoundEvents.clear();
     }
 
     // Each popup waits for OK, so every message is read before the next one and before the next click

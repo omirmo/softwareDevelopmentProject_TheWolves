@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Random;
 
 import javax.swing.AbstractButton;
+import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.AfterEach;
@@ -151,6 +152,15 @@ public class TurnWaitsForAnimationTest {
 
         assertEquals(game.getCurrentPlayer().getAvatarNumber(), avatarOfTheTurn());
         assertNotSame(firstPlayer, game.getCurrentPlayer());
+    }
+
+    // WA03. The messages do not tell the result before the dice show it
+    @Test
+    void messagesWaitForTheDice() throws Exception {
+        String before = partsOf(gamePanel, JTextArea.class).stream().map(JTextArea::getText).reduce("", String::concat);
+        roll();
+        String during = partsOf(gamePanel, JTextArea.class).stream().map(JTextArea::getText).reduce("", String::concat);
+        assertEquals(before, during);
     }
 
     // WA04. Nobody can roll again while the dice fly
