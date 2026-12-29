@@ -1,6 +1,7 @@
 package View;
 
 import Model.Board;
+import Model.DiceRollResult;
 import Model.GamePiece;
 import Model.Player;
 import Model.PlayerColor;
@@ -33,6 +34,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Random;
 import java.util.function.Consumer;
 
 /**
@@ -76,6 +78,10 @@ public class BoardPanel extends JPanel {
     private static final Color DARK_SURPRISE_COLOR = new Color(206, 140, 240);
     // How big a piece is while it waits in its castle, as a part of one square
     private static final double CASTLE_PIECE_SIZE = 1.25;
+    // The time between two pictures of the dice in the air, about sixty pictures in a second
+    private static final int THROW_FRAME_MILLIS = 16;
+    // How big a thrown die is, as a part of the board
+    private static final double THROWN_DIE_SIZE = 0.085;
     // A piece that shares its square fills this part of its cell of the grid, the rest is a gap
     private static final double GRID_PIECE_PART = 0.9;
 
@@ -123,6 +129,15 @@ public class BoardPanel extends JPanel {
     private long eventMarksStart = 0;
     private final Timer fadeTimer = new Timer(100, event -> fadeMarks());
 
+    // The dice that fly over the board right now, the time their throw started and the roll they show
+    private final List<DiceThrow> thrownDice = new ArrayList<>();
+    private long throwStart = 0;
+    private DiceRollResult thrownRoll;
+    private final Timer throwTimer = new Timer(THROW_FRAME_MILLIS, event -> nextThrowFrame());
+    private final Random throwRandom = new Random();
+    // Hears that the dice lie on the board and everything on it stands still again
+    private Runnable stillListener;
+
     // These two are set at the start of every paint
     private int cellSize;
     private Point boardCorner = new Point(0, 0);
@@ -159,7 +174,6 @@ public class BoardPanel extends JPanel {
     /**
      * Gives the panel the board and the players to draw.
      */
-    
     public void showBoard(Board boardToShow, List<Player> playersToShow) {
         boolean newBoard = boardToShow != board;
         if (newBoard) {
@@ -213,15 +227,96 @@ public class BoardPanel extends JPanel {
         walks.removeIf(walk -> !walk.nextFrame());
         if (walks.isEmpty()) {
             walkTimer.stop();
+            reportStill();
         }
         repaint();
     }
 
     /**
-     * True while a piece still walks on the screen. The keys of the game wait until it arrived.
+     * True while the dice are in the air or a piece still walks on the screen. The keys of the
+     * game wait until everything stands still.
      */
-    public boolean isWalking() {
-        return !walks.isEmpty();
+    public boolean isMoving() {
+        return !walks.isEmpty() || !thrownDice.isEmpty();
+    }
+
+    /**
+     * The listener hears every time the dice or the pieces moved and now everything stands still.
+     */
+    public void setStillListener(Runnable listener) {
+        this.stillListener = listener;
+    }
+
+    private void reportStill() {
+        if (!isMoving() && stillListener != null) {
+            stillListener.run();
+        }
+    }
+
+    /**
+     * Throws the dice of this roll onto the board. They come from the side of the card with the Roll
+     * dice button, and they stop in the middle on the result of the roll. A throw that is still
+     * running ends at once. With the animations off nothing is thrown.
+     */
+    public void throwDice(DiceRollResult roll) {
+        stopDice();
+        if (!BoardOptions.isAnimations()) {
+            return;
+        }
+        thrownRoll = roll;
+        // The card is on the right side, and in Hebrew and Arabic it is on the left side
+        double side = getComponentOrientation().isLeftToRight() ? 1.08 : -0.08;
+        boolean twoDice = roll.hasMultiplierDice();
+        thrownDice.add(new DiceThrow(roll.getStepDiceValue(), DicePanel.STEP_FACES, DicePanel.STEP_DIE_COLOR,
+                DicePanel.STEP_DOT_COLOR, new Point2D.Double(side, 0.7),
+                new Point2D.Double(twoDice ? 0.41 : 0.5, 0.5 + chance()), throwRandom));
+        if (twoDice) {
+            thrownDice.add(new DiceThrow(roll.getMultiplierDiceValue(),
+                    roll.getMultiplierDiceType().orElseThrow().getHighestFace(), DicePanel.MULTIPLIER_DIE_COLOR,
+                    Color.WHITE, new Point2D.Double(side, 0.85), new Point2D.Double(0.59, 0.5 + chance()), throwRandom));
+        }
+        throwStart = System.currentTimeMillis();
+        throwTimer.start();
+        repaint();
+    }
+
+    // A small part of the board up or down, so the dice do not always stop on the same point
+    private double chance() {
+        return (throwRandom.nextDouble() - 0.5) * 0.08;
+    }
+
+    // Takes the dice from the board without telling anybody
+    void stopDice() {
+        throwTimer.stop();
+        thrownDice.clear();
+        thrownRoll = null;
+        repaint();
+    }
+
+    // One picture of the throw. After the last one the dice leave the board.
+    private void nextThrowFrame() {
+        if (System.currentTimeMillis() - throwStart >= DiceThrow.WHOLE_MILLIS) {
+            finishThrow();
+        }
+        repaint();
+    }
+
+    /**
+     * Ends the throw now. The timer calls it when the time is over, and the tests call it by hand.
+     */
+    void finishThrow() {
+        stopDice();
+        reportStill();
+    }
+
+    // The roll of the dice in the air, null when no dice fly. Used by the tests.
+    DiceRollResult getThrownRoll() {
+        return thrownRoll;
+    }
+
+    // The dice in the air. Used by the tests.
+    List<DiceThrow> getThrownDice() {
+        return List.copyOf(thrownDice);
     }
 
     // The walk of a piece, or null when the piece does not walk now
@@ -370,8 +465,23 @@ public class BoardPanel extends JPanel {
         cellSize = Math.max(1, (Math.min(getWidth(), getHeight()) - 2 * edge) / layout.getGridSize());
         int boardWidth = cellSize * layout.getGridSize();
         boardCorner = new Point((getWidth() - boardWidth) / 2, (getHeight() - boardWidth) / 2);
-        CardPanel.paintCard(pen, boardCorner.x - edge, boardCorner.y - edge, boardWidth + 2 * edge, boardWidth + 2 * edge);
 
+        drawSquares(pen, edge, boardWidth);
+        if (BoardOptions.isMarks()) {
+            drawMarks(pen);
+        }
+        drawLandingPreview(pen);
+        drawPieces(pen);
+        // The dice fly over everything
+        long throwTime = System.currentTimeMillis() - throwStart;
+        for (DiceThrow die : thrownDice) {
+            die.draw(pen, throwTime, boardCorner.x, boardCorner.y, boardWidth, boardWidth * THROWN_DIE_SIZE);
+        }
+    }
+
+    // The card and all the squares, everything that stays the same while a piece or a die moves
+    private void drawSquares(Graphics2D pen, int edge, int boardWidth) {
+        CardPanel.paintCard(pen, boardCorner.x - edge, boardCorner.y - edge, boardWidth + 2 * edge, boardWidth + 2 * edge);
         drawCastles(pen);
         drawTrack(pen);
         drawHomePaths(pen);
@@ -379,11 +489,6 @@ public class BoardPanel extends JPanel {
         if (BoardOptions.isColorblind()) {
             drawColorblindMarks(pen);
         }
-        if (BoardOptions.isMarks()) {
-            drawMarks(pen);
-        }
-        drawLandingPreview(pen);
-        drawPieces(pen);
     }
 
     private void drawCastles(Graphics2D pen) {

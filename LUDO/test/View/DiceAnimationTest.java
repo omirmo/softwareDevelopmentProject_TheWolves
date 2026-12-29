@@ -24,14 +24,15 @@ import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Unit tests of the drawn dice and their short roll.
+ * Unit tests of the dots on the dice and of the throw of the dice onto the board.
  *
- * The tests read the faces the dice show and stop the roll by hand, so they never wait for the
- * timer and no window is opened. How the dice look was checked by hand in the running game.
+ * The tests ask the board which dice fly and stop the throw by hand, so they never wait for the
+ * timer and no window is opened. How the throw looks was checked by hand in the running game.
  * Every test method checks one thing only, and every test turns the animations back on at the end.
  */
 public class DiceAnimationTest {
@@ -80,85 +81,86 @@ public class DiceAnimationTest {
         assertThrows(IllegalArgumentException.class, () -> DicePanel.dotsOf(7));
     }
 
-    // DA05. A new roll makes the dice roll for a moment
+    // DA05. A roll throws the dice onto the board
     @Test
-    void newRollStartsRolling() {
-        DicePanel dice = new DicePanel();
+    void rollThrowsTheDice() {
+        BoardPanel board = new BoardPanel();
 
-        dice.showRoll(boostRoll);
+        board.throwDice(boostRoll);
 
-        assertTrue(dice.isRolling());
+        assertTrue(board.isMoving());
+        assertEquals(2, board.getThrownDice().size());
     }
 
-    // DA06. When the roll is over the dice show the real result
+    // DA06. Every die flies with the real result of the roll, so it stops on it
     @Test
-    void rollStopsOnTheResult() {
-        DicePanel dice = new DicePanel();
-        dice.showRoll(boostRoll);
+    void thrownDiceCarryTheResult() {
+        BoardPanel board = new BoardPanel();
 
-        dice.finishRolling();
+        board.throwDice(boostRoll);
+
+        assertEquals(5, board.getThrownDice().get(0).getFace());
+        assertEquals(2, board.getThrownDice().get(1).getFace());
+    }
+
+    // DA07. With the animations off nothing flies
+    @Test
+    void noThrowWhenAnimationsAreOff() {
+        BoardOptions.setAnimations(new AppSettings(null), false);
+        BoardPanel board = new BoardPanel();
+
+        board.throwDice(boostRoll);
+
+        assertFalse(board.isMoving());
+    }
+
+    // DA08. When the throw is over the board stands still and tells it one time
+    @Test
+    void endOfTheThrowIsReported() {
+        BoardPanel board = new BoardPanel();
+        int[] reports = {0};
+        board.setStillListener(() -> reports[0]++);
+        board.throwDice(boostRoll);
+
+        board.finishThrow();
+
+        assertFalse(board.isMoving());
+        assertEquals(1, reports[0]);
+    }
+
+    // DA09. A new roll while the dice still fly throws the new roll
+    @Test
+    void newRollReplacesTheThrow() {
+        BoardPanel board = new BoardPanel();
+        board.throwDice(boostRoll);
+        DiceRollResult next = DiceRollResult.stepDiceOnly(3);
+
+        board.throwDice(next);
+
+        assertSame(next, board.getThrownRoll());
+        assertEquals(1, board.getThrownDice().size());
+    }
+
+    // DA10. The place of the dice on the card shows the result of the roll
+    @Test
+    void cardShowsTheResult() {
+        DicePanel dice = new DicePanel();
+
+        dice.showRoll(boostRoll);
 
         assertEquals(5, dice.getShownStepFace());
         assertEquals(2, dice.getShownMultiplierFace());
     }
 
-    // DA07. With the animations off the result shows at once
-    @Test
-    void noRollingWhenAnimationsAreOff() {
-        BoardOptions.setAnimations(new AppSettings(null), false);
-        DicePanel dice = new DicePanel();
-
-        dice.showRoll(boostRoll);
-
-        assertFalse(dice.isRolling());
-        assertEquals(5, dice.getShownStepFace());
-    }
-
-    // DA08. The screen shows the same roll again after every click, that does not roll the dice again
-    @Test
-    void sameRollDoesNotRollAgain() {
-        DicePanel dice = new DicePanel();
-        dice.showRoll(boostRoll);
-        dice.finishRolling();
-
-        dice.showRoll(boostRoll);
-
-        assertFalse(dice.isRolling());
-    }
-
-    // DA09. A new roll while the dice still roll jumps straight to the new result
-    @Test
-    void newRollWhileRollingJumpsToIt() {
-        DicePanel dice = new DicePanel();
-        dice.showRoll(boostRoll);
-
-        dice.showRoll(DiceRollResult.stepDiceOnly(3));
-
-        assertFalse(dice.isRolling());
-        assertEquals(3, dice.getShownStepFace());
-    }
-
-    // DA10. A roll of the step die alone shows no second die
+    // DA11. A roll of the step die alone shows no second die on the card
     @Test
     void stepDieAloneShowsOneDie() {
         DicePanel dice = new DicePanel();
+        dice.showRoll(boostRoll);
+
         dice.showRoll(DiceRollResult.stepDiceOnly(4));
-        dice.finishRolling();
 
         assertEquals(0, dice.getShownMultiplierFace());
-    }
-
-    // DA11. While it rolls, the Boost die only shows the faces it really has, 1 to 3
-    @Test
-    void boostDieRollsOnlyItsFaces() {
-        for (int tryNumber = 0; tryNumber < 50; tryNumber++) {
-            DicePanel dice = new DicePanel();
-            dice.showRoll(boostRoll);
-            int face = dice.getShownMultiplierFace();
-            dice.finishRolling();
-
-            assertTrue(face >= 1 && face <= 3, "the Boost die showed " + face);
-        }
     }
 
     // DA12. The animations choice is saved and read again the next time the game starts

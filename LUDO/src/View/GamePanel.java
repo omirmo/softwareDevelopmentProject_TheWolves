@@ -78,8 +78,10 @@ public class GamePanel extends JPanel implements GameEventListener {
     // The box of the dice shows one of two cards, the text before the first roll or the dice of the last roll
     private final CardLayout diceCards = new CardLayout();
     private final JPanel diceArea = new JPanel(diceCards);
-    // The dice drawn with their dots, they roll for a moment after every roll
+    // The dice of the last roll as cubes. They leave this place while they are thrown onto the board.
     private final DicePanel dicePanel = new DicePanel();
+    // The last roll that was shown, null before the first roll of a game
+    private DiceRollResult shownRoll;
     private final NoteText diceText = new NoteText(" ", Shade.TEXT, DICE_TEXT_WIDTH);
     private final NoteText stepsText = new NoteText(" ", Shade.MUTED, DICE_TEXT_WIDTH);
     private final JButton rollDiceButton = ButtonLook.style(new JButton(Texts.get("gp.roll")),
@@ -107,6 +109,7 @@ public class GamePanel extends JPanel implements GameEventListener {
         super(new BorderLayout(0, 0));
         // The rest happens once after each passed turn and does not repeat by itself
         rollRestTimer.setRepeats(false);
+        boardPanel.setStillListener(this::showDiceResult);
         setBorder(new Padding(2, 4, 2, 4));
         add(boardPanel, BorderLayout.CENTER);
         add(createSideCard(), BorderLayout.LINE_END);
@@ -159,17 +162,17 @@ public class GamePanel extends JPanel implements GameEventListener {
     }
 
     // The key works only when the button would work, so the short rest after a passed turn holds
-    // the key too, and it waits while a piece still walks on the board
+    // the key too, and it waits while the dice or a piece still move on the board
     void rollByKey() {
-        if (rollDiceButton.isEnabled() && !boardPanel.isWalking()) {
+        if (rollDiceButton.isEnabled() && !boardPanel.isMoving()) {
             rollDiceButton.doClick(0);
         }
     }
 
     // The controller decides if the piece may move, the same way as for a click. The key only waits
-    // while a piece still walks on the board.
+    // while the dice or a piece still move on the board.
     void chooseByKey(int pieceNumber) {
-        if (pieceKeyListener != null && !boardPanel.isWalking()) {
+        if (pieceKeyListener != null && !boardPanel.isMoving()) {
             pieceKeyListener.accept(pieceNumber);
         }
     }
@@ -486,18 +489,38 @@ public class GamePanel extends JPanel implements GameEventListener {
         requestFocusInWindow();
     }
 
-    // Shows every die of the roll and the steps it gives, as FR DICE 10 asks
+    // A new roll throws the dice onto the board, and its result shows on the card when they stop.
+    // The screen shows the same roll again after every click, and that changes nothing.
     private void showRoll(DiceRollResult roll) {
-        dicePanel.showRoll(roll);
-        if (roll.hasMultiplierDice()) {
-            diceText.setText(Texts.get("gp.stepMulti", roll.getStepDiceValue(),
-                    roll.getMultiplierDiceType().orElseThrow().getDisplayName(), roll.getMultiplierDiceValue()));
-            stepsText.setText(Texts.get("gp.stepsMulti", roll.getStepsForPieceOnBoard(), roll.getStepDiceValue()));
-        } else {
-            diceText.setText(Texts.get("gp.step", roll.getStepDiceValue()));
-            stepsText.setText(Texts.get("gp.steps", roll.getStepDiceValue()));
+        if (roll == shownRoll) {
+            return;
         }
+        shownRoll = roll;
+        boardPanel.throwDice(roll);
         diceCards.show(diceArea, ROLLED_CARD);
+        if (boardPanel.isMoving()) {
+            dicePanel.clear();
+            diceText.setText(" ");
+            stepsText.setText(" ");
+        } else {
+            showDiceResult();
+        }
+    }
+
+    // Shows every die of the last roll and the steps it gives, as FR DICE 10 asks
+    private void showDiceResult() {
+        if (shownRoll == null) {
+            return;
+        }
+        dicePanel.showRoll(shownRoll);
+        if (shownRoll.hasMultiplierDice()) {
+            diceText.setText(Texts.get("gp.stepMulti", shownRoll.getStepDiceValue(),
+                    shownRoll.getMultiplierDiceType().orElseThrow().getDisplayName(), shownRoll.getMultiplierDiceValue()));
+            stepsText.setText(Texts.get("gp.stepsMulti", shownRoll.getStepsForPieceOnBoard(), shownRoll.getStepDiceValue()));
+        } else {
+            diceText.setText(Texts.get("gp.step", shownRoll.getStepDiceValue()));
+            stepsText.setText(Texts.get("gp.steps", shownRoll.getStepDiceValue()));
+        }
     }
 
     public void showClock(String elapsedTime) {
@@ -542,6 +565,8 @@ public class GamePanel extends JPanel implements GameEventListener {
     public void clearForNewGame() {
         // A rest left from the last game must not keep the button off in the new game
         rollRestTimer.stop();
+        shownRoll = null;
+        boardPanel.stopDice();
         dicePanel.clear();
         diceCards.show(diceArea, NOT_ROLLED_CARD);
         messageArea.setText("");
