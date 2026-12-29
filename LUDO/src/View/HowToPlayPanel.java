@@ -2,7 +2,6 @@ package View;
 
 import Model.Texts;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -13,7 +12,6 @@ import javax.swing.UIManager;
 import javax.swing.text.DefaultCaret;
 import java.awt.BorderLayout;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -38,30 +36,35 @@ public class HowToPlayPanel extends JPanel {
     // Part goal has its title under howTo.goal.title and its text under howTo.goal.text.
     static final String[] PARTS = {"goal", "dice", "castle", "squares", "questions", "surprises", "block", "winning"};
 
-    private final JButton backButton = new JButton(Texts.get("common.back"));
+    // The icon next to the title of every part, in the same order
+    private static final LineIcon.Sign[] SIGNS = {LineIcon.Sign.HOME, LineIcon.Sign.DIE, LineIcon.Sign.PLAY,
+            LineIcon.Sign.GRID, LineIcon.Sign.QUESTION, LineIcon.Sign.GIFT, LineIcon.Sign.LAYERS, LineIcon.Sign.STAR};
+
+    private final JButton backButton = ButtonLook.style(new JButton(Texts.get("common.back")),
+            ButtonLook.Kind.NORMAL, LineIcon.Sign.BACK);
     private final JScrollPane scrollArea;
     // The texts of the parts, kept so the tests can read them
     private final List<JTextArea> partTexts = new ArrayList<>();
 
     public HowToPlayPanel() {
-        super(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
-
-        JLabel titleLabel = new JLabel(Texts.get("howTo.title"));
-        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 22f));
-        add(titleLabel, BorderLayout.NORTH);
+        super(new BorderLayout());
+        setBorder(new Padding(10, 20, 8, 20));
+        add(new ScreenHeader(Texts.get("howTo.title")), BorderLayout.NORTH);
 
         // One column with a title line and a text for every part of the rules
         JPanel column = new RulesColumn();
-        column.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        column.setBorder(new Padding(0, 6, 6, 14));
         GridBagConstraints place = new GridBagConstraints();
         place.gridx = 0;
         place.weightx = 1;
         place.fill = GridBagConstraints.HORIZONTAL;
         place.anchor = GridBagConstraints.FIRST_LINE_START;
         int row = 0;
-        for (String part : PARTS) {
+        for (int number = 0; number < PARTS.length; number++) {
+            String part = PARTS[number];
             JLabel partTitle = new JLabel(Texts.get("howTo." + part + ".title"));
+            partTitle.setIcon(new LineIcon(SIGNS[number], 20));
+            partTitle.setIconTextGap(10);
             partTitle.setFont(partTitle.getFont().deriveFont(Font.BOLD, 17f));
             // The title starts where a line of the language starts, on the left or on the right
             partTitle.setHorizontalAlignment(JLabel.LEADING);
@@ -80,13 +83,21 @@ public class HowToPlayPanel extends JPanel {
         place.weighty = 1;
         column.add(new JPanel(), place);
 
-        scrollArea = new JScrollPane(column);
-        scrollArea.setHorizontalScrollBarPolicy(JScrollPane.HORIZONTAL_SCROLLBAR_NEVER);
-        add(scrollArea, BorderLayout.CENTER);
+        scrollArea = new ClearScroll(column, false);
+        JPanel buttons = new JPanel(new BorderLayout());
+        buttons.setBorder(new Padding(10, 0, 0, 0));
+        buttons.add(backButton, BorderLayout.LINE_START);
+        JPanel bottom = new JPanel(new BorderLayout());
+        bottom.add(CardPanel.newLine(), BorderLayout.NORTH);
+        bottom.add(buttons, BorderLayout.CENTER);
 
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEADING));
-        buttons.add(backButton);
-        add(buttons, BorderLayout.SOUTH);
+        CardPanel card = new CardPanel(new BorderLayout(), 20);
+        card.add(scrollArea, BorderLayout.CENTER);
+        card.add(bottom, BorderLayout.SOUTH);
+        JPanel cardPlace = new JPanel(new BorderLayout());
+        cardPlace.setBorder(new Padding(0, 30, 0, 30));
+        cardPlace.add(card);
+        add(cardPlace, BorderLayout.CENTER);
     }
 
     // A text that cannot be typed in, which breaks its lines between words to fit the width of the screen
@@ -98,6 +109,7 @@ public class HowToPlayPanel extends JPanel {
         textArea.setFocusable(false);
         // The text has no background of its own, it stands on the background of the scroll area
         textArea.setOpaque(false);
+        textArea.setBorder(new Padding(0, 0, NoteText.UNDER_LAST_LINE, 0));
         // A text area normally uses a font where every letter has the same width, which looks like a
         // typewriter and breaks the joined Arabic letters apart. The font of the labels reads better,
         // and it already knows the direction of the language.
