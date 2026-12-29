@@ -17,7 +17,6 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
 import javax.swing.Scrollable;
 import javax.swing.SwingUtilities;
@@ -58,8 +57,6 @@ import java.util.function.IntConsumer;
  */
 public class GamePanel extends JPanel implements GameEventListener {
 
-    // Old messages are dropped after this many, so a long game does not fill the memory
-    private static final int MAX_MESSAGE_LINES = 200;
     // How long the roll button rests after a roll that passed the turn to the next player
     public static final int ROLL_REST_MILLIS = 600;
     // The name of the action of the Space key in the action map of the panel
@@ -95,8 +92,9 @@ public class GamePanel extends JPanel implements GameEventListener {
     private final JLabel keysHintLabel = new ShadeLabel(Texts.get("board.keysHint"), Shade.MUTED);
     // Hears the number of the piece the player chose with a key
     private IntConsumer pieceKeyListener;
-    private final JTextArea messageArea = createMessageArea();
-    private final JScrollPane messageScroll = new ClearScroll(messageArea, false);
+    // The messages of the game, every kind in its own color
+    private final MessageList messageList = new MessageList();
+    private final JScrollPane messageScroll = new ClearScroll(messageList, false);
     private final PlayersList playersList = new PlayersList();
     private final JButton exitGameButton = ButtonLook.style(new JButton(Texts.get("gp.exit")),
             ButtonLook.Kind.DANGER, LineIcon.Sign.EXIT);
@@ -110,8 +108,8 @@ public class GamePanel extends JPanel implements GameEventListener {
     private final MuteButton muteButton = new MuteButton();
     // What has to happen when the dice and the pieces stand still, in this order, see whenStill
     private final Deque<Runnable> waitingSteps = new ArrayDeque<>();
-    // Messages of the game that wait for the end of the movement, so they do not tell the result too early
-    private final List<String> waitingMessages = new ArrayList<>();
+    // Events of the game whose messages wait for the end of the movement, so they do not tell the result too early
+    private final List<GameEvent> waitingEvents = new ArrayList<>();
     // True when the game shown now waits for a roll
     private boolean waitingForRoll = false;
     // Gives the roll button back when the short rest is over
@@ -386,27 +384,6 @@ public class GamePanel extends JPanel implements GameEventListener {
         return holder;
     }
 
-    // A JLabel cannot wrap long text onto a second line, so the messages are a read only text area
-    private static JTextArea createMessageArea() {
-        JTextArea textArea = new JTextArea() {
-            private static final long serialVersionUID = 1L;
-
-            // The color is asked at every paint, so it follows a change between light and dark
-            @Override
-            public Color getForeground() {
-                return Shade.MUTED.get();
-            }
-        };
-        textArea.setEditable(false);
-        textArea.setLineWrap(true);
-        textArea.setWrapStyleWord(true);
-        textArea.setFocusable(false);
-        textArea.setOpaque(false);
-        textArea.setBorder(new Padding(0, 0, NoteText.UNDER_LAST_LINE, 0));
-        textArea.setFont(textArea.getFont().deriveFont(12f));
-        return textArea;
-    }
-
     // BoxLayout lines components up by their alignment value, so every item gets the same one.
     // In Hebrew and Arabic the items start on the right side of the card instead.
     private static JComponent leading(JComponent component) {
@@ -601,33 +578,33 @@ public class GamePanel extends JPanel implements GameEventListener {
     }
 
     /**
-     * Adds a message at the bottom of the message list and scrolls down to it.
+     * Adds a quiet message at the bottom of the message list.
      */
     public void showMessage(String message) {
-        if (messageArea.getLineCount() > MAX_MESSAGE_LINES) {
-            messageArea.setText("");
-        }
-        if (!messageArea.getText().isEmpty()) {
-            messageArea.append("\n");
-        }
-        messageArea.append(message);
-        messageArea.setCaretPosition(messageArea.getDocument().getLength());
+        messageList.addMessage(message, MessageTone.QUIET);
     }
 
     /**
-     * Called by the game for every event. The view only keeps the message, it changes nothing in the
-     * game. The message shows together with the new state, after the dice and the pieces stopped.
+     * Adds a message that explains why the player cannot do something now, in the color of a warning.
+     */
+    public void showWarning(String message) {
+        messageList.addMessage(message, MessageTone.BAD);
+    }
+
+    /**
+     * Called by the game for every event. The view only keeps the event, it changes nothing in the
+     * game. Its message shows together with the new state, after the dice and the pieces stopped.
      */
     @Override
     public void onGameEvent(GameEvent event) {
-        waitingMessages.add(event.getMessage());
+        waitingEvents.add(event);
     }
 
     private void showWaitingMessages() {
-        for (String message : waitingMessages) {
-            showMessage(message);
+        for (GameEvent event : waitingEvents) {
+            messageList.addMessage(event.getMessage(), MessageTone.of(event.getType()));
         }
-        waitingMessages.clear();
+        waitingEvents.clear();
     }
 
     /**
@@ -648,11 +625,11 @@ public class GamePanel extends JPanel implements GameEventListener {
         rollRestTimer.stop();
         shownRoll = null;
         waitingSteps.clear();
-        waitingMessages.clear();
+        waitingEvents.clear();
         boardPanel.stopDice();
         dicePanel.clear();
         diceCards.show(diceArea, NOT_ROLLED_CARD);
-        messageArea.setText("");
+        messageList.clear();
         clockLabel.setText("00:00:00");
     }
 

@@ -112,7 +112,7 @@ public class GameController implements GameEventListener {
         try {
             currentGame.rollDice();
         } catch (IllegalStateException wrongMoment) {
-            gamePanel.showMessage(wrongMoment.getMessage());
+            gamePanel.showWarning(wrongMoment.getMessage());
         }
         showMovementAndGoOn(roller);
     }
@@ -131,7 +131,7 @@ public class GameController implements GameEventListener {
             }
         } catch (IllegalArgumentException | IllegalStateException wrongChoice) {
             // The model already made sure nothing changed, so we only explain why
-            gamePanel.showMessage(wrongChoice.getMessage());
+            gamePanel.showWarning(wrongChoice.getMessage());
         }
         showMovementAndGoOn(null);
     }

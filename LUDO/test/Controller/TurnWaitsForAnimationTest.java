@@ -12,7 +12,7 @@ import java.util.List;
 import java.util.Random;
 
 import javax.swing.AbstractButton;
-import javax.swing.JTextArea;
+import javax.swing.JTextPane;
 import javax.swing.SwingUtilities;
 
 import org.junit.jupiter.api.AfterEach;
@@ -157,9 +157,9 @@ public class TurnWaitsForAnimationTest {
     // WA03. The messages do not tell the result before the dice show it
     @Test
     void messagesWaitForTheDice() throws Exception {
-        String before = partsOf(gamePanel, JTextArea.class).stream().map(JTextArea::getText).reduce("", String::concat);
+        String before = partsOf(gamePanel, JTextPane.class).stream().map(JTextPane::getText).reduce("", String::concat);
         roll();
-        String during = partsOf(gamePanel, JTextArea.class).stream().map(JTextArea::getText).reduce("", String::concat);
+        String during = partsOf(gamePanel, JTextPane.class).stream().map(JTextPane::getText).reduce("", String::concat);
         assertEquals(before, during);
     }
 
