@@ -3,13 +3,11 @@ package View;
 import Model.Question;
 import Model.Texts;
 
-import javax.swing.BorderFactory;
 import javax.swing.BoxLayout;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
-import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JTextArea;
@@ -23,7 +21,6 @@ import java.awt.Font;
 import java.awt.Toolkit;
 import java.util.ArrayList;
 import java.util.List;
-import javax.swing.JScrollPane;
 
 /**
  * The question window, screen S4 of the SRS and of our prototype.
@@ -36,7 +33,8 @@ import javax.swing.JScrollPane;
 public class QuestionDialog extends JDialog {
 
     private final List<JRadioButton> optionButtons = new ArrayList<>();
-    private final JButton answerButton = new JButton(Texts.get("qd.answer"));
+    private final JButton answerButton = ButtonLook.style(new JButton(Texts.get("qd.answer")),
+            ButtonLook.Kind.IMPORTANT, LineIcon.Sign.CHECK);
     // Stays minus one until the player chose an answer
     private int chosenOptionIndex = -1;
 
@@ -46,12 +44,10 @@ public class QuestionDialog extends JDialog {
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
 
         JPanel content = new JPanel(new BorderLayout(10, 10));
-        content.setBorder(BorderFactory.createEmptyBorder(15, 15, 15, 15));
-
-        JLabel titleLabel = new JLabel(Texts.get("qd.header", playerNickname,
-                question.getDifficulty().getDisplayName(), question.getDifficulty().getStepsForAnswer()));
-        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 14f));
-        content.add(titleLabel, BorderLayout.NORTH);
+        NoteText header = new NoteText(Texts.get("qd.header", playerNickname,
+                question.getDifficulty().getDisplayName(), question.getDifficulty().getStepsForAnswer()),
+                Shade.MUTED, 600);
+        content.add(header, BorderLayout.NORTH);
 
         JPanel center = new JPanel();
         center.setLayout(new BoxLayout(center, BoxLayout.Y_AXIS));
@@ -63,6 +59,9 @@ public class QuestionDialog extends JDialog {
         for (int index = 0; index < question.getOptions().size(); index++) {
             JRadioButton optionButton = new JRadioButton((index + 1) + ". " + question.getOptions().get(index));
             optionButton.addActionListener(event -> answerButton.setEnabled(true));
+            optionButton.setFont(optionButton.getFont().deriveFont(15f));
+            optionButton.setBorder(new Padding(6, 0, 6, 0));
+            optionButton.setIconTextGap(10);
             optionButton.setAlignmentX(Component.LEFT_ALIGNMENT);
             applyTextDirection(optionButton, question.getOptions().get(index));
             group.add(optionButton);
@@ -71,16 +70,20 @@ public class QuestionDialog extends JDialog {
         }
         // A very long answer must never push the Answer button off the screen, so the answers sit in an
         // area that scrolls when the window is not big enough for them
-        content.add(new JScrollPane(center), BorderLayout.CENTER);
+        content.add(new ClearScroll(center, true), BorderLayout.CENTER);
 
         // The button stays off until an answer is chosen, so an empty answer is impossible
         answerButton.setEnabled(false);
         answerButton.addActionListener(event -> rememberChoiceAndClose());
-        JPanel buttonArea = new JPanel(new FlowLayout(FlowLayout.TRAILING));
+        JPanel buttonArea = new JPanel(new FlowLayout(FlowLayout.TRAILING, 8, 0));
         buttonArea.add(answerButton);
         content.add(buttonArea, BorderLayout.SOUTH);
 
-        setContentPane(content);
+        // The player must answer, so the card of this window has no close button
+        DialogCard.dress(this, Texts.get("qd.title"), content, false);
+        getRootPane().setDefaultButton(answerButton);
+        // The panels inside show the card behind them
+        BackdropPanel.setPanelsSeeThrough(content, true);
         setMinimumSize(new Dimension(520, 300));
         // The window grows with the main window, so its text is as easy to read as the screens
         UiScale.apply(getContentPane(), UiScale.getCurrentFactor());
@@ -100,13 +103,14 @@ public class QuestionDialog extends JDialog {
     }
 
     private static JTextArea createWrappedText(String text) {
-        JTextArea textArea = new JTextArea(text, 3, 40);
+        JTextArea textArea = new JTextArea(text, 2, 40);
         textArea.setEditable(false);
         textArea.setLineWrap(true);
         textArea.setWrapStyleWord(true);
         textArea.setFocusable(false);
         textArea.setOpaque(false);
-        textArea.setFont(textArea.getFont().deriveFont(Font.PLAIN, 15f));
+        textArea.setBorder(new Padding(0, 0, NoteText.UNDER_LAST_LINE, 0));
+        textArea.setFont(textArea.getFont().deriveFont(Font.BOLD, 17f));
         applyTextDirection(textArea, text);
         return textArea;
     }

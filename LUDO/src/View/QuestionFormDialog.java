@@ -4,7 +4,6 @@ import Model.Question;
 import Model.QuestionDifficulty;
 import Model.Texts;
 
-import javax.swing.BorderFactory;
 import javax.swing.ButtonGroup;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
@@ -13,7 +12,6 @@ import javax.swing.JFrame;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JRadioButton;
-import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
 import java.awt.BorderLayout;
@@ -48,7 +46,6 @@ public class QuestionFormDialog extends JDialog {
     public QuestionFormDialog(JFrame owner, Question question) {
         super(owner, question == null ? Texts.get("form.addTitle") : Texts.get("form.editTitle", question.getId()), true);
         JPanel form = new JPanel(new GridBagLayout());
-        form.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
         GridBagConstraints place = new GridBagConstraints();
         place.insets = new Insets(4, 4, 4, 4);
         place.anchor = GridBagConstraints.LINE_START;
@@ -60,7 +57,7 @@ public class QuestionFormDialog extends JDialog {
         place.gridx = 1;
         questionTextArea.setLineWrap(true);
         questionTextArea.setWrapStyleWord(true);
-        form.add(new JScrollPane(questionTextArea), place);
+        form.add(new TextBox(questionTextArea), place);
 
         // One round button for every answer, and the group lets only one of them be chosen
         ButtonGroup correctGroup = new ButtonGroup();
@@ -89,21 +86,24 @@ public class QuestionFormDialog extends JDialog {
             fillWith(question);
         }
 
-        JButton saveButton = new JButton(Texts.get("form.save"));
+        JButton saveButton = ButtonLook.style(new JButton(Texts.get("form.save")),
+                ButtonLook.Kind.IMPORTANT, null);
         JButton cancelButton = new JButton(Texts.get("common.cancel"));
         saveButton.addActionListener(event -> {
             saved = true;
             setVisible(false);
         });
         cancelButton.addActionListener(event -> setVisible(false));
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING, 8, 0));
         buttons.add(saveButton);
         buttons.add(cancelButton);
 
         JPanel content = new JPanel(new BorderLayout());
         content.add(form, BorderLayout.CENTER);
         content.add(buttons, BorderLayout.SOUTH);
-        setContentPane(content);
+        DialogCard.dress(this, getTitle(), content, true);
+        // The panels inside show the card behind them
+        BackdropPanel.setPanelsSeeThrough(content, true);
         // The window grows with the main window, so its text is as easy to read as the screens
         UiScale.apply(getContentPane(), UiScale.getCurrentFactor());
         // In Hebrew and Arabic the window starts on the right, but the questions are written in English,
