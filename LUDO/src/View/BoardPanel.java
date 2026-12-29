@@ -16,10 +16,10 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
+import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
-import java.awt.Polygon;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
 import java.awt.Shape;
@@ -28,6 +28,7 @@ import java.awt.event.MouseEvent;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
+import java.awt.geom.RoundRectangle2D;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -67,6 +68,14 @@ public class BoardPanel extends JPanel {
 
     // How big a piece is when it stands alone on its square, as a part of the square
     private static final double FULL_PIECE_SIZE = 0.7;
+    // The free edge of the card around the squares, in a window of the normal size
+    private static final int CARD_EDGE = 9;
+    // The frame of a castle around the place where the pieces wait, as a part of one square
+    private static final double CASTLE_FRAME = 0.55;
+    // The purple of a gift on the dark board, brighter so it is easy to see
+    private static final Color DARK_SURPRISE_COLOR = new Color(206, 140, 240);
+    // How big a piece is while it waits in its castle, as a part of one square
+    private static final double CASTLE_PIECE_SIZE = 1.25;
     // A piece that shares its square fills this part of its cell of the grid, the rest is a gap
     private static final double GRID_PIECE_PART = 0.9;
 
@@ -120,6 +129,8 @@ public class BoardPanel extends JPanel {
 
     public BoardPanel() {
         setPreferredSize(new Dimension(600, 600));
+        // The board draws its own card, and the background of the game shows around it
+        setOpaque(false);
         // One listener hears the clicks, and the moves of the mouse for the landing preview
         MouseAdapter mouse = new MouseAdapter() {
             @Override
@@ -143,12 +154,6 @@ public class BoardPanel extends JPanel {
         };
         addMouseListener(mouse);
         addMouseMotionListener(mouse);
-    }
-
-    // The area around the board has the color of the look that is used now, see Look
-    @Override
-    public Color getBackground() {
-        return Look.colors().getBoardBackground();
     }
 
     /**
@@ -360,9 +365,12 @@ public class BoardPanel extends JPanel {
         // Smooth edges make the circles and the star look much nicer
         pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
 
-        cellSize = Math.min(getWidth(), getHeight()) / layout.getGridSize();
+        // The board lies on a card, and a small edge of the card stays free around the squares
+        int edge = UiScale.px(CardPanel.SHADOW + CARD_EDGE);
+        cellSize = Math.max(1, (Math.min(getWidth(), getHeight()) - 2 * edge) / layout.getGridSize());
         int boardWidth = cellSize * layout.getGridSize();
         boardCorner = new Point((getWidth() - boardWidth) / 2, (getHeight() - boardWidth) / 2);
+        CardPanel.paintCard(pen, boardCorner.x - edge, boardCorner.y - edge, boardWidth + 2 * edge, boardWidth + 2 * edge);
 
         drawCastles(pen);
         drawTrack(pen);
@@ -382,10 +390,13 @@ public class BoardPanel extends JPanel {
         for (PlayerColor color : PlayerColor.values()) {
             Point corner = layout.getCastleCorner(color);
             pen.setColor(ColorPalette.colorFor(color));
-            pen.fillRect(cellX(corner.x), cellY(corner.y), 6 * cellSize, 6 * cellSize);
-            // The inner square where the four pieces wait, white in the light look
-            pen.setColor(Look.colors().getSquare());
-            pen.fillRect(cellX(corner.x + 1), cellY(corner.y + 1), 4 * cellSize, 4 * cellSize);
+            pen.fill(new RoundRectangle2D.Double(cellX(corner.x), cellY(corner.y), 6 * cellSize, 6 * cellSize,
+                    cellSize * 0.3, cellSize * 0.3));
+            // The round place inside where the four pieces wait has the color of the card
+            double frame = CASTLE_FRAME * cellSize;
+            pen.setColor(Shade.CARD.get());
+            pen.fill(new RoundRectangle2D.Double(cellX(corner.x) + frame, cellY(corner.y) + frame,
+                    6 * cellSize - 2 * frame, 6 * cellSize - 2 * frame, cellSize * 1.3, cellSize * 1.3));
         }
     }
 
@@ -467,7 +478,9 @@ public class BoardPanel extends JPanel {
                 int index = piecesDrawn.getOrDefault(key, 0);
                 piecesDrawn.put(key, index + 1);
                 PiecePlace place = placesInSquare(piecesPerSpot.get(key)).get(index);
-                drawPiece(pen, piece, spot.x + place.right, spot.y + place.down, place.size);
+                // A castle has more room than a square, so its waiting pieces are bigger
+                double size = piece.isInCastle() ? CASTLE_PIECE_SIZE : place.size;
+                drawPiece(pen, piece, spot.x + place.right, spot.y + place.down, size);
             }
         }
     }
@@ -547,16 +560,29 @@ public class BoardPanel extends JPanel {
         if (BoardOptions.isColorblind()) {
             outline = ColorMarks.shapeFor(piece.getOwnerColor(), left + diameter / 2.0, top + diameter / 2.0, diameter);
         }
-        pen.setColor(ColorPalette.colorFor(piece.getOwnerColor()));
+        Color color = ColorPalette.colorFor(piece.getOwnerColor());
+        // A soft shadow under the piece, then its pale ring, then the colored middle that shines at its top
+        Graphics2D shadowPen = (Graphics2D) pen.create();
+        shadowPen.translate(0, Math.max(1.0, diameter * 0.05));
+        shadowPen.setColor(new Color(0, 0, 0, 70));
+        shadowPen.fill(outline);
+        shadowPen.dispose();
+        pen.setColor(mix(color, Color.WHITE, 0.62));
         pen.fill(outline);
-        pen.setColor(Color.BLACK);
-        pen.setStroke(new BasicStroke(1.5f));
+        // A thin line in a darker shade of the color, so the pale ring also shows on a white square
+        pen.setColor(mix(color, Color.BLACK, 0.35));
+        pen.setStroke(new BasicStroke(1f));
         pen.draw(outline);
-        // The bright yellow of the colorblind mode needs a dark number to stay easy to read
-        Color numberColor = Color.WHITE;
+        double inner = diameter * 0.84;
+        double inset = (diameter - inner) / 2;
+        Shape middle = new Ellipse2D.Double(left + inset, top + inset, inner, inner);
         if (BoardOptions.isColorblind()) {
-            numberColor = markLineColor(piece.getOwnerColor());
+            middle = ColorMarks.shapeFor(piece.getOwnerColor(), left + diameter / 2.0, top + diameter / 2.0, inner);
         }
+        pen.setPaint(new GradientPaint(0, top, mix(color, Color.WHITE, 0.25), 0, top + diameter * 0.7f, color));
+        pen.fill(middle);
+        // Yellow needs a dark number to stay easy to read, the other colors a white one
+        Color numberColor = markLineColor(piece.getOwnerColor());
         drawCenteredText(pen, String.valueOf(piece.getPieceNumber()), area, numberColor);
 
         piecesOnScreen.add(new PieceOnScreen(piece, area, outline));
@@ -570,21 +596,16 @@ public class BoardPanel extends JPanel {
         pen.drawRect(cellX(cell.x), cellY(cell.y), cellSize, cellSize);
     }
 
-    // A simple five point star made of ten corners, every second corner is closer to the middle
+    // The star of a safe square, the same star as in the list of the squares next to the board
     private void drawStar(Graphics2D pen, Point cell) {
-        double middleX = cellX(cell.x) + cellSize / 2.0;
-        double middleY = cellY(cell.y) + cellSize / 2.0;
-        double outerRadius = cellSize * 0.38;
-        double innerRadius = outerRadius * 0.45;
-        Polygon star = new Polygon();
-        for (int corner = 0; corner < 10; corner++) {
-            double radius = corner % 2 == 0 ? outerRadius : innerRadius;
-            double angle = Math.PI / 5 * corner - Math.PI / 2;
-            star.addPoint((int) (middleX + radius * Math.cos(angle)), (int) (middleY + radius * Math.sin(angle)));
-        }
-        pen.setColor(Look.colors().getSymbol());
-        pen.setStroke(new BasicStroke(1.5f));
-        pen.drawPolygon(star);
+        drawSign(pen, cell, LineIcon.Sign.STAR, 0.6, Look.colors().getSymbol());
+    }
+
+    // Draws one of the icons of the game in the middle of a square. The size is a part of the square.
+    private void drawSign(Graphics2D pen, Point cell, LineIcon.Sign sign, double size, Color color) {
+        double points = cellSize * size;
+        LineIcon.draw(pen, sign, cellX(cell.x) + (cellSize - points) / 2, cellY(cell.y) + (cellSize - points) / 2,
+                points, color, false);
     }
 
     // A small triangle in the color of the arrow that points into its home path
@@ -604,17 +625,20 @@ public class BoardPanel extends JPanel {
         pen.fillPolygon(new int[] {tipX, backLeftX, backRightX}, new int[] {tipY, backLeftY, backRightY}, 3);
     }
 
-    // A small purple gift box with a white ribbon, like the surprise squares of the spec pictures
+    // The purple gift of a surprise square, a little brighter on the dark board
     private void drawGift(Graphics2D pen, Point cell) {
-        int size = (int) (cellSize * 0.56);
-        int left = cellX(cell.x) + (cellSize - size) / 2;
-        int top = cellY(cell.y) + (cellSize - size) / 2;
-        pen.setColor(ColorPalette.SURPRISE_COLOR);
-        pen.fillRect(left, top, size, size);
-        pen.setColor(Color.WHITE);
-        pen.setStroke(new BasicStroke(Math.max(2, size / 6f)));
-        pen.drawLine(left + size / 2, top, left + size / 2, top + size);
-        pen.drawLine(left, top + size / 3, left + size, top + size / 3);
+        drawSign(pen, cell, LineIcon.Sign.GIFT, 0.62, surpriseColor());
+    }
+
+    static Color surpriseColor() {
+        return Look.isDark() ? DARK_SURPRISE_COLOR : ColorPalette.SURPRISE_COLOR;
+    }
+
+    // A color between two colors. The part says how much of the second one is in it, from 0 to 1.
+    static Color mix(Color first, Color second, double part) {
+        return new Color((int) Math.round(first.getRed() + (second.getRed() - first.getRed()) * part),
+                (int) Math.round(first.getGreen() + (second.getGreen() - first.getGreen()) * part),
+                (int) Math.round(first.getBlue() + (second.getBlue() - first.getBlue()) * part));
     }
 
     private void drawTextInCell(Graphics2D pen, Point cell, String text, Color textColor) {
@@ -622,7 +646,7 @@ public class BoardPanel extends JPanel {
     }
 
     private void drawCenteredText(Graphics2D pen, String text, Rectangle area, Color textColor) {
-        pen.setFont(new Font(Font.SANS_SERIF, Font.BOLD, Math.max(10, area.height / 2)));
+        pen.setFont(Look.font(Font.BOLD, Math.max(10, area.height / 2)));
         FontMetrics metrics = pen.getFontMetrics();
         int textX = area.x + (area.width - metrics.stringWidth(text)) / 2;
         int textY = area.y + (area.height - metrics.getHeight()) / 2 + metrics.getAscent();

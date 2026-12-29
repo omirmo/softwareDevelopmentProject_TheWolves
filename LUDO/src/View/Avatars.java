@@ -1,25 +1,20 @@
 package View;
 
-import Model.Player;
 import Model.Texts;
 
 import java.awt.AlphaComposite;
 import java.awt.Color;
 import java.awt.Component;
-import java.awt.FlowLayout;
 import java.awt.Graphics2D;
 import java.awt.Polygon;
 import java.awt.geom.Ellipse2D;
 import java.awt.image.BufferedImage;
 
-import javax.swing.Box;
 import javax.swing.DefaultListCellRenderer;
 import javax.swing.ImageIcon;
 import javax.swing.JComboBox;
-import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JList;
-import javax.swing.JPanel;
 
 /**
  * The avatars the players choose on the setup screen, small round pictures of wolf heads.
@@ -205,30 +200,6 @@ public final class Avatars {
         box.setRenderer(new ChoiceRenderer());
         box.setToolTipText(Texts.get("look.avatar"));
         return box;
-    }
-
-    /**
-     * Puts the color list and the avatar list of a setup row next to each other in one small
-     * row, so the avatar stays close to the color it belongs with.
-     */
-    public static JPanel sideBySide(JComponent colorBox, JComponent avatarBox) {
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
-        row.add(colorBox);
-        row.add(Box.createHorizontalStrut(8));
-        row.add(avatarBox);
-        return row;
-    }
-
-    /**
-     * Shows the avatar of the player at the start of a label, or no picture when there is no
-     * player, for example after the end of the game.
-     */
-    public static void showOn(JLabel label, Player player) {
-        if (player == null) {
-            label.setIcon(null);
-        } else {
-            label.setIcon(icon(player.getAvatarNumber(), UiScale.px(TURN_SIZE)));
-        }
     }
 
     /**

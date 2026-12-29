@@ -9,7 +9,6 @@ import Model.Texts;
 import Model.TurnPhase;
 import javax.swing.AbstractAction;
 import javax.swing.ActionMap;
-import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.InputMap;
@@ -20,13 +19,21 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
+import javax.swing.Scrollable;
 import javax.swing.Timer;
 import java.awt.BorderLayout;
+import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.FontMetrics;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
+import java.awt.GridBagLayout;
+import java.awt.Rectangle;
+import java.awt.RenderingHints;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.awt.event.ComponentAdapter;
@@ -37,9 +44,10 @@ import java.util.function.IntConsumer;
 /**
  * The game screen, screen S3 of the SRS and of our prototype.
  *
- * The board fills the left side. The column on the right shows whose turn it is and what
- * to do next, the game time, both dice of the last roll with the steps they give, the Roll
- * dice button, short messages, the list of players and a short legend of the squares. This panel only shows things. The controller tells it when to refresh.
+ * The board fills the left side. The card on the right shows whose turn it is and what to do
+ * next, the game time, both dice of the last roll with the steps they give, the Roll dice button,
+ * the list of players, short messages and a short legend of the squares. This panel only shows
+ * things. The controller tells it when to refresh.
  *
  * The panel is also an observer of the game. It hears every event of the game and adds the
  * message of the event to the list of messages, so the players can follow every step.
@@ -54,28 +62,41 @@ public class GamePanel extends JPanel implements GameEventListener {
     static final String ROLL_KEY_ACTION = "rollDice";
     // The keys 1 to 4 choose a piece, their actions are named choosePiece1 to choosePiece4
     static final String PIECE_KEY_ACTION = "choosePiece";
-
+    // The widths of the side card and of the texts in it, in a window of the normal size
+    private static final int SIDE_WIDTH = 366;
+    private static final int ACTION_WIDTH = 180;
+    private static final int DICE_TEXT_WIDTH = 186;
+    // The names of the two cards in the box of the dice
+    private static final String NOT_ROLLED_CARD = "notRolled";
+    private static final String ROLLED_CARD = "rolled";
 
     private final BoardPanel boardPanel = new BoardPanel();
-    private final JLabel turnLabel = new JLabel(" ");
-    private final JLabel nextActionLabel = new JLabel(" ");
-    private final JLabel clockLabel = new JLabel(Texts.get("gp.clock", "00:00:00"));
-    private final JLabel diceLabel = new JLabel(Texts.get("gp.notRolled"));
+    private final AvatarView turnAvatar = new AvatarView(Avatars.TURN_SIZE);
+    private final FittingLabel turnLabel = new FittingLabel();
+    // What the player does next. A long line goes on under itself, so the place for it is two lines high.
+    private final NoteText nextActionText = new NoteText(" ", Shade.MUTED, ACTION_WIDTH);
+    private final JLabel clockLabel = new ShadeLabel("00:00:00", Shade.TEXT);
+    // The box of the dice shows one of two cards, the text before the first roll or the dice of the last roll
+    private final CardLayout diceCards = new CardLayout();
+    private final JPanel diceArea = new JPanel(diceCards);
     // The dice drawn with their dots, they roll for a moment after every roll
     private final DicePanel dicePanel = new DicePanel();
-    private final JLabel stepsLabel = new JLabel(" ");
-    private final JButton rollDiceButton = new JButton(Texts.get("gp.roll"));
+    private final NoteText diceText = new NoteText(" ", Shade.TEXT, DICE_TEXT_WIDTH);
+    private final NoteText stepsText = new NoteText(" ", Shade.MUTED, DICE_TEXT_WIDTH);
+    private final JButton rollDiceButton = ButtonLook.style(new JButton(Texts.get("gp.roll")),
+            ButtonLook.Kind.IMPORTANT, LineIcon.Sign.DIE);
     // A short line under the button that tells the players about the keys
-    private final JLabel keysHintLabel = new JLabel(Texts.get("board.keysHint"));
+    private final JLabel keysHintLabel = new ShadeLabel(Texts.get("board.keysHint"), Shade.MUTED);
     // Hears the number of the piece the player chose with a key
     private IntConsumer pieceKeyListener;
-    // A JLabel cannot wrap long text onto a second line, so we use read only text areas instead
-    private final JTextArea messageArea = createTextArea(8);
-    private final JScrollPane messageScroll = new JScrollPane(messageArea);
-    private final JTextArea playersArea = createTextArea(4);
-    private final JTextArea legendArea = createTextArea(4);
-    private final JButton exitGameButton = new JButton(Texts.get("gp.exit"));
-    private final JButton settingsButton = new JButton(Texts.get("settings.button"));
+    private final JTextArea messageArea = createMessageArea();
+    private final JScrollPane messageScroll = new ClearScroll(messageArea, false);
+    private final PlayersList playersList = new PlayersList();
+    private final JButton exitGameButton = ButtonLook.style(new JButton(Texts.get("gp.exit")),
+            ButtonLook.Kind.DANGER, LineIcon.Sign.EXIT);
+    private final JButton settingsButton = ButtonLook.style(new JButton(Texts.get("settings.button")),
+            ButtonLook.Kind.NORMAL, LineIcon.Sign.GEAR);
+    private final ThemeSwitch themeSwitch = new ThemeSwitch();
     // Silences the music and the sounds with one click, see MuteButton
     private final MuteButton muteButton = new MuteButton();
     // True when the game shown now waits for a roll
@@ -84,12 +105,12 @@ public class GamePanel extends JPanel implements GameEventListener {
     private final Timer rollRestTimer = new Timer(ROLL_REST_MILLIS, event -> rollDiceButton.setEnabled(waitingForRoll));
 
     public GamePanel() {
-        super(new BorderLayout(10, 10));
+        super(new BorderLayout(0, 0));
         // The rest happens once after each passed turn and does not repeat by itself
         rollRestTimer.setRepeats(false);
-        setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
+        setBorder(new Padding(2, 4, 2, 4));
         add(boardPanel, BorderLayout.CENTER);
-        add(createSideColumn(), BorderLayout.LINE_END);
+        add(createSideCard(), BorderLayout.LINE_END);
         setUpKeys();
     }
 
@@ -127,6 +148,7 @@ public class GamePanel extends JPanel implements GameEventListener {
         settingsButton.setFocusable(false);
         muteButton.setFocusable(false);
         exitGameButton.setFocusable(false);
+        themeSwitch.setFocusable(false);
         // The button that opened the game is hidden now and lost the focus, so the game screen
         // takes it as soon as it shows, and the very first Space of the game works too
         addComponentListener(new ComponentAdapter() {
@@ -160,72 +182,256 @@ public class GamePanel extends JPanel implements GameEventListener {
         this.pieceKeyListener = listener;
     }
 
-    private JPanel createSideColumn() {
-        JPanel column = new JPanel();
-        column.setLayout(new BoxLayout(column, BoxLayout.Y_AXIS));
-        column.setPreferredSize(new Dimension(300, 600));
-
-        turnLabel.setFont(turnLabel.getFont().deriveFont(Font.BOLD, 20f));
-        diceLabel.setFont(diceLabel.getFont().deriveFont(Font.BOLD, 16f));
-        rollDiceButton.setFont(rollDiceButton.getFont().deriveFont(Font.BOLD, 16f));
-
-        column.add(leftAligned(turnLabel));
-        column.add(leftAligned(nextActionLabel));
-        column.add(Box.createVerticalStrut(10));
-        column.add(leftAligned(clockLabel));
-        column.add(Box.createVerticalStrut(20));
-        column.add(leftAligned(dicePanel));
-        column.add(leftAligned(diceLabel));
-        column.add(leftAligned(stepsLabel));
-        column.add(Box.createVerticalStrut(8));
-        column.add(leftAligned(rollDiceButton));
-        column.add(leftAligned(keysHintLabel));
-        column.add(Box.createVerticalStrut(20));
-        column.add(leftAligned(new JLabel(Texts.get("gp.messages"))));
-        messageScroll.setPreferredSize(new Dimension(300, 190));
-        messageScroll.setMaximumSize(new Dimension(300, 190));
-        column.add(leftAligned(messageScroll));
-        column.add(Box.createVerticalStrut(10));
-        column.add(leftAligned(new JLabel(Texts.get("gp.players"))));
-        column.add(leftAligned(playersArea));
-        column.add(Box.createVerticalStrut(10));
-        column.add(leftAligned(new JLabel(Texts.get("gp.squares"))));
-        // The legend helps players who do not know the special squares yet, see FR UI 4
-        legendArea.setText(Texts.get("gp.legend1") + "\n" + Texts.get("gp.legend2") + "\n"
-                + Texts.get("gp.legend3") + "\n" + Texts.get("gp.legend4"));
-        column.add(leftAligned(legendArea));
-        column.add(Box.createVerticalGlue());
-        // The settings and the exit sit side by side at the bottom of the column
-        JPanel bottomButtons = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
-        bottomButtons.add(settingsButton);
-        bottomButtons.add(Box.createHorizontalStrut(10));
-        bottomButtons.add(muteButton);
-        bottomButtons.add(Box.createHorizontalStrut(10));
-        bottomButtons.add(exitGameButton);
-        column.add(leftAligned(bottomButtons));
-        return column;
+    // The card next to the board. Its top and its buttons always stay in sight, and the part between
+    // them can be scrolled when the window is low or the text is large.
+    private JPanel createSideCard() {
+        CardPanel card = new CardPanel(new BorderLayout(0, 0), 12);
+        card.setPreferredSize(new Dimension(SIDE_WIDTH, 600));
+        card.add(createTop(), BorderLayout.NORTH);
+        card.add(createMiddle(), BorderLayout.CENTER);
+        card.add(createBottom(), BorderLayout.SOUTH);
+        return card;
     }
 
-    private static JTextArea createTextArea(int rows) {
-        JTextArea textArea = new JTextArea(rows, 22);
+    // Whose turn it is, the time and the dice
+    private JPanel createTop() {
+        turnLabel.setFont(turnLabel.getFont().deriveFont(Font.BOLD, 20f));
+        nextActionText.setFont(nextActionText.getFont().deriveFont(12f));
+        JPanel words = new JPanel();
+        words.setLayout(new BoxLayout(words, BoxLayout.Y_AXIS));
+        words.setBorder(new Padding(0, 8, 0, 6));
+        words.add(leading(turnLabel));
+        words.add(leading(nextActionText));
+
+        themeSwitch.setPreferredSize(new Dimension(70, 32));
+        themeSwitch.setMinimumSize(new Dimension(70, 32));
+        themeSwitch.setMaximumSize(new Dimension(70, 32));
+        JPanel turn = new JPanel(new BorderLayout());
+        // The place for two lines under the name is always free, so the card does not jump between turns
+        turn.setPreferredSize(new Dimension(SIDE_WIDTH - 44, 60));
+        turn.add(atTheTop(turnAvatar), BorderLayout.LINE_START);
+        turn.add(words, BorderLayout.CENTER);
+        turn.add(atTheTop(themeSwitch), BorderLayout.LINE_END);
+
+        JPanel clock = new JPanel(new BorderLayout());
+        clock.setBorder(new Padding(0, 0, 6, 0));
+        clock.add(new ShadeLabel(Texts.get("gp.timeTitle"), Shade.TEXT), BorderLayout.LINE_START);
+        clockLabel.setFont(clockLabel.getFont().deriveFont(Font.BOLD));
+        clock.add(clockLabel, BorderLayout.LINE_END);
+
+        JPanel top = new JPanel(new BorderLayout());
+        top.add(turn, BorderLayout.NORTH);
+        top.add(clock, BorderLayout.CENTER);
+        top.add(createDiceBox(), BorderLayout.SOUTH);
+        return top;
+    }
+
+    // The soft box with the dice of the last roll and the button that rolls them
+    private JPanel createDiceBox() {
+        JPanel texts = new JPanel();
+        texts.setLayout(new BoxLayout(texts, BoxLayout.Y_AXIS));
+        diceText.setFont(diceText.getFont().deriveFont(Font.BOLD, 12f));
+        stepsText.setFont(stepsText.getFont().deriveFont(12f));
+        texts.add(leading(diceText));
+        texts.add(leading(stepsText));
+        JPanel rolled = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
+        rolled.add(dicePanel);
+        rolled.add(Box.createHorizontalStrut(10));
+        rolled.add(texts);
+        JLabel notRolled = new ShadeLabel(Texts.get("gp.notRolled"), Shade.TEXT);
+        notRolled.setHorizontalAlignment(JLabel.CENTER);
+        diceArea.setPreferredSize(new Dimension(280, 62));
+        diceArea.add(notRolled, NOT_ROLLED_CARD);
+        diceArea.add(rolled, ROLLED_CARD);
+
+        rollDiceButton.setFont(rollDiceButton.getFont().deriveFont(Font.BOLD, 16f));
+        rollDiceButton.setPreferredSize(new Dimension(280, 40));
+        keysHintLabel.setFont(keysHintLabel.getFont().deriveFont(11f));
+        keysHintLabel.setHorizontalAlignment(JLabel.CENTER);
+        keysHintLabel.setBorder(new Padding(4, 0, 0, 0));
+
+        JPanel box = new JPanel(new BorderLayout()) {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            protected void paintComponent(Graphics graphics) {
+                FieldLook.paintBox(graphics, this, false);
+            }
+        };
+        box.setBorder(new Padding(6, 12, 6, 12));
+        box.add(diceArea, BorderLayout.NORTH);
+        box.add(rollDiceButton, BorderLayout.CENTER);
+        box.add(keysHintLabel, BorderLayout.SOUTH);
+        return box;
+    }
+
+    // The players, the messages and the list of the special squares
+    private JComponent createMiddle() {
+        messageScroll.setPreferredSize(new Dimension(280, 52));
+        JPanel messages = new JPanel(new BorderLayout());
+        messages.add(title("gp.messages"), BorderLayout.NORTH);
+        messages.add(messageScroll, BorderLayout.CENTER);
+        // The legend helps players who do not know the special squares yet, see FR UI 4
+        JPanel squares = new JPanel(new BorderLayout());
+        squares.add(title("gp.squares"), BorderLayout.NORTH);
+        squares.add(new SquaresLegend(), BorderLayout.CENTER);
+        JPanel players = new JPanel(new BorderLayout());
+        players.add(title("gp.players"), BorderLayout.NORTH);
+        players.add(playersList, BorderLayout.CENTER);
+
+        JPanel middle = new MiddlePart();
+        middle.setBorder(new Padding(0, 0, 4, 0));
+        middle.add(players, BorderLayout.NORTH);
+        // The messages get all the room that is left
+        middle.add(messages, BorderLayout.CENTER);
+        middle.add(squares, BorderLayout.SOUTH);
+        return new ClearScroll(middle, false);
+    }
+
+    /**
+     * The part of the card that can be scrolled up and down. It is always as wide as the card, so a
+     * long name never pushes it out, and it is never lower than its place, so the messages fill it.
+     */
+    private static final class MiddlePart extends JPanel implements Scrollable {
+
+        private static final long serialVersionUID = 1L;
+
+        MiddlePart() {
+            super(new BorderLayout());
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportWidth() {
+            return true;
+        }
+
+        @Override
+        public boolean getScrollableTracksViewportHeight() {
+            return getParent().getHeight() > getPreferredSize().height;
+        }
+
+        @Override
+        public Dimension getPreferredScrollableViewportSize() {
+            return getPreferredSize();
+        }
+
+        @Override
+        public int getScrollableUnitIncrement(Rectangle visible, int orientation, int direction) {
+            return 16;
+        }
+
+        @Override
+        public int getScrollableBlockIncrement(Rectangle visible, int orientation, int direction) {
+            return visible.height;
+        }
+    }
+
+    // The settings, the sound and the exit side by side at the bottom of the card
+    private JPanel createBottom() {
+        JPanel buttons = new JPanel(new BorderLayout());
+        buttons.setBorder(new Padding(8, 0, 0, 0));
+        for (JButton button : new JButton[] {settingsButton, muteButton, exitGameButton}) {
+            button.setBorder(new Padding(7, 8, 7, 8));
+            button.setFont(button.getFont().deriveFont(Font.BOLD, 12f));
+            button.setIconTextGap(5);
+        }
+        JPanel middle = new JPanel(new GridBagLayout());
+        middle.add(muteButton);
+        buttons.add(settingsButton, BorderLayout.LINE_START);
+        buttons.add(middle, BorderLayout.CENTER);
+        buttons.add(exitGameButton, BorderLayout.LINE_END);
+        JPanel bottom = new JPanel(new BorderLayout());
+        bottom.add(CardPanel.newLine(), BorderLayout.NORTH);
+        bottom.add(buttons, BorderLayout.CENTER);
+        return bottom;
+    }
+
+    // The bold name of a part of the card
+    private static JLabel title(String textKey) {
+        JLabel title = new ShadeLabel(Texts.get(textKey), Shade.TEXT);
+        title.setFont(title.getFont().deriveFont(Font.BOLD, 15f));
+        title.setBorder(new Padding(5, 0, 2, 0));
+        return title;
+    }
+
+    // Keeps a part at the top of its place, also when the place is higher than the part
+    private static JPanel atTheTop(JComponent part) {
+        JPanel holder = new JPanel(new BorderLayout());
+        holder.add(part, BorderLayout.NORTH);
+        return holder;
+    }
+
+    // A JLabel cannot wrap long text onto a second line, so the messages are a read only text area
+    private static JTextArea createMessageArea() {
+        JTextArea textArea = new JTextArea() {
+            private static final long serialVersionUID = 1L;
+
+            // The color is asked at every paint, so it follows a change between light and dark
+            @Override
+            public Color getForeground() {
+                return Shade.MUTED.get();
+            }
+        };
         textArea.setEditable(false);
         textArea.setLineWrap(true);
         textArea.setWrapStyleWord(true);
         textArea.setFocusable(false);
-        textArea.setMaximumSize(new Dimension(300, rows * 22));
-        // The usual font of a text area gives every letter the same width, which breaks the joined
-        // Arabic letters apart, so Hebrew and Arabic use the normal font of the screens
-        if (Texts.isRightToLeft()) {
-            textArea.setFont(new Font(Font.DIALOG, Font.PLAIN, textArea.getFont().getSize()));
-        }
+        textArea.setOpaque(false);
+        textArea.setBorder(new Padding(0, 0, NoteText.UNDER_LAST_LINE, 0));
+        textArea.setFont(textArea.getFont().deriveFont(12f));
         return textArea;
     }
 
     // BoxLayout lines components up by their alignment value, so every item gets the same one.
-    // In Hebrew and Arabic the items start on the right side of the column instead.
-    private static Component leftAligned(JComponent component) {
+    // In Hebrew and Arabic the items start on the right side of the card instead.
+    private static JComponent leading(JComponent component) {
         component.setAlignmentX(Texts.isRightToLeft() ? Component.RIGHT_ALIGNMENT : Component.LEFT_ALIGNMENT);
         return component;
+    }
+
+    /**
+     * The line with the name of the player. A long name gets smaller letters, so it is never cut.
+     */
+    private static final class FittingLabel extends JLabel {
+
+        private static final long serialVersionUID = 1L;
+        private static final float SMALLEST_FONT = 9f;
+
+        FittingLabel() {
+            super(" ");
+        }
+
+        @Override
+        public Color getForeground() {
+            return Shade.TEXT.get();
+        }
+
+        @Override
+        public Dimension getMinimumSize() {
+            return new Dimension(0, super.getMinimumSize().height);
+        }
+
+        @Override
+        public Dimension getMaximumSize() {
+            return new Dimension(Short.MAX_VALUE, super.getPreferredSize().height);
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            Graphics2D pen = (Graphics2D) graphics.create();
+            pen.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+            Font font = getFont();
+            while (font.getSize2D() > SMALLEST_FONT && getFontMetrics(font).stringWidth(getText()) > getWidth()) {
+                font = font.deriveFont(font.getSize2D() - 0.5f);
+            }
+            FontMetrics metrics = getFontMetrics(font);
+            boolean fromLeft = getComponentOrientation().isLeftToRight();
+            int x = fromLeft ? 0 : getWidth() - metrics.stringWidth(getText());
+            pen.setFont(font);
+            pen.setColor(getForeground());
+            pen.drawString(getText(), x, (getHeight() - metrics.getHeight()) / 2 + metrics.getAscent());
+            pen.dispose();
+        }
     }
 
     public BoardPanel getBoardPanel() {
@@ -239,30 +445,24 @@ public class GamePanel extends JPanel implements GameEventListener {
     public void showGameState(GameSession game) {
         Player currentPlayer = game.getCurrentPlayer();
         turnLabel.setText(Texts.get("gp.turn", currentPlayer.getNickname()));
-        turnLabel.setForeground(ColorPalette.colorFor(currentPlayer.getColor()));
-        // The avatar of the player stands before the name, and after the end nobody has one
-        Avatars.showOn(turnLabel, game.isGameOver() ? null : currentPlayer);
+        turnAvatar.showAvatar(currentPlayer.getAvatarNumber());
         // After the end nobody has a turn any more
         if (game.isGameOver()) {
             turnLabel.setText(Texts.get("gp.gameOver"));
-            turnLabel.setForeground(Color.BLACK);
-        }
-        // The game over text takes the text color of the look, so it is also readable in the dark look
-        if (game.isGameOver()) {
-            turnLabel.setForeground(Look.colors().getText());
+            turnAvatar.showAvatar(0);
         }
 
         waitingForRoll = game.getTurnPhase() == TurnPhase.WAITING_FOR_ROLL;
         if (waitingForRoll) {
-            nextActionLabel.setText(Texts.get("gp.doRoll"));
+            nextActionText.setText(Texts.get("gp.doRoll"));
         } else if (game.getTurnPhase() == TurnPhase.WAITING_FOR_ANSWER) {
-            nextActionLabel.setText(Texts.get("gp.doAnswer"));
+            nextActionText.setText(Texts.get("gp.doAnswer"));
         } else if (game.getTurnPhase() == TurnPhase.WAITING_FOR_OPPONENT_PIECE) {
-            nextActionLabel.setText(Texts.get("gp.doOpponent"));
+            nextActionText.setText(Texts.get("gp.doOpponent"));
         } else if (game.isGameOver()) {
-            nextActionLabel.setText(Texts.get("gp.isOver"));
+            nextActionText.setText(Texts.get("gp.isOver"));
         } else {
-            nextActionLabel.setText(Texts.get("gp.doPiece"));
+            nextActionText.setText(Texts.get("gp.doPiece"));
         }
         // During the short rest the button stays off, the timer gives it back
         rollDiceButton.setEnabled(waitingForRoll && !rollRestTimer.isRunning());
@@ -272,21 +472,7 @@ public class GamePanel extends JPanel implements GameEventListener {
             showRoll(lastRoll);
         }
 
-        StringBuilder playersText = new StringBuilder();
-        for (Player player : game.getPlayers()) {
-            playersText.append(Texts.get("gp.playerLine", player.getNickname(), player.getColor().getDisplayName(),
-                    player.countFinishedPieces(), Player.PIECES_PER_PLAYER));
-            if (player.missesNextTurn()) {
-                playersText.append(Texts.get("gp.missesNext"));
-            }
-            // A player who finished shows the place, counted from 1
-            int place = game.getRanking().indexOf(player) + 1;
-            if (place > 0) {
-                playersText.append(Texts.get("gp.place", place));
-            }
-            playersText.append("\n");
-        }
-        playersArea.setText(playersText.toString());
+        playersList.showPlayers(game);
 
         // A preview of the last state is old now, the game shows it again for the piece under the mouse
         boardPanel.clearLandingPreview();
@@ -301,17 +487,18 @@ public class GamePanel extends JPanel implements GameEventListener {
     private void showRoll(DiceRollResult roll) {
         dicePanel.showRoll(roll);
         if (roll.hasMultiplierDice()) {
-            diceLabel.setText(Texts.get("gp.stepMulti", roll.getStepDiceValue(),
+            diceText.setText(Texts.get("gp.stepMulti", roll.getStepDiceValue(),
                     roll.getMultiplierDiceType().orElseThrow().getDisplayName(), roll.getMultiplierDiceValue()));
-            stepsLabel.setText(Texts.get("gp.stepsMulti", roll.getStepsForPieceOnBoard(), roll.getStepDiceValue()));
+            stepsText.setText(Texts.get("gp.stepsMulti", roll.getStepsForPieceOnBoard(), roll.getStepDiceValue()));
         } else {
-            diceLabel.setText(Texts.get("gp.step", roll.getStepDiceValue()));
-            stepsLabel.setText(Texts.get("gp.steps", roll.getStepDiceValue()));
+            diceText.setText(Texts.get("gp.step", roll.getStepDiceValue()));
+            stepsText.setText(Texts.get("gp.steps", roll.getStepDiceValue()));
         }
+        diceCards.show(diceArea, ROLLED_CARD);
     }
 
     public void showClock(String elapsedTime) {
-        clockLabel.setText(Texts.get("gp.clock", elapsedTime));
+        clockLabel.setText(elapsedTime);
     }
 
     /**
@@ -353,10 +540,9 @@ public class GamePanel extends JPanel implements GameEventListener {
         // A rest left from the last game must not keep the button off in the new game
         rollRestTimer.stop();
         dicePanel.clear();
-        diceLabel.setText(Texts.get("gp.notRolled"));
-        stepsLabel.setText(" ");
+        diceCards.show(diceArea, NOT_ROLLED_CARD);
         messageArea.setText("");
-        clockLabel.setText(Texts.get("gp.clock", "00:00:00"));
+        clockLabel.setText("00:00:00");
     }
 
     public void addRollDiceListener(ActionListener listener) {

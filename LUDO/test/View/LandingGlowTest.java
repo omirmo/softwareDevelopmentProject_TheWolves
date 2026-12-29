@@ -120,7 +120,8 @@ class LandingGlowTest {
     void glowIsOneCellBig() {
         boardPanel.showLandingPreview(firstPiece, 7);
         paint();
-        int cellSize = 600 / new BoardLayout(board.getRingCount()).getGridSize();
+        // The card of the board keeps 19 points free on every side, 10 for its shadow and 9 for its edge
+        int cellSize = (600 - 2 * 19) / new BoardLayout(board.getRingCount()).getGridSize();
 
         assertEquals(cellSize, boardPanel.getPreviewArea().width);
     }

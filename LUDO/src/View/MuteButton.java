@@ -31,7 +31,10 @@ public class MuteButton extends JButton {
 
     // The text says what a click does, Mute while sound is on and Unmute while it is muted
     private void showState() {
-        setText(SoundChoices.current().isMuteAll() ? Texts.get("sound.unmute") : Texts.get("sound.mute"));
+        boolean muted = SoundChoices.current().isMuteAll();
+        setText(muted ? Texts.get("sound.unmute") : Texts.get("sound.mute"));
+        // The icon shows the same as the words, what the click does
+        setIcon(new LineIcon(muted ? LineIcon.Sign.SPEAKER : LineIcon.Sign.MUTED, 16));
     }
 
     // The button listens only while it is on a screen, so an old window that was made again

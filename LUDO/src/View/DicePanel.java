@@ -32,6 +32,9 @@ public class DicePanel extends JComponent {
     static final int ROLL_MILLIS = 560;
     static final int FRAME_MILLIS = 70;
 
+    // The height of the place for the dice and the gap between them, in a window of the normal size
+    private static final int HEIGHT = 48;
+    private static final int DICE_GAP = 4;
     private static final Color MULTIPLIER_DIE_COLOR = new Color(106, 27, 154);
 
     // The roll the dice show now or roll toward. It is null before the first roll of a game.
@@ -46,8 +49,19 @@ public class DicePanel extends JComponent {
     private final Timer rollTimer = new Timer(FRAME_MILLIS, event -> nextFrame());
 
     public DicePanel() {
-        setPreferredSize(new Dimension(150, 64));
-        setMaximumSize(new Dimension(150, 64));
+        setOpaque(false);
+    }
+
+    // The place is exactly as wide as the dice that are shown, so the words start right after them
+    @Override
+    public Dimension getPreferredSize() {
+        int height = UiScale.px(HEIGHT);
+        return new Dimension(multiplierFaces > 0 ? 2 * height + UiScale.px(DICE_GAP) : height, height);
+    }
+
+    @Override
+    public Dimension getMaximumSize() {
+        return getPreferredSize();
     }
 
     /**
@@ -64,6 +78,8 @@ public class DicePanel extends JComponent {
         if (roll.hasMultiplierDice()) {
             multiplierFaces = roll.getMultiplierDiceType().orElseThrow().getHighestFace();
         }
+        // One die or two dice need another width
+        revalidate();
         if (stillRolling || !BoardOptions.isAnimations()) {
             finishRolling();
             return;
@@ -167,15 +183,17 @@ public class DicePanel extends JComponent {
         }
         Graphics2D pen = (Graphics2D) graphics;
         pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        int size = Math.min(getHeight() - 4, getWidth() / 2 - 8);
+        // A few points stay free around a die, so it has room to lean while it rolls
+        int free = Math.max(3, getHeight() / 12);
+        int size = getHeight() - 2 * free;
         // A die that rolls leans a little, so the player sees the movement
         double lean = 0;
         if (isRolling()) {
             lean = (random.nextDouble() - 0.5) * 0.5;
         }
-        drawDie(pen, 2, 2, size, stepFace, Color.WHITE, Color.BLACK, lean);
+        drawDie(pen, free, free, size, stepFace, Color.WHITE, Color.BLACK, lean);
         if (multiplierFace > 0) {
-            drawDie(pen, size + 14, 2, size, multiplierFace, MULTIPLIER_DIE_COLOR, Color.WHITE, -lean);
+            drawDie(pen, getWidth() - size - free, free, size, multiplierFace, MULTIPLIER_DIE_COLOR, Color.WHITE, -lean);
         }
     }
 
@@ -184,7 +202,7 @@ public class DicePanel extends JComponent {
             double angle) {
         Graphics2D diePen = (Graphics2D) pen.create();
         diePen.rotate(angle, left + size / 2.0, top + size / 2.0);
-        int corner = size / 5;
+        int corner = size / 3;
         diePen.setColor(dieColor);
         diePen.fillRoundRect(left, top, size, size, corner, corner);
         diePen.setColor(Color.DARK_GRAY);
