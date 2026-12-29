@@ -30,6 +30,7 @@ import java.awt.geom.Ellipse2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -138,6 +139,10 @@ public class BoardPanel extends JPanel {
     // Hears that the dice lie on the board and everything on it stands still again
     private Runnable stillListener;
 
+    // The squares of the board as a ready picture, kept only while something moves
+    private transient BufferedImage squaresPicture;
+    private boolean squaresPictureDark = false;
+
     // These two are set at the start of every paint
     private int cellSize;
     private Point boardCorner = new Point(0, 0);
@@ -178,6 +183,7 @@ public class BoardPanel extends JPanel {
         boolean newBoard = boardToShow != board;
         if (newBoard) {
             layout = new BoardLayout(boardToShow.getRingCount());
+            squaresPicture = null;
         }
         this.board = boardToShow;
         this.players = List.copyOf(playersToShow);
@@ -466,7 +472,13 @@ public class BoardPanel extends JPanel {
         int boardWidth = cellSize * layout.getGridSize();
         boardCorner = new Point((getWidth() - boardWidth) / 2, (getHeight() - boardWidth) / 2);
 
-        drawSquares(pen, edge, boardWidth);
+        if (isMoving()) {
+            drawSquaresFast(pen, edge, boardWidth);
+        } else {
+            // Nothing moves, so the kept picture is not needed and the next movement makes a new one
+            squaresPicture = null;
+            drawSquares(pen, edge, boardWidth);
+        }
         if (BoardOptions.isMarks()) {
             drawMarks(pen);
         }
@@ -489,6 +501,29 @@ public class BoardPanel extends JPanel {
         if (BoardOptions.isColorblind()) {
             drawColorblindMarks(pen);
         }
+    }
+
+    // While something moves the board is painted about sixty times in a second. The Hard board has
+    // hundreds of squares, so we draw them once into a picture and then only show this picture. The
+    // picture has the real points of the screen, so it stays sharp on a screen with a bigger scale.
+    private void drawSquaresFast(Graphics2D pen, int edge, int boardWidth) {
+        double scale = pen.getTransform().getScaleX();
+        int wide = (int) Math.ceil(getWidth() * scale);
+        int high = (int) Math.ceil(getHeight() * scale);
+        if (squaresPicture == null || squaresPicture.getWidth() != wide || squaresPicture.getHeight() != high
+                || squaresPictureDark != Look.isDark()) {
+            squaresPicture = new BufferedImage(wide, high, BufferedImage.TYPE_INT_ARGB_PRE);
+            squaresPictureDark = Look.isDark();
+            Graphics2D picturePen = squaresPicture.createGraphics();
+            picturePen.setRenderingHints(pen.getRenderingHints());
+            picturePen.scale(scale, scale);
+            drawSquares(picturePen, edge, boardWidth);
+            picturePen.dispose();
+        }
+        Graphics2D screenPen = (Graphics2D) pen.create();
+        screenPen.scale(1 / scale, 1 / scale);
+        screenPen.drawImage(squaresPicture, 0, 0, null);
+        screenPen.dispose();
     }
 
     private void drawCastles(Graphics2D pen) {
