@@ -3,14 +3,24 @@ package View;
 import Model.AppSettings;
 import Model.DiceRollResult;
 import Model.DiceType;
+import Model.DifficultyLevel;
+import Model.GameSession;
+import Model.Language;
+import Model.Player;
+import Model.PlayerColor;
+import Model.Texts;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Rectangle;
 import java.awt.geom.Point2D;
 import java.io.File;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -161,5 +171,67 @@ public class DiceAnimationTest {
         BoardOptions.load(new AppSettings(settingsFile));
 
         assertFalse(BoardOptions.isAnimations());
+    }
+
+    // DA13. In every language the words of a roll with two dice stand beside the dice. Under them the
+    // Roll dice button would hide the words.
+    @Test
+    void wordsStandBesideTheDice() {
+        BoardOptions.setAnimations(new AppSettings(null), false);
+        try {
+            for (Language language : Language.values()) {
+                Texts.setLanguage(language);
+                GameSession game = new GameSession(DifficultyLevel.HARD,
+                        List.of(new Player("Dana", PlayerColor.GREEN), new Player("Omer", PlayerColor.BLUE)), new Random(4));
+                game.rollDice();
+                GamePanel gamePanel = new GamePanel();
+                TextDirection.applyTo(gamePanel);
+                gamePanel.showGameState(game);
+                gamePanel.setSize(1200, 680);
+                // The second time the lines of the words already know how wide they are
+                layOut(gamePanel);
+                layOut(gamePanel);
+                DicePanel dice = find(gamePanel, DicePanel.class);
+                Container row = dice.getParent();
+                Container words = (Container) row.getComponent(1);
+                assertFalse(words.getBounds().intersects(dice.getBounds()), language.toString());
+                assertTrue(dice.getHeight() >= dice.getPreferredSize().height, language.toString());
+                // Every line of the words is seen whole
+                for (Component part : words.getComponents()) {
+                    if (part instanceof NoteText) {
+                        // The place is remembered first, because asking for the needed height may change it
+                        Rectangle place = part.getBounds();
+                        assertTrue(place.width > 100 && place.height >= part.getPreferredSize().height, language.toString());
+                        assertTrue(place.y >= 0 && place.y + place.height <= row.getHeight(), language.toString());
+                    }
+                }
+            }
+        } finally {
+            Texts.setLanguage(Language.ENGLISH);
+        }
+    }
+
+    // Gives every part its place, like the window does
+    private static void layOut(Container container) {
+        container.invalidate();
+        container.doLayout();
+        for (Component part : container.getComponents()) {
+            if (part instanceof Container) {
+                layOut((Container) part);
+            }
+        }
+    }
+
+    private static <T> T find(Container container, Class<T> kind) {
+        for (Component part : container.getComponents()) {
+            if (kind.isInstance(part)) {
+                return kind.cast(part);
+            }
+            T inside = part instanceof Container ? find((Container) part, kind) : null;
+            if (inside != null) {
+                return inside;
+            }
+        }
+        return null;
     }
 }

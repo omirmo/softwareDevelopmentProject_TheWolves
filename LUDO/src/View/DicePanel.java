@@ -32,7 +32,7 @@ public class DicePanel extends JComponent {
     static final int FRAME_MILLIS = 70;
 
     // The height of the place for the dice and the gap between them, in a window of the normal size
-    private static final int HEIGHT = 48;
+    private static final int HEIGHT = 52;
     private static final int DICE_GAP = 4;
     // How big the edge of a cube is, as a part of the height of the place
     private static final double CUBE_PART = 0.62;

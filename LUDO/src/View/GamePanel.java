@@ -26,7 +26,6 @@ import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
@@ -65,7 +64,7 @@ public class GamePanel extends JPanel implements GameEventListener {
     // The widths of the side card and of the texts in it, in a window of the normal size
     private static final int SIDE_WIDTH = 366;
     private static final int ACTION_WIDTH = 180;
-    private static final int DICE_TEXT_WIDTH = 186;
+    private static final int DICE_TEXT_WIDTH = 176;
     // The names of the two cards in the box of the dice
     private static final String NOT_ROLLED_CARD = "notRolled";
     private static final String ROLLED_CARD = "rolled";
@@ -232,15 +231,19 @@ public class GamePanel extends JPanel implements GameEventListener {
         texts.setLayout(new BoxLayout(texts, BoxLayout.Y_AXIS));
         diceText.setFont(diceText.getFont().deriveFont(Font.BOLD, 12f));
         stepsText.setFont(stepsText.getFont().deriveFont(12f));
+        // The glue above and under the words keeps them in the middle of the height
+        texts.add(Box.createVerticalGlue());
         texts.add(leading(diceText));
         texts.add(leading(stepsText));
-        JPanel rolled = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
-        rolled.add(dicePanel);
-        rolled.add(Box.createHorizontalStrut(10));
-        rolled.add(texts);
+        texts.add(Box.createVerticalGlue());
+        // The words get all the room that is left beside the dice, so they never move under them, where
+        // the button would hide them. A long line goes on in the next line.
+        JPanel rolled = new JPanel(new BorderLayout(10, 0));
+        rolled.add(dicePanel, BorderLayout.LINE_START);
+        rolled.add(texts, BorderLayout.CENTER);
         JLabel notRolled = new ShadeLabel(Texts.get("gp.notRolled"), Shade.TEXT);
         notRolled.setHorizontalAlignment(JLabel.CENTER);
-        diceArea.setPreferredSize(new Dimension(280, 62));
+        diceArea.setPreferredSize(new Dimension(280, 70));
         diceArea.add(notRolled, NOT_ROLLED_CARD);
         diceArea.add(rolled, ROLLED_CARD);
 
