@@ -63,7 +63,8 @@ public class GameController implements GameEventListener {
         gamePanel.getBoardPanel().addPieceClickListener(this::moveChosenPiece);
         gamePanel.getBoardPanel().addPieceHoverListener(this::previewLanding);
         gamePanel.addPieceKeyListener(this::choosePieceByNumber);
-        mainWindow.setCloseRequest(this::askToCloseWindow);
+        // The X of the window waits for the end of a movement too, like the Exit game button
+        mainWindow.setCloseRequest(() -> gamePanel.whenStill(this::askToCloseWindow));
     }
 
     // The X of the window during a game asks the same question as the Exit game button.
@@ -100,7 +101,7 @@ public class GameController implements GameEventListener {
 
     private void rollDiceForCurrentPlayer() {
         // The button is only on the game screen, but we check anyway to be safe
-        if (currentGame == null) {
+        if (currentGame == null || gamePanel.isBusy()) {
             return;
         }
         Player roller = currentGame.getCurrentPlayer();
@@ -110,18 +111,12 @@ public class GameController implements GameEventListener {
         } catch (IllegalStateException wrongMoment) {
             gamePanel.showMessage(wrongMoment.getMessage());
         }
-        refreshGameScreen();
-        showWaitingPopups();
-        // When the roll had no move the turn already passed, so the button rests for a moment
-        // and a double click does not roll for the next player too
-        if (currentGame != null && !currentGame.isGameOver() && currentGame.getCurrentPlayer() != roller) {
-            gamePanel.restRollButton();
-        }
-        finishGameIfOver();
+        showMovementAndGoOn(roller);
     }
 
     private void moveChosenPiece(GamePiece chosenPiece) {
-        if (currentGame == null) {
+        // While the dice or a piece still move, the turn is not over and a click does nothing
+        if (currentGame == null || gamePanel.isBusy()) {
             return;
         }
         try {
@@ -135,9 +130,35 @@ public class GameController implements GameEventListener {
             // The model already made sure nothing changed, so we only explain why
             gamePanel.showMessage(wrongChoice.getMessage());
         }
+        showMovementAndGoOn(null);
+    }
+
+    // The model finishes an action at once, and a roll without a move even passes the turn at once. The
+    // players still have to see it happen. So first only the dice and the pieces move, and the name, the
+    // avatar and the popups wait until everything stands still. Only then the turn ends on
+    // the screen. The roller is the player who rolled, or null when the action was not a roll.
+    private void showMovementAndGoOn(Player roller) {
+        gamePanel.showMovement(currentGame);
+        gamePanel.whenStill(() -> finishAction(roller));
+    }
+
+    private void finishAction(Player roller) {
+        // The players may have left the game while the pieces still moved
+        if (currentGame == null) {
+            return;
+        }
         refreshGameScreen();
         showWaitingPopups();
-        askWaitingQuestions();
+        // When the roll had no move the turn already passed, so the button rests for a moment
+        // and a double click does not roll for the next player too
+        if (roller != null && !currentGame.isGameOver() && currentGame.getCurrentPlayer() != roller) {
+            gamePanel.restRollButton();
+        }
+        if (currentGame.getTurnPhase() == TurnPhase.WAITING_FOR_ANSWER) {
+            // The answer is a new action, and it goes on by itself when its own movement is over
+            askWaitingQuestion();
+            return;
+        }
         finishGameIfOver();
     }
 
@@ -158,7 +179,7 @@ public class GameController implements GameEventListener {
     // The mouse points at a piece. The game says where that piece would land with the roll, and the
     // board glows that square. A piece that cannot move, or no piece at all, removes the glow.
     private void previewLanding(GamePiece pointedPiece) {
-        if (currentGame == null || pointedPiece == null) {
+        if (currentGame == null || pointedPiece == null || gamePanel.isBusy()) {
             gamePanel.getBoardPanel().clearLandingPreview();
             return;
         }
@@ -193,24 +214,21 @@ public class GameController implements GameEventListener {
         }
     }
 
-    // While the game waits for an answer we open the question window. An answer can move the
-    // piece onto the next question square, so we keep asking until no question waits.
-    private void askWaitingQuestions() {
-        while (currentGame != null && currentGame.getTurnPhase() == TurnPhase.WAITING_FOR_ANSWER) {
-            Question question = currentGame.getPendingQuestion();
-            int chosenAnswer = mainWindow.askQuestion(currentGame.getCurrentPlayer().getNickname(), question);
-            boolean correct = currentGame.answerQuestion(chosenAnswer);
-            gameSounds.playAnswer(correct);
-            // The SRS asks to show if the answer was correct and what the correct answer is, see FR QST 4
-            if (correct) {
-                mainWindow.showInformationMessage(Texts.get("ctl.correct"));
-            } else {
-                mainWindow.showInformationMessage(Texts.get("ctl.wrong", question.getCorrectOption()));
-            }
-            refreshGameScreen();
-            // The answer may have moved the piece onto a surprise square
-            showWaitingPopups();
+    // While the game waits for an answer we open the question window. An answer can move the piece, and
+    // it can land on the next question square. So after the answer the movement is shown like after every
+    // other action, and at its end the next question opens if there is one.
+    private void askWaitingQuestion() {
+        Question question = currentGame.getPendingQuestion();
+        int chosenAnswer = mainWindow.askQuestion(currentGame.getCurrentPlayer().getNickname(), question);
+        boolean correct = currentGame.answerQuestion(chosenAnswer);
+        gameSounds.playAnswer(correct);
+        // The SRS asks to show if the answer was correct and what the correct answer is, see FR QST 4
+        if (correct) {
+            mainWindow.showInformationMessage(Texts.get("ctl.correct"));
+        } else {
+            mainWindow.showInformationMessage(Texts.get("ctl.wrong", question.getCorrectOption()));
         }
+        showMovementAndGoOn(null);
     }
 
     private void refreshGameScreen() {

@@ -20,6 +20,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
 import javax.swing.Scrollable;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
@@ -38,6 +39,9 @@ import java.awt.event.ActionListener;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
 import java.util.function.IntConsumer;
 
 /**
@@ -100,6 +104,8 @@ public class GamePanel extends JPanel implements GameEventListener {
     private final ThemeSwitch themeSwitch = new ThemeSwitch();
     // Silences the music and the sounds with one click, see MuteButton
     private final MuteButton muteButton = new MuteButton();
+    // What has to happen when the dice and the pieces stand still, in this order, see whenStill
+    private final Deque<Runnable> waitingSteps = new ArrayDeque<>();
     // True when the game shown now waits for a roll
     private boolean waitingForRoll = false;
     // Gives the roll button back when the short rest is over
@@ -109,7 +115,7 @@ public class GamePanel extends JPanel implements GameEventListener {
         super(new BorderLayout(0, 0));
         // The rest happens once after each passed turn and does not repeat by itself
         rollRestTimer.setRepeats(false);
-        boardPanel.setStillListener(this::showDiceResult);
+        boardPanel.setStillListener(this::continueAfterMovement);
         setBorder(new Padding(2, 4, 2, 4));
         add(boardPanel, BorderLayout.CENTER);
         add(createSideCard(), BorderLayout.LINE_END);
@@ -162,9 +168,9 @@ public class GamePanel extends JPanel implements GameEventListener {
     }
 
     // The key works only when the button would work, so the short rest after a passed turn holds
-    // the key too, and it waits while the dice or a piece still move on the board
+    // the key too, and it waits while the dice or a piece still move
     void rollByKey() {
-        if (rollDiceButton.isEnabled() && !boardPanel.isMoving()) {
+        if (rollDiceButton.isEnabled() && !isBusy()) {
             rollDiceButton.doClick(0);
         }
     }
@@ -172,7 +178,7 @@ public class GamePanel extends JPanel implements GameEventListener {
     // The controller decides if the piece may move, the same way as for a click. The key only waits
     // while the dice or a piece still move on the board.
     void chooseByKey(int pieceNumber) {
-        if (pieceKeyListener != null && !boardPanel.isMoving()) {
+        if (pieceKeyListener != null && !isBusy()) {
             pieceKeyListener.accept(pieceNumber);
         }
     }
@@ -445,6 +451,59 @@ public class GamePanel extends JPanel implements GameEventListener {
     }
 
     /**
+     * Shows only the movement of the last action. The dice are thrown and the pieces walk, and
+     * the name and the avatar on the card stay as they were, so it is still the turn of the same player. The
+     * controller calls showGameState when the movement is over, and only then the turn passes.
+     */
+    public void showMovement(GameSession game) {
+        rollDiceButton.setEnabled(false);
+        boardPanel.clearLandingPreview();
+        boardPanel.setHighlightedPieces(List.of());
+        if (game.getLastRoll() != null) {
+            showRoll(game.getLastRoll());
+        }
+        boardPanel.showBoard(game.getBoard(), game.getPlayers());
+    }
+
+    /**
+     * Does this step when the dice and the pieces stand still. When nothing moves, for example when the
+     * animations are off, it happens at once. Steps that wait are done in the order they came.
+     */
+    public void whenStill(Runnable step) {
+        if (isBusy()) {
+            waitingSteps.add(step);
+        } else {
+            step.run();
+        }
+    }
+
+    /**
+     * True while something moves on the board or a step still waits for the end of the movement.
+     * The players cannot roll or choose a piece in this time.
+     */
+    public boolean isBusy() {
+        return boardPanel.isMoving() || !waitingSteps.isEmpty();
+    }
+
+    // Everything on the board stands still. The result of the dice shows on the card, and the waiting
+    // steps go on. They run after the timer finished its own work, because a step can open a popup, and
+    // a timer that waits for a popup could not move the next piece.
+    private void continueAfterMovement() {
+        showDiceResult();
+        if (!waitingSteps.isEmpty()) {
+            SwingUtilities.invokeLater(this::doWaitingSteps);
+        }
+    }
+
+    // A step can start a new movement, for example a wrong answer that moves a piece back. Then the
+    // steps that are left wait again until this movement is over too.
+    void doWaitingSteps() {
+        while (!waitingSteps.isEmpty() && !boardPanel.isMoving()) {
+            waitingSteps.remove().run();
+        }
+    }
+
+    /**
      * Shows the current state of the game. The view only reads from the game here,
      * it never changes it.
      */
@@ -566,6 +625,7 @@ public class GamePanel extends JPanel implements GameEventListener {
         // A rest left from the last game must not keep the button off in the new game
         rollRestTimer.stop();
         shownRoll = null;
+        waitingSteps.clear();
         boardPanel.stopDice();
         dicePanel.clear();
         diceCards.show(diceArea, NOT_ROLLED_CARD);
@@ -577,11 +637,13 @@ public class GamePanel extends JPanel implements GameEventListener {
         rollDiceButton.addActionListener(listener);
     }
 
+    // The settings window and the question before leaving open only when nothing moves, so a popup of
+    // the game never opens on top of them
     public void addSettingsListener(ActionListener listener) {
-        settingsButton.addActionListener(listener);
+        settingsButton.addActionListener(event -> whenStill(() -> listener.actionPerformed(event)));
     }
 
     public void addExitGameListener(ActionListener listener) {
-        exitGameButton.addActionListener(listener);
+        exitGameButton.addActionListener(event -> whenStill(() -> listener.actionPerformed(event)));
     }
 }
