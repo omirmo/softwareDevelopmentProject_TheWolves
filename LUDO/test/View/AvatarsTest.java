@@ -24,7 +24,6 @@ import javax.swing.JList;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -163,26 +162,29 @@ public class AvatarsTest {
         assertTrue(chosen.contains(Avatars.defaultFor(0)));
     }
 
-    // AV12. The label of the turn shows the avatar the player chose
+    // AV12. The avatar next to the board fills its place at every size of the window
     @Test
-    void turnLabelShowsTheAvatarOfThePlayer() {
-        Player player = new Player("Dana", PlayerColor.GREEN);
-        player.setAvatarNumber(4);
-        JLabel turn = new JLabel();
-        Avatars.showOn(turn, player);
+    void avatarViewShowsTheChosenAvatar() {
+        AvatarView view = new AvatarView(40);
+        view.showAvatar(4);
+        view.setSize(40, 40);
+        BufferedImage picture = new BufferedImage(40, 40, BufferedImage.TYPE_INT_ARGB);
+        view.paint(picture.createGraphics());
 
-        assertNotNull(turn.getIcon());
-        assertEquals(Avatars.TURN_SIZE, turn.getIcon().getIconWidth());
+        assertEquals(Avatars.image(4, 40).getRGB(20, 20), picture.getRGB(20, 20));
     }
 
-    // AV13. Without a player, after the end of the game, the label shows no avatar
+    // AV13. Number 0, after the end of the game, shows no avatar
     @Test
-    void noPlayerShowsNoAvatar() {
-        JLabel turn = new JLabel();
-        Avatars.showOn(turn, new Player("Dana", PlayerColor.GREEN));
-        Avatars.showOn(turn, null);
+    void numberZeroShowsNoAvatar() {
+        AvatarView view = new AvatarView(40);
+        view.showAvatar(4);
+        view.showAvatar(0);
+        view.setSize(40, 40);
+        BufferedImage picture = new BufferedImage(40, 40, BufferedImage.TYPE_INT_ARGB);
+        view.paint(picture.createGraphics());
 
-        assertNull(turn.getIcon());
+        assertEquals(0, picture.getRGB(20, 20));
     }
 
     // AV14. Every row of the ranking at the end of the game shows the avatar of its player
