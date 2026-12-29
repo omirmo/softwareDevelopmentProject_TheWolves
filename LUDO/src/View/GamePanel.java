@@ -102,6 +102,9 @@ public class GamePanel extends JPanel implements GameEventListener {
             ButtonLook.Kind.DANGER, LineIcon.Sign.EXIT);
     private final JButton settingsButton = ButtonLook.style(new JButton(Texts.get("settings.button")),
             ButtonLook.Kind.NORMAL, LineIcon.Sign.GEAR);
+    // Opens the rules in the middle of the game, next to the list of the squares
+    private final JButton rulesButton = ButtonLook.style(new JButton(Texts.get("gp.rules")),
+            ButtonLook.Kind.NORMAL, LineIcon.Sign.QUESTION);
     private final ThemeSwitch themeSwitch = new ThemeSwitch();
     // Silences the music and the sounds with one click, see MuteButton
     private final MuteButton muteButton = new MuteButton();
@@ -159,6 +162,7 @@ public class GamePanel extends JPanel implements GameEventListener {
         settingsButton.setFocusable(false);
         muteButton.setFocusable(false);
         exitGameButton.setFocusable(false);
+        rulesButton.setFocusable(false);
         themeSwitch.setFocusable(false);
         // The button that opened the game is hidden now and lost the focus, so the game screen
         // takes it as soon as it shows, and the very first Space of the game works too
@@ -288,7 +292,13 @@ public class GamePanel extends JPanel implements GameEventListener {
         messages.add(messageScroll, BorderLayout.CENTER);
         // The legend helps players who do not know the special squares yet, see FR UI 4
         JPanel squares = new JPanel(new BorderLayout());
-        squares.add(title("gp.squares"), BorderLayout.NORTH);
+        rulesButton.setBorder(new Padding(3, 9, 3, 9));
+        rulesButton.setFont(rulesButton.getFont().deriveFont(Font.BOLD, 12f));
+        rulesButton.setIconTextGap(5);
+        JPanel squaresTop = new JPanel(new BorderLayout());
+        squaresTop.add(title("gp.squares"), BorderLayout.LINE_START);
+        squaresTop.add(rulesButton, BorderLayout.LINE_END);
+        squares.add(squaresTop, BorderLayout.NORTH);
         squares.add(new SquaresLegend(), BorderLayout.CENTER);
         JPanel players = new JPanel(new BorderLayout());
         players.add(title("gp.players"), BorderLayout.NORTH);
@@ -654,6 +664,10 @@ public class GamePanel extends JPanel implements GameEventListener {
     // the game never opens on top of them
     public void addSettingsListener(ActionListener listener) {
         settingsButton.addActionListener(event -> whenStill(() -> listener.actionPerformed(event)));
+    }
+
+    public void addRulesListener(ActionListener listener) {
+        rulesButton.addActionListener(event -> whenStill(() -> listener.actionPerformed(event)));
     }
 
     public void addExitGameListener(ActionListener listener) {

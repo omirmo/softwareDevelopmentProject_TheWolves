@@ -22,13 +22,13 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * The How to play screen, opened from the main menu.
+ * The How to play screen, opened from the main menu and from a running game.
  *
  * It explains the rules of the game in short parts, the goal, the dice, leaving the castle,
  * the squares, the question squares, the surprise squares, the Double Block and winning.
  * Every part has a title and a text in the texts files, so the rules are shown in the
  * language the player chose. The parts are inside a scroll area, so a small window can
- * still show all of them, and the Back button leads to the main menu.
+ * still show all of them, and the Back button leads to the place the rules were opened from.
  */
 public class HowToPlayPanel extends JPanel {
 

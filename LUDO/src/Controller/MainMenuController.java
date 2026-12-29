@@ -18,9 +18,11 @@ public class MainMenuController {
         // controller directly, which keeps the dependency going in one direction only.
         MainMenuPanel mainMenuPanel = mainWindow.getMainMenuPanel();
         mainMenuPanel.addNewGameListener(event -> mainWindow.showGameSetupScreen());
-        // The rules of the game are on their own screen, and its Back button leads to the menu again
+        // The rules of the game are on their own screen. They open from the menu and from a running game,
+        // and the Back button leads to the place they were opened from.
         mainMenuPanel.addHowToPlayListener(event -> mainWindow.showHowToPlayScreen());
-        mainWindow.getHowToPlayPanel().addBackListener(event -> mainWindow.showMainMenuScreen());
+        mainWindow.getGamePanel().addRulesListener(event -> mainWindow.showHowToPlayScreen());
+        mainWindow.getHowToPlayPanel().addBackListener(event -> mainWindow.closeHowToPlayScreen());
         mainMenuPanel.addExitListener(event -> mainWindow.closeWindow());
 
         mainWindow.getGameSetupPanel().addBackListener(event -> mainWindow.showMainMenuScreen());

@@ -44,6 +44,9 @@ public class MainWindow extends JFrame {
     private final GameHistoryPanel gameHistoryPanel = new GameHistoryPanel();
     private final QuestionManagementPanel questionManagementPanel = new QuestionManagementPanel();
     private final HowToPlayPanel howToPlayPanel = new HowToPlayPanel();
+    // The screen that is shown now, and the screen the rules were opened from
+    private String currentScreen = MAIN_MENU_SCREEN;
+    private String screenBeforeRules = MAIN_MENU_SCREEN;
     // What the X of the window does, the game controller replaces it
     private Runnable closeRequest = this::closeWindow;
 
@@ -112,6 +115,7 @@ public class MainWindow extends JFrame {
         // Rows that a screen built just now get the direction of the language too
         TextDirection.applyTo(screenContainer);
         screenLayout.show(screenContainer, screenName);
+        currentScreen = screenName;
         scaleScreens();
     }
 
@@ -175,9 +179,30 @@ public class MainWindow extends JFrame {
         showScreen(QUESTION_MANAGEMENT_SCREEN);
     }
 
+    /**
+     * Shows the rules of the game. They open from the main menu and also in the middle of a game.
+     */
     public void showHowToPlayScreen() {
+        if (!isShowingRules()) {
+            screenBeforeRules = currentScreen;
+        }
         howToPlayPanel.showFromTheTop();
         showScreen(HOW_TO_PLAY_SCREEN);
+    }
+
+    /**
+     * Goes back to the screen the rules were opened from, the main menu or the running game.
+     */
+    public void closeHowToPlayScreen() {
+        showScreen(screenBeforeRules);
+    }
+
+    boolean isShowingRules() {
+        return currentScreen.equals(HOW_TO_PLAY_SCREEN);
+    }
+
+    boolean isShowingGame() {
+        return currentScreen.equals(GAME_SCREEN);
     }
 
     /**
