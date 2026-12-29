@@ -6,23 +6,21 @@ import Model.GameStats;
 import Model.PlayerSummary;
 import Model.Texts;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
-import javax.swing.JTable;
+import javax.swing.RowFilter;
 import javax.swing.SwingConstants;
 import javax.swing.table.DefaultTableCellRenderer;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableRowSorter;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
-import java.awt.FlowLayout;
-import java.awt.GridLayout;
+import java.awt.Dimension;
 import java.awt.Font;
+import java.awt.GridLayout;
 import java.awt.event.ActionListener;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
@@ -45,6 +43,9 @@ import java.util.Locale;
 public class GameHistoryPanel extends JPanel {
 
     private static final DateTimeFormatter DATE_FORMAT = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm:ss");
+    // The nicknames start in this column, one column for each of the four places
+    private static final int FIRST_PLACE_COLUMN = 3;
+    private static final int PLACES = 4;
     private static final String TABLE_CARD = "table";
     private static final String EMPTY_CARD = "empty";
 
@@ -61,14 +62,19 @@ public class GameHistoryPanel extends JPanel {
             return column == 0 ? Integer.class : String.class;
         }
     };
-    private final JTable historyTable = new JTable(tableModel);
+    private final DesignTable historyTable = new DesignTable(tableModel, 38);
     // Shows the table, or the message for an empty history in its place
     private final CardLayout middleLayout = new CardLayout();
     private final JPanel middle = new JPanel(middleLayout);
-    private final JLabel noteLabel = new JLabel(" ");
-    private final JButton backButton = new JButton(Texts.get("common.back"));
+    private final JLabel noteLabel = new ShadeLabel(" ", Shade.DANGER);
+    // How many games the table shows now
+    private final JLabel countLabel = new ShadeLabel(" ", Shade.MUTED);
+    private final JButton backButton = ButtonLook.style(new JButton(Texts.get("common.back")),
+            ButtonLook.Kind.NORMAL, LineIcon.Sign.BACK);
     private final JComboBox<String> nicknameChoice = new JComboBox<>();
-    private final JLabel summaryLabel = new JLabel(" ");
+    private final JLabel summaryLabel = new ShadeLabel(" ", Shade.TEXT);
+    // The order of the rows, and which of them are shown
+    private final TableRowSorter<DefaultTableModel> sorter = createSorter();
     // The games are in the first tab and the statistics in the second
     private final JTabbedPane tabs = new JTabbedPane();
     // The statistics are read only too. The numbers are numbers, so a click on a title sorts them right.
@@ -83,46 +89,98 @@ public class GameHistoryPanel extends JPanel {
             return column == 0 ? String.class : Integer.class;
         }
     };
-    private final JTable statsTable = new JTable(statsModel);
+    private final DesignTable statsTable = new DesignTable(statsModel, 38);
     // Shows the statistics, or the message for an empty history in their place
     private final CardLayout statsLayout = new CardLayout();
     private final JPanel statsMiddle = new JPanel(statsLayout);
     private final JLabel overallLabel = new JLabel(" ");
-    private final JLabel levelsLabel = new JLabel(" ");
+    private final JLabel levelsLabel = new ShadeLabel(" ", Shade.MUTED);
 
     public GameHistoryPanel() {
-        super(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+        super(new BorderLayout());
+        setBorder(new Padding(10, 20, 8, 20));
+        JLabel playerLabel = new JLabel(Texts.get("history.player"));
+        playerLabel.setFont(playerLabel.getFont().deriveFont(Font.BOLD, 14f));
+        playerLabel.setLabelFor(nicknameChoice);
+        nicknameChoice.setPreferredSize(new Dimension(160, 38));
+        nicknameChoice.addActionListener(event -> showGamesOfChosenPlayer());
+        add(new ScreenHeader(Texts.get("history.title"), playerLabel, nicknameChoice), BorderLayout.NORTH);
 
-        JLabel titleLabel = new JLabel(Texts.get("history.title"));
-        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 22f));
-        JPanel playerArea = new JPanel(new FlowLayout(FlowLayout.TRAILING, 8, 0));
-        playerArea.add(new JLabel(Texts.get("history.player")));
-        playerArea.add(nicknameChoice);
-        playerArea.add(summaryLabel);
-        JPanel top = new JPanel(new BorderLayout());
-        top.add(titleLabel, BorderLayout.LINE_START);
-        top.add(playerArea, BorderLayout.LINE_END);
-        add(top, BorderLayout.NORTH);
+        historyTable.setNarrowColumns(0);
+        historyTable.getColumnModel().getColumn(1).setPreferredWidth(170);
+        // The winner of every game stands out
+        historyTable.setGoldColumn(FIRST_PLACE_COLUMN);
+        historyTable.setRowSorter(sorter);
+        middle.add(new ClearScroll(historyTable, true), TABLE_CARD);
+        middle.add(emptyMessage("history.empty"), EMPTY_CARD);
+        tabs.setFont(tabs.getFont().deriveFont(Font.BOLD, 14f));
+        tabs.addTab(Texts.get("history.gamesTab"), new LineIcon(LineIcon.Sign.CALENDAR, 16), middle);
+        tabs.addTab(Texts.get("history.statsTab"), new LineIcon(LineIcon.Sign.STAR, 16), createStatsTab());
 
-        historyTable.setRowHeight(24);
-        historyTable.getColumnModel().getColumn(0).setMaxWidth(60);
-        historyTable.setRowSorter(createSorter());
-        JLabel emptyLabel = new JLabel(Texts.get("history.empty"),
-                JLabel.CENTER);
-        emptyLabel.setFont(emptyLabel.getFont().deriveFont(18f));
-        middle.add(new JScrollPane(historyTable), TABLE_CARD);
-        middle.add(emptyLabel, EMPTY_CARD);
-        tabs.addTab(Texts.get("history.gamesTab"), middle);
-        tabs.addTab(Texts.get("history.statsTab"), createStatsTab());
-        add(tabs, BorderLayout.CENTER);
+        CardPanel card = new CardPanel(new BorderLayout(), 16);
+        card.add(tabs, BorderLayout.CENTER);
+        card.add(createBottom(), BorderLayout.SOUTH);
+        JPanel cardPlace = new JPanel(new BorderLayout());
+        cardPlace.setBorder(new Padding(0, 30, 0, 30));
+        cardPlace.add(card);
+        add(cardPlace, BorderLayout.CENTER);
+    }
 
+    // The message in the place of an empty table
+    private static JLabel emptyMessage(String textKey) {
+        JLabel message = new ShadeLabel(Texts.get(textKey), Shade.MUTED);
+        message.setHorizontalAlignment(SwingConstants.CENTER);
+        message.setFont(message.getFont().deriveFont(16f));
+        return message;
+    }
+
+    // Back at the start of the line, the summary of a chosen player in the middle and the count at the end
+    private JPanel createBottom() {
+        JPanel texts = new JPanel(new BorderLayout());
+        summaryLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        noteLabel.setHorizontalAlignment(SwingConstants.CENTER);
+        // The note about broken rows takes a place only when there is one
+        noteLabel.setVisible(false);
+        texts.add(summaryLabel, BorderLayout.CENTER);
+        texts.add(noteLabel, BorderLayout.SOUTH);
+        JPanel line = new JPanel(new BorderLayout());
+        line.setBorder(new Padding(10, 0, 0, 0));
+        line.add(backButton, BorderLayout.LINE_START);
+        line.add(texts, BorderLayout.CENTER);
+        line.add(countLabel, BorderLayout.LINE_END);
         JPanel bottom = new JPanel(new BorderLayout());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.LEADING));
-        buttons.add(backButton);
-        bottom.add(buttons, BorderLayout.LINE_START);
-        bottom.add(noteLabel, BorderLayout.CENTER);
-        add(bottom, BorderLayout.SOUTH);
+        bottom.add(CardPanel.newLine(), BorderLayout.NORTH);
+        bottom.add(line, BorderLayout.CENTER);
+        return bottom;
+    }
+
+    // Shows only the games in which the chosen player took part, or all of them again
+    private void showGamesOfChosenPlayer() {
+        String nickname = getChosenNickname();
+        if (nickname == null) {
+            sorter.setRowFilter(null);
+            summaryLabel.setText(" ");
+        } else {
+            sorter.setRowFilter(new RowFilter<DefaultTableModel, Integer>() {
+                @Override
+                public boolean include(Entry<? extends DefaultTableModel, ? extends Integer> row) {
+                    for (int place = 0; place < PLACES; place++) {
+                        // Dana and dana are the same player, like in the statistics
+                        if (nickname.equalsIgnoreCase(row.getStringValue(FIRST_PLACE_COLUMN + place))) {
+                            return true;
+                        }
+                    }
+                    return false;
+                }
+            });
+        }
+        showCount();
+    }
+
+    // English says game for one game and games for more, so there are two texts
+    private void showCount() {
+        int count = historyTable.getRowCount();
+        countLabel.setText(Texts.get(count == 1 ? "history.countOne" : "history.countMany", count));
     }
 
     /**
@@ -137,36 +195,35 @@ public class GameHistoryPanel extends JPanel {
             row[1] = game.getEndTime().format(DATE_FORMAT);
             // The cell keeps the level itself, the table shows its name in the chosen language
             row[2] = game.getLevel();
-            for (int place = 0; place < 4; place++) {
+            for (int place = 0; place < PLACES; place++) {
                 if (place < game.getRankedNicknames().size()) {
-                    row[3 + place] = game.getRankedNicknames().get(place);
+                    row[FIRST_PLACE_COLUMN + place] = game.getRankedNicknames().get(place);
                 } else {
-                    row[3 + place] = "";
+                    row[FIRST_PLACE_COLUMN + place] = "";
                 }
             }
             row[7] = game.getDuration();
             tableModel.addRow(row);
         }
         middleLayout.show(middle, games.isEmpty() ? EMPTY_CARD : TABLE_CARD);
-        if (skippedRows > 0) {
-            noteLabel.setText("  " + Texts.get("history.brokenRows", skippedRows));
-        } else {
-            noteLabel.setText(" ");
-        }
+        noteLabel.setVisible(skippedRows > 0);
+        noteLabel.setText(skippedRows > 0 ? Texts.get("history.brokenRows", skippedRows) : " ");
+        showCount();
     }
 
     // The statistics tab, the two lines of numbers of all the games above the table of the nicknames
     private JPanel createStatsTab() {
         JPanel numbers = new JPanel(new GridLayout(2, 1, 0, 4));
-        numbers.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        numbers.setBorder(new Padding(4, 10, 8, 10));
         overallLabel.setFont(overallLabel.getFont().deriveFont(Font.BOLD));
         numbers.add(overallLabel);
         numbers.add(levelsLabel);
-        statsTable.setRowHeight(24);
         // The numbers stand in the middle of their cells, and the share of wins gets a percent sign
-        DefaultTableCellRenderer middleNumber = new DefaultTableCellRenderer();
+        DefaultTableCellRenderer middleNumber = new DesignTable.PlainCell();
         middleNumber.setHorizontalAlignment(SwingConstants.CENTER);
-        DefaultTableCellRenderer percent = new DefaultTableCellRenderer() {
+        DefaultTableCellRenderer percent = new DesignTable.PlainCell() {
+            private static final long serialVersionUID = 1L;
+
             @Override
             protected void setValue(Object value) {
                 setText(value == null ? "" : value + "%");
@@ -177,13 +234,11 @@ public class GameHistoryPanel extends JPanel {
             statsTable.getColumnModel().getColumn(column).setCellRenderer(column == 3 ? percent : middleNumber);
         }
         statsTable.setRowSorter(createStatsSorter());
-        JLabel emptyLabel = new JLabel(Texts.get("stats.empty"), JLabel.CENTER);
-        emptyLabel.setFont(emptyLabel.getFont().deriveFont(18f));
         JPanel tab = new JPanel(new BorderLayout());
         tab.add(numbers, BorderLayout.NORTH);
-        tab.add(new JScrollPane(statsTable), BorderLayout.CENTER);
+        tab.add(new ClearScroll(statsTable, true), BorderLayout.CENTER);
         statsMiddle.add(tab, TABLE_CARD);
-        statsMiddle.add(emptyLabel, EMPTY_CARD);
+        statsMiddle.add(emptyMessage("stats.empty"), EMPTY_CARD);
         return statsMiddle;
     }
 
@@ -227,13 +282,13 @@ public class GameHistoryPanel extends JPanel {
     // The level cell keeps the level itself, so the levels sort easy, medium, hard in every language. A game time of 100 hours or more has more digits, so the shorter
     // time comes first and two times of the same length sort right as text.
     private TableRowSorter<DefaultTableModel> createSorter() {
-        TableRowSorter<DefaultTableModel> sorter = new TableRowSorter<>(tableModel);
+        TableRowSorter<DefaultTableModel> gameSorter = new TableRowSorter<>(tableModel);
         Comparator<String> byDate = Comparator.comparing(text -> LocalDateTime.parse(text, DATE_FORMAT));
         Comparator<DifficultyLevel> byLevel = Comparator.naturalOrder();
-        sorter.setComparator(1, byDate);
-        sorter.setComparator(2, byLevel);
-        sorter.setComparator(7, Comparator.comparingInt(String::length).thenComparing(Comparator.naturalOrder()));
-        return sorter;
+        gameSorter.setComparator(1, byDate);
+        gameSorter.setComparator(2, byLevel);
+        gameSorter.setComparator(7, Comparator.comparingInt(String::length).thenComparing(Comparator.naturalOrder()));
+        return gameSorter;
     }
 
     // The titles of the columns in the chosen language
@@ -244,22 +299,24 @@ public class GameHistoryPanel extends JPanel {
     }
 
     /**
-     * Fills the list of nicknames to choose from. The summary stays empty until one is chosen.
+     * Fills the list of nicknames to choose from. The first line of the list is all the players, so
+     * the table starts with all the games, and the summary stays empty until a nickname is chosen.
      */
     public void showNicknames(List<String> nicknames) {
         nicknameChoice.removeAllItems();
+        nicknameChoice.addItem(Texts.get("history.allPlayers"));
         for (String nickname : nicknames) {
             nicknameChoice.addItem(nickname);
         }
-        nicknameChoice.setSelectedIndex(-1);
-        summaryLabel.setText(" ");
+        nicknameChoice.setSelectedIndex(0);
     }
 
     /**
-     * The nickname chosen in the list, or null when none is chosen.
+     * The nickname chosen in the list, or null when all the players are chosen.
      */
     public String getChosenNickname() {
-        return (String) nicknameChoice.getSelectedItem();
+        // The place in the list decides and not the text, because a player can have any nickname
+        return nicknameChoice.getSelectedIndex() <= 0 ? null : (String) nicknameChoice.getSelectedItem();
     }
 
     public void showSummary(PlayerSummary summary) {
