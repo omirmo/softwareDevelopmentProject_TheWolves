@@ -4,19 +4,18 @@ import Model.DifficultyLevel;
 import Model.Player;
 import Model.Texts;
 
-import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import java.awt.BorderLayout;
-import java.awt.Color;
-import java.awt.Component;
-import java.awt.Dimension;
 import java.awt.FlowLayout;
 import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Graphics2D;
 import java.awt.GridBagLayout;
+import java.awt.RenderingHints;
 import java.awt.event.ActionListener;
 import java.util.List;
 
@@ -29,41 +28,44 @@ import java.util.List;
  */
 public class ResultsPanel extends JPanel {
 
-    private final JLabel titleLabel = new JLabel(Texts.get("results.title"));
-    private final JLabel gameInfoLabel = new JLabel(" ");
+    private final JLabel gameInfoLabel = new ShadeLabel(" ", Shade.MUTED);
     // The rows of the ranking are built again for every finished game
     private final JPanel rankingRows = new JPanel();
-    private final JButton newGameButton = new JButton(Texts.get("results.newGame"));
-    private final JButton mainMenuButton = new JButton(Texts.get("results.mainMenu"));
-    private final JButton gameHistoryButton = new JButton(Texts.get("results.history"));
+    private final JButton newGameButton = ButtonLook.style(new JButton(Texts.get("results.newGame")),
+            ButtonLook.Kind.IMPORTANT, LineIcon.Sign.PLAY);
+    private final JButton mainMenuButton = ButtonLook.style(new JButton(Texts.get("results.mainMenu")),
+            ButtonLook.Kind.NORMAL, LineIcon.Sign.HOME);
+    private final JButton gameHistoryButton = ButtonLook.style(new JButton(Texts.get("results.history")),
+            ButtonLook.Kind.NORMAL, LineIcon.Sign.CALENDAR);
 
     public ResultsPanel() {
-        super(new BorderLayout(10, 10));
-        setBorder(BorderFactory.createEmptyBorder(20, 20, 20, 20));
+        super(new BorderLayout());
+        setBorder(new Padding(10, 20, 8, 20));
+        add(new ScreenHeader(Texts.get("results.title")), BorderLayout.NORTH);
 
-        titleLabel.setFont(titleLabel.getFont().deriveFont(Font.BOLD, 32f));
-        gameInfoLabel.setFont(gameInfoLabel.getFont().deriveFont(18f));
-        JPanel top = new JPanel();
-        top.setLayout(new BoxLayout(top, BoxLayout.Y_AXIS));
-        titleLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        gameInfoLabel.setAlignmentX(Component.CENTER_ALIGNMENT);
-        top.add(titleLabel);
-        top.add(Box.createVerticalStrut(8));
-        top.add(gameInfoLabel);
-        add(top, BorderLayout.NORTH);
-
-        // GridBagLayout with one child keeps the ranking in the middle of the screen
+        CardPanel card = new CardPanel(new BorderLayout(), 22);
+        gameInfoLabel.setFont(gameInfoLabel.getFont().deriveFont(16f));
+        gameInfoLabel.setHorizontalAlignment(JLabel.CENTER);
+        gameInfoLabel.setBorder(new Padding(0, 0, 14, 0));
+        card.add(gameInfoLabel, BorderLayout.NORTH);
         rankingRows.setLayout(new BoxLayout(rankingRows, BoxLayout.Y_AXIS));
-        JPanel middle = new JPanel(new GridBagLayout());
-        middle.add(rankingRows);
-        add(middle, BorderLayout.CENTER);
+        card.add(rankingRows, BorderLayout.CENTER);
 
         // After a game the players can start the next one or go back to the menu, see FR MENU 2
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 16, 0));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 0));
+        buttons.setBorder(new Padding(14, 0, 0, 0));
         buttons.add(newGameButton);
         buttons.add(gameHistoryButton);
         buttons.add(mainMenuButton);
-        add(buttons, BorderLayout.SOUTH);
+        JPanel bottom = new JPanel(new BorderLayout());
+        bottom.add(CardPanel.newLine(), BorderLayout.NORTH);
+        bottom.add(buttons, BorderLayout.CENTER);
+        card.add(bottom, BorderLayout.SOUTH);
+
+        // GridBagLayout with one child keeps the card in the middle of the screen
+        JPanel middle = new JPanel(new GridBagLayout());
+        middle.add(card);
+        add(new ClearScroll(middle, true), BorderLayout.CENTER);
     }
 
     public void addNewGameListener(ActionListener listener) {
@@ -92,14 +94,11 @@ public class ResultsPanel extends JPanel {
         rankingRows.repaint();
     }
 
-    // One row of the ranking, a small square in the color of the player, the place and the nickname
+    // One row of the ranking, the avatar with the color of the player, the place and the nickname
     private JPanel createRankingRow(int place, Player player) {
-        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEADING, 12, 0));
-        JLabel colorSquare = new JLabel();
-        colorSquare.setOpaque(true);
-        colorSquare.setBackground(ColorPalette.colorFor(player.getColor()));
-        colorSquare.setBorder(BorderFactory.createLineBorder(Color.DARK_GRAY));
-        colorSquare.setPreferredSize(new Dimension(22, 22));
+        JPanel row = place == 0 ? new WinnerRow() : new JPanel(new FlowLayout(FlowLayout.LEADING, 12, 0));
+        row.setBorder(new Padding(8, 10, 8, 10));
+        row.setOpaque(false);
         // The place name comes from the texts, place 0 is the key results.place1
         String placeName = Texts.get("results.place" + (place + 1));
         JLabel text = new JLabel(
@@ -107,10 +106,35 @@ public class ResultsPanel extends JPanel {
         // The winner is written a little bigger
         float size = place == 0 ? 24f : 20f;
         text.setFont(text.getFont().deriveFont(place == 0 ? Font.BOLD : Font.PLAIN, size));
-        row.add(colorSquare);
-        // The avatar the player chose, between the color and the place
+        // The avatar the player chose, then the color, which also has the sign of the color blind mode
         row.add(new JLabel(Avatars.icon(player.getAvatarNumber(), Avatars.RESULT_SIZE)));
+        row.add(new JLabel(new ColorDot(player.getColor(), 20)));
         row.add(text);
+        if (place == 0) {
+            row.add(new JLabel(new LineIcon(LineIcon.Sign.STAR, 22, Shade.GOLD.get())));
+        }
         return row;
+    }
+
+    /**
+     * The row of the winner, on a soft gold box with round corners.
+     */
+    private static final class WinnerRow extends JPanel {
+
+        private static final long serialVersionUID = 1L;
+
+        WinnerRow() {
+            super(new FlowLayout(FlowLayout.LEADING, 12, 0));
+        }
+
+        @Override
+        protected void paintComponent(Graphics graphics) {
+            Graphics2D pen = (Graphics2D) graphics.create();
+            pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+            int corner = UiScale.px(20);
+            pen.setColor(Shade.TURN_ROW.get());
+            pen.fillRoundRect(0, 0, getWidth(), getHeight(), corner, corner);
+            pen.dispose();
+        }
     }
 }

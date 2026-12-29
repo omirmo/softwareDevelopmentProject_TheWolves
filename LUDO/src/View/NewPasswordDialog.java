@@ -3,7 +3,6 @@ package View;
 import Model.AdminAccount;
 import Model.Texts;
 
-import javax.swing.BorderFactory;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
@@ -25,34 +24,36 @@ public class NewPasswordDialog extends JDialog {
 
     private final JPasswordField newPasswordField = new JPasswordField(18);
     private final JPasswordField repeatField = new JPasswordField(18);
-    private final JLabel problemLabel = new JLabel(" ");
+    private final JLabel problemLabel = new ShadeLabel(" ", Shade.DANGER);
     // Stays null when the window is closed without pressing Save
     private String chosenPassword;
 
     public NewPasswordDialog(JFrame owner) {
         super(owner, Texts.get("password.title"), true);
         JPanel content = new JPanel(new BorderLayout(10, 10));
-        content.setBorder(BorderFactory.createEmptyBorder(16, 16, 16, 16));
 
-        JPanel fields = new JPanel(new GridLayout(6, 1, 4, 4));
-        fields.add(new JLabel(Texts.get("password.firstLogin")));
+        JPanel fields = new JPanel(new GridLayout(5, 1, 4, 4));
         fields.add(new JLabel(Texts.get("password.newLabel", AdminAccount.MIN_PASSWORD_LENGTH)));
         fields.add(newPasswordField);
         fields.add(new JLabel(Texts.get("password.repeat")));
         fields.add(repeatField);
         fields.add(problemLabel);
+        content.add(new NoteText(Texts.get("password.firstLogin"), Shade.MUTED, 380), BorderLayout.NORTH);
         content.add(fields, BorderLayout.CENTER);
 
-        JButton saveButton = new JButton(Texts.get("password.save"));
+        JButton saveButton = ButtonLook.style(new JButton(Texts.get("password.save")),
+                ButtonLook.Kind.IMPORTANT, null);
         JButton cancelButton = new JButton(Texts.get("common.cancel"));
         saveButton.addActionListener(event -> keepPasswordIfBothMatch());
         cancelButton.addActionListener(event -> dispose());
-        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING));
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.TRAILING, 8, 0));
         buttons.add(saveButton);
         buttons.add(cancelButton);
         content.add(buttons, BorderLayout.SOUTH);
 
-        setContentPane(content);
+        DialogCard.dress(this, Texts.get("password.title"), content, true);
+        // The panels inside show the card behind them
+        BackdropPanel.setPanelsSeeThrough(content, true);
         getRootPane().setDefaultButton(saveButton);
         // The window grows with the main window, so its text is as easy to read as the screens
         UiScale.apply(getContentPane(), UiScale.getCurrentFactor());

@@ -4,7 +4,6 @@ import Model.Question;
 import Model.Texts;
 
 import javax.swing.JFrame;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import java.awt.CardLayout;
 import java.awt.Dimension;
@@ -186,23 +185,21 @@ public class MainWindow extends JFrame {
      * when two players picked the same color.
      */
     public void showErrorMessage(String message) {
-        JOptionPane.showMessageDialog(this, message, Texts.get("popup.cannotContinue"), JOptionPane.WARNING_MESSAGE);
+        new MessageDialog(this, Texts.get("popup.cannotContinue"), message, LineIcon.Sign.WARNING).ask();
     }
 
     /**
      * Shows a small popup with good news or a short explanation.
      */
     public void showInformationMessage(String message) {
-        JOptionPane.showMessageDialog(this, message, Texts.get("popup.info"), JOptionPane.INFORMATION_MESSAGE);
+        new MessageDialog(this, Texts.get("popup.info"), message, LineIcon.Sign.INFORMATION).ask();
     }
 
     /**
      * Asks a yes or no question and returns true when the user chose Yes.
      */
     public boolean askForConfirmation(String title, String question) {
-        int answer = JOptionPane.showConfirmDialog(this, question, title,
-                JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE);
-        return answer == JOptionPane.YES_OPTION;
+        return new MessageDialog(this, title, question, LineIcon.Sign.QUESTION).ask();
     }
 
     /**

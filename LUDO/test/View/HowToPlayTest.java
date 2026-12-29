@@ -94,11 +94,15 @@ public class HowToPlayTest {
         return null;
     }
 
-    // The scroll bar that moves the rules up and down
-    private static JScrollBar scrollBarOf(HowToPlayPanel screen) {
-        for (Component part : screen.getComponents()) {
+    // The scroll bar that moves the rules up and down, which stands inside the card of the screen
+    private static JScrollBar scrollBarOf(Container container) {
+        for (Component part : container.getComponents()) {
             if (part instanceof JScrollPane) {
                 return ((JScrollPane) part).getVerticalScrollBar();
+            }
+            JScrollBar inside = part instanceof Container ? scrollBarOf((Container) part) : null;
+            if (inside != null) {
+                return inside;
             }
         }
         return null;
