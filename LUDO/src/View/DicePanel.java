@@ -4,7 +4,6 @@ import Model.DiceRollResult;
 
 import javax.swing.JComponent;
 import javax.swing.Timer;
-import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Graphics;
@@ -16,7 +15,7 @@ import java.util.List;
 import java.util.Random;
 
 /**
- * Draws the dice of the last roll as real dice with dots, and lets them roll for a short moment.
+ * Draws the dice of the last roll as real cubes with dots, see DiceCube, and lets them roll for a short moment.
  *
  * The game itself rolls at once. Only the picture rolls. For about half a second the dice show
  * random faces, then they stop on the real result. The step die is white with black dots, the
@@ -35,7 +34,13 @@ public class DicePanel extends JComponent {
     // The height of the place for the dice and the gap between them, in a window of the normal size
     private static final int HEIGHT = 48;
     private static final int DICE_GAP = 4;
-    private static final Color MULTIPLIER_DIE_COLOR = new Color(106, 27, 154);
+    // How big the edge of a cube is, as a part of the height of the place
+    private static final double CUBE_PART = 0.62;
+    // The step die is warm white with dark dots, like the dice in the background picture
+    static final Color STEP_DIE_COLOR = new Color(255, 253, 246);
+    static final Color STEP_DOT_COLOR = new Color(35, 30, 30);
+    static final Color MULTIPLIER_DIE_COLOR = new Color(106, 27, 154);
+    static final int STEP_FACES = 6;
 
     // The roll the dice show now or roll toward. It is null before the first roll of a game.
     private DiceRollResult shownRoll;
@@ -183,37 +188,22 @@ public class DicePanel extends JComponent {
         }
         Graphics2D pen = (Graphics2D) graphics;
         pen.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-        // A few points stay free around a die, so it has room to lean while it rolls
-        int free = Math.max(3, getHeight() / 12);
-        int size = getHeight() - 2 * free;
-        // A die that rolls leans a little, so the player sees the movement
-        double lean = 0;
+        // A cube that is seen from its corner needs more room than its edge is long
+        // The dice keep their size when the panel is higher, and stand in the middle of its height
+        int height = UiScale.px(HEIGHT);
+        double size = height * CUBE_PART;
+        double middleY = getHeight() / 2.0 - height * 0.02;
+        double middleX = height / 2.0;
+        // A die that rolls also turns, so the player sees the movement
+        DiceCube.Turn extra = DiceCube.Turn.NONE;
         if (isRolling()) {
-            lean = (random.nextDouble() - 0.5) * 0.5;
+            extra = DiceCube.Turn.around(1, 0.6, 0.4, (random.nextDouble() - 0.5) * 1.2);
         }
-        drawDie(pen, free, free, size, stepFace, Color.WHITE, Color.BLACK, lean);
+        DiceCube.draw(pen, middleX, middleY, size, DiceCube.restingOn(stepFace).then(extra), STEP_FACES,
+                STEP_DIE_COLOR, STEP_DOT_COLOR);
         if (multiplierFace > 0) {
-            drawDie(pen, getWidth() - size - free, free, size, multiplierFace, MULTIPLIER_DIE_COLOR, Color.WHITE, -lean);
+            DiceCube.draw(pen, getWidth() - middleX, middleY, size, DiceCube.restingOn(multiplierFace).then(extra),
+                    multiplierFaces, MULTIPLIER_DIE_COLOR, Color.WHITE);
         }
-    }
-
-    // One die with rounded corners and its dots, turned by the given angle around its middle
-    private static void drawDie(Graphics2D pen, int left, int top, int size, int face, Color dieColor, Color dotColor,
-            double angle) {
-        Graphics2D diePen = (Graphics2D) pen.create();
-        diePen.rotate(angle, left + size / 2.0, top + size / 2.0);
-        int corner = size / 3;
-        diePen.setColor(dieColor);
-        diePen.fillRoundRect(left, top, size, size, corner, corner);
-        diePen.setColor(Color.DARK_GRAY);
-        diePen.setStroke(new BasicStroke(Math.max(1.5f, size / 30f)));
-        diePen.drawRoundRect(left, top, size, size, corner, corner);
-        int dotSize = Math.max(4, size / 6);
-        diePen.setColor(dotColor);
-        for (Point2D.Double dot : dotsOf(face)) {
-            diePen.fillOval(left + (int) (dot.x * size) - dotSize / 2, top + (int) (dot.y * size) - dotSize / 2,
-                    dotSize, dotSize);
-        }
-        diePen.dispose();
     }
 }
