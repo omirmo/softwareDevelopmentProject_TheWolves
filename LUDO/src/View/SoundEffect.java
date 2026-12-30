@@ -6,6 +6,8 @@ package View;
 public enum SoundEffect {
     // The dice roll on the table
     DICE("dice.wav"),
+    // A piece touches a square on its way, so every jump is heard
+    STEP("step.wav"),
     // A piece is put down on its new square
     MOVE("move.wav"),
     // A piece hits a piece of another player and sends it home
