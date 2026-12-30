@@ -4,6 +4,7 @@ import Model.Board;
 import Model.BoardFactory;
 import Model.DifficultyLevel;
 import Model.Language;
+import Model.Player;
 import Model.PlayerColor;
 import Model.Square;
 import Model.SquareType;
@@ -12,18 +13,23 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.awt.Graphics2D;
 import java.awt.Point;
+import java.awt.event.MouseEvent;
+import java.awt.image.BufferedImage;
+import java.util.List;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Unit tests of the explanations of the squares of the board.
+ * Unit tests of the explanations of the squares that show when the mouse rests on the board.
  *
- * No window is opened. Every test method checks one
+ * The board is painted into a picture in memory, no window is opened. Every test method checks one
  * thing only, and every test puts English back at the end.
  */
 public class SquareHelpTest {
@@ -34,6 +40,8 @@ public class SquareHelpTest {
 
     @BeforeEach
     void makeAHardBoard() {
+        Texts.setLanguage(Language.ENGLISH);
+
         board = BoardFactory.createBoard(DifficultyLevel.HARD, new Random(3));
         layout = new BoardLayout(board.getRingCount());
         help = new SquareHelp(board, layout);
@@ -106,5 +114,25 @@ public class SquareHelpTest {
         String english = textAt(castle);
         Texts.setLanguage(Language.HEBREW);
         assertFalse(english.equals(textAt(castle)));
+    }
+
+    // SH07. The board explains the square under the mouse, and explains nothing while a piece walks
+    @Test
+    void boardExplainsOnlyWhenStill() {
+        Player red = new Player("Dana", PlayerColor.RED);
+        BoardPanel panel = new BoardPanel();
+        panel.setSize(600, 600);
+        panel.showBoard(board, List.of(red));
+        Graphics2D pen = new BufferedImage(600, 600, BufferedImage.TYPE_INT_ARGB).createGraphics();
+        panel.paint(pen);
+        pen.dispose();
+        MouseEvent middle = new MouseEvent(panel, MouseEvent.MOUSE_MOVED, 0, 0, 300, 300, 0, false);
+        assertNotNull(panel.getToolTipText(middle));
+        assertTrue(panel.getToolTipText(middle).contains(Texts.get("sq.finish")));
+
+        red.getPieces().get(0).moveFromCastleToStartTile();
+        panel.showBoard(board, List.of(red));
+        assertNull(panel.getToolTipText(middle));
+        panel.finishWalks();
     }
 }

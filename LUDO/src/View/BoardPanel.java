@@ -11,6 +11,7 @@ import Model.SquareType;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+import javax.swing.ToolTipManager;
 
 import java.awt.BasicStroke;
 import java.awt.Color;
@@ -128,6 +129,8 @@ public class BoardPanel extends JPanel {
     private Board board;
     // Made again for every new board, because each level has a different number of rings
     private BoardLayout layout = new BoardLayout(1);
+    // Knows the explanation of every square, null until the first board is shown
+    private SquareHelp squareHelp;
     private List<Player> players = List.of();
     private List<GamePiece> highlightedPieces = List.of();
     private final List<PieceOnScreen> piecesOnScreen = new ArrayList<>();
@@ -203,8 +206,24 @@ public class BoardPanel extends JPanel {
                 reportHoveredPiece(null);
             }
         };
+        // Now Java asks getToolTipText what to explain when the mouse rests on the board
+        ToolTipManager.sharedInstance().registerComponent(this);
         addMouseListener(mouse);
         addMouseMotionListener(mouse);
+    }
+
+    /**
+     * The explanation of the square under the mouse. While something moves nothing is explained, so
+     * no box hides the dice or the pieces.
+     */
+    @Override
+    public String getToolTipText(MouseEvent event) {
+        if (squareHelp == null || isMoving() || cellSize == 0) {
+            return null;
+        }
+        int column = Math.floorDiv(event.getX() - boardCorner.x, cellSize);
+        int row = Math.floorDiv(event.getY() - boardCorner.y, cellSize);
+        return HoverHelp.of(squareHelp.textAt(column, row));
     }
 
     /**
@@ -215,6 +234,7 @@ public class BoardPanel extends JPanel {
         if (newBoard) {
             layout = new BoardLayout(boardToShow.getRingCount());
             squaresPicture = null;
+            squareHelp = new SquareHelp(boardToShow, layout);
         }
         this.board = boardToShow;
         this.players = List.copyOf(playersToShow);
