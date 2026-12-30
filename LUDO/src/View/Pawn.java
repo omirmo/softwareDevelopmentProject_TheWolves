@@ -111,14 +111,18 @@ final class Pawn {
     }
 
     /**
-     * The soft shadow on the board, on the right side because the light comes from the left.
+     * The soft shadow on the board, on the right side because the light comes from the left. The height
+     * says how far the piece is above the board in points. A high piece has a pale shadow farther away.
      */
-    void drawShadow(Graphics2D pen) {
+    void drawShadow(Graphics2D pen, double height) {
+        double away = height * 0.35;
+        int dark = (int) (30 / (1 + height / width * 0.6));
         for (int ring = 0; ring < 3; ring++) {
             double wide = width * (1.22 - ring * 0.12);
             double high = wide * FOOT_HEIGHT;
-            pen.setColor(new Color(0, 0, 0, 30));
-            pen.fill(new Ellipse2D.Double(x + width * 0.1 - wide / 2, footY + width * 0.05 - high / 2, wide, high));
+            pen.setColor(new Color(0, 0, 0, dark));
+            pen.fill(new Ellipse2D.Double(x + width * 0.1 + away - wide / 2, footY + width * 0.05 + away * 0.5 - high / 2,
+                    wide, high));
         }
     }
 

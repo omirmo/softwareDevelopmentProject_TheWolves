@@ -69,18 +69,20 @@ public class BoardPanel extends JPanel {
         }
     }
 
-    // One piece with the place and the size it gets on the board, all counted in cells
+    // One piece with the place and the size it gets on the board and its height above it, all in cells
     private static class PieceToDraw {
         private final GamePiece piece;
         private final double right;
         private final double down;
         private final double size;
+        private final double height;
 
-        PieceToDraw(GamePiece piece, double right, double down, double size) {
+        PieceToDraw(GamePiece piece, double right, double down, double size, double height) {
             this.piece = piece;
             this.right = right;
             this.down = down;
             this.size = size;
+            this.height = height;
         }
     }
 
@@ -94,12 +96,16 @@ public class BoardPanel extends JPanel {
     private static final Color DARK_SURPRISE_COLOR = new Color(206, 140, 240);
     // How big a piece is while it waits in its castle, as a part of one square
     private static final double CASTLE_PIECE_SIZE = 1.25;
-    // The time between two pictures of the dice in the air, about sixty pictures in a second
-    private static final int THROW_FRAME_MILLIS = 16;
+    // The time between two pictures of the dice or the pieces in the air, about sixty in a second
+    private static final int FRAME_MILLIS = 16;
     // How big a thrown die is, as a part of the board
     private static final double THROWN_DIE_SIZE = 0.085;
     // A piece stands a little under the middle of its place, so there is room for its head above
     private static final double FOOT_DOWN = 0.28;
+    // A piece that is one square above the board is drawn this much higher, and this much bigger,
+    // because it is nearer to the player who looks at the board from above
+    private static final double LIFT = 0.5;
+    private static final double GROW = 0.28;
     // A piece that shares its square fills this part of its cell of the grid, the rest is a gap
     private static final double GRID_PIECE_PART = 0.9;
 
@@ -139,9 +145,17 @@ public class BoardPanel extends JPanel {
     private Rectangle previewArea;
     // Where every piece stood after the last showBoard, so the next one can see what moved
     private Map<GamePiece, Integer> lastPicture = Map.of();
-    // The pieces that walk square by square on the screen right now
+    // The pieces that jump from square to square on the screen right now, and the time they started
     private final List<PieceWalk> walks = new ArrayList<>();
-    private final Timer walkTimer = new Timer(PieceWalk.FRAME_MILLIS, event -> nextWalkFrame());
+    private long walkStart = 0;
+    private final Timer walkTimer = new Timer(FRAME_MILLIS, event -> nextWalkFrame());
+    // The place of every piece when nothing moves. While pieces walk, the old places are kept too,
+    // because everything else on the board stays as it was until they arrive.
+    private Map<GamePiece, PieceToDraw> places = Map.of();
+    private Map<GamePiece, PieceToDraw> oldPlaces = Map.of();
+    // The squares with a Double Block and the color of its owner, now and before the last change
+    private Map<Square, PlayerColor> blocks = Map.of();
+    private Map<Square, PlayerColor> oldBlocks = Map.of();
     // The short marks of the last change and the time they appeared, they fade away by themselves
     private List<BoardMarks.EventMark> eventMarks = List.of();
     private long eventMarksStart = 0;
@@ -151,7 +165,7 @@ public class BoardPanel extends JPanel {
     private final List<DiceThrow> thrownDice = new ArrayList<>();
     private long throwStart = 0;
     private DiceRollResult thrownRoll;
-    private final Timer throwTimer = new Timer(THROW_FRAME_MILLIS, event -> nextThrowFrame());
+    private final Timer throwTimer = new Timer(FRAME_MILLIS, event -> nextThrowFrame());
     private final Random throwRandom = new Random();
     // Hears that the dice lie on the board and everything on it stands still again
     private Runnable stillListener;
@@ -208,8 +222,8 @@ public class BoardPanel extends JPanel {
         repaint();
     }
 
-    // Compares the new places of the pieces with the last ones. A piece that moved along its route
-    // walks there square by square, and the changes get short marks. The screen refreshes often
+    // Compares the new places of the pieces with the last ones. A piece that stands somewhere else now
+    // jumps there square by square, and the changes get short marks. The screen refreshes often
     // without any change, that never stops a walk. A new change ends the older walks and marks at
     // once, because the new places are the true ones.
     private void followChanges(boolean newBoard) {
@@ -217,15 +231,16 @@ public class BoardPanel extends JPanel {
         if (newBoard) {
             walks.clear();
             eventMarks = List.of();
+            findPlaces();
         } else if (BoardChanges.anyChange(lastPicture, picture)) {
             walks.clear();
+            findPlaces();
             if (BoardOptions.isAnimations()) {
-                for (BoardChanges.Walk walk : BoardChanges.walksBetween(lastPicture, picture)) {
-                    walks.add(new PieceWalk(walk.piece, walk.from, walk.to));
-                }
+                startWalks(BoardChanges.walksBetween(lastPicture, picture));
             }
             eventMarks = BoardMarks.marksBetween(board, lastPicture, picture);
-            eventMarksStart = System.currentTimeMillis();
+            // The marks show where the pieces landed, so their time starts when the pieces arrive
+            eventMarksStart = System.currentTimeMillis() + walkMillis();
             fadeTimer.restart();
         }
         lastPicture = picture;
@@ -234,6 +249,40 @@ public class BoardPanel extends JPanel {
         } else if (!walkTimer.isRunning()) {
             walkTimer.start();
         }
+    }
+
+    // First the pieces that move go to their new squares. A piece that is sent home waits until they
+    // arrive, so everybody sees who captured it, and then it jumps back to its castle.
+    private void startWalks(List<BoardChanges.Walk> changes) {
+        for (BoardChanges.Walk change : changes) {
+            if (!change.isSentHome()) {
+                walks.add(new PieceWalk(change, board.getFinishPosition(), 0));
+            }
+        }
+        int arrived = walkMillis();
+        for (BoardChanges.Walk change : changes) {
+            if (change.isSentHome()) {
+                walks.add(new PieceWalk(change, board.getFinishPosition(), arrived));
+            }
+        }
+        walkStart = System.currentTimeMillis();
+    }
+
+    // The time until the last piece has arrived, 0 when no piece walks
+    private int walkMillis() {
+        int end = 0;
+        for (PieceWalk walk : walks) {
+            end = Math.max(end, walk.getEndMillis());
+        }
+        return end;
+    }
+
+    // Works out the place of every piece and the Double Blocks, and remembers the ones from before
+    private void findPlaces() {
+        oldPlaces = places;
+        oldBlocks = blocks;
+        places = placesOfPieces();
+        blocks = BoardMarks.findBlocks(board, players);
     }
 
     // Lets the short marks fade, and removes them when they cannot be seen any more
@@ -245,14 +294,31 @@ public class BoardPanel extends JPanel {
         repaint();
     }
 
-    // One frame of every walk. A piece that arrived stops walking and stands on its real square.
+    // One picture of the walks. After the last one all the pieces stand on their real squares.
     private void nextWalkFrame() {
-        walks.removeIf(walk -> !walk.nextFrame());
-        if (walks.isEmpty()) {
-            walkTimer.stop();
-            reportStill();
+        if (System.currentTimeMillis() - walkStart >= walkMillis()) {
+            finishWalks();
         }
         repaint();
+    }
+
+    /**
+     * Ends all the walks now. The timer calls it when the time is over, and the tests call it by hand.
+     */
+    void finishWalks() {
+        walks.clear();
+        walkTimer.stop();
+        reportStill();
+    }
+
+    // Shows the walks as they look after this time. Used by the tests.
+    void setWalkMillis(int millis) {
+        walkStart = System.currentTimeMillis() - millis;
+    }
+
+    // The pieces that walk now. Used by the tests.
+    List<PieceWalk> getWalks() {
+        return List.copyOf(walks);
     }
 
     /**
@@ -340,16 +406,6 @@ public class BoardPanel extends JPanel {
     // The dice in the air. Used by the tests.
     List<DiceThrow> getThrownDice() {
         return List.copyOf(thrownDice);
-    }
-
-    // The walk of a piece, or null when the piece does not walk now
-    private PieceWalk walkOf(GamePiece piece) {
-        for (PieceWalk walk : walks) {
-            if (walk.getPiece() == piece) {
-                return walk;
-            }
-        }
-        return null;
     }
 
     /**
@@ -617,36 +673,79 @@ public class BoardPanel extends JPanel {
         pen.fillPolygon(new int[] {x1, x2, x3}, new int[] {y1, y2, y3}, 3);
     }
 
-    private void drawPieces(Graphics2D pen) {
+    // Finds the place of every piece on the board when nothing moves
+    private Map<GamePiece, PieceToDraw> placesOfPieces() {
         // First we count the pieces on every spot, so the pieces that share a square can stand
         // side by side inside it and never hide each other
         Map<String, Integer> piecesPerSpot = new HashMap<>();
         for (Player player : players) {
             for (GamePiece piece : player.getPieces()) {
-                piecesPerSpot.merge(spotKey(findSpotOfPiece(piece)), 1, Integer::sum);
+                piecesPerSpot.merge(spotKey(findSpot(piece, BoardChanges.placeOf(piece))), 1, Integer::sum);
             }
         }
         // Then every piece gets its own place in its spot
-        List<PieceToDraw> toDraw = new ArrayList<>();
-        Map<String, Integer> piecesDrawn = new HashMap<>();
+        Map<GamePiece, PieceToDraw> found = new HashMap<>();
+        Map<String, Integer> piecesPlaced = new HashMap<>();
         for (Player player : players) {
             for (GamePiece piece : player.getPieces()) {
-                Point2D.Double spot = findSpotOfPiece(piece);
+                Point2D.Double spot = findSpot(piece, BoardChanges.placeOf(piece));
                 String key = spotKey(spot);
-                int index = piecesDrawn.getOrDefault(key, 0);
-                piecesDrawn.put(key, index + 1);
+                int index = piecesPlaced.getOrDefault(key, 0);
+                piecesPlaced.put(key, index + 1);
                 PiecePlace place = placesInSquare(piecesPerSpot.get(key)).get(index);
                 // A castle has more room than a square, so its waiting pieces are bigger
                 double size = piece.isInCastle() ? CASTLE_PIECE_SIZE : place.size;
-                toDraw.add(new PieceToDraw(piece, spot.x + place.right, spot.y + place.down, size));
+                found.put(piece, new PieceToDraw(piece, spot.x + place.right, spot.y + place.down, size, 0));
+            }
+        }
+        return found;
+    }
+
+    private void drawPieces(Graphics2D pen) {
+        double millis = System.currentTimeMillis() - walkStart;
+        // While some pieces walk, all the others keep their old places
+        Map<GamePiece, PieceToDraw> standing = new HashMap<>(walks.isEmpty() ? places : oldPlaces);
+        List<PieceToDraw> walking = new ArrayList<>();
+        for (PieceWalk walk : walks) {
+            if (!walk.isWaiting(millis)) {
+                standing.remove(walk.getPiece());
+                walking.add(placeOnTheWay(walk, millis));
             }
         }
         // A piece is higher than its square. So we draw from the top of the board to the bottom, and a
         // piece that stands in front covers a little of the piece behind it, like on a real table.
-        toDraw.sort(Comparator.comparingDouble(piece -> piece.down));
+        List<PieceToDraw> toDraw = new ArrayList<>(standing.values());
+        toDraw.sort(Comparator.comparingDouble((PieceToDraw piece) -> piece.down).thenComparingDouble(piece -> piece.right));
+        // The pieces that walk come last, the highest one over all the others
+        walking.sort(Comparator.comparingDouble(piece -> piece.height));
+        toDraw.addAll(walking);
         for (PieceToDraw next : toDraw) {
-            drawPiece(pen, next.piece, next.right, next.down, next.size);
+            drawPiece(pen, next);
         }
+    }
+
+    // The place of a walking piece at this moment, between the last stop and the next one
+    private PieceToDraw placeOnTheWay(PieceWalk walk, double millis) {
+        PieceWalk.Moment moment = walk.momentAt(millis);
+        PieceToDraw from = placeAtStop(walk, moment.stop);
+        PieceToDraw to = placeAtStop(walk, moment.stop + 1);
+        return new PieceToDraw(walk.getPiece(), from.right + (to.right - from.right) * moment.part,
+                from.down + (to.down - from.down) * moment.part, from.size + (to.size - from.size) * moment.part,
+                moment.height);
+    }
+
+    // The walk starts exactly where the piece stood and ends exactly where it will stand. On the
+    // squares between them the piece is in the middle at its full size.
+    private PieceToDraw placeAtStop(PieceWalk walk, int stop) {
+        GamePiece piece = walk.getPiece();
+        if (stop == 0 && oldPlaces.containsKey(piece)) {
+            return oldPlaces.get(piece);
+        }
+        if (stop == walk.getStops().size() - 1) {
+            return places.get(piece);
+        }
+        Point2D.Double spot = findSpot(piece, walk.getStops().get(stop));
+        return new PieceToDraw(piece, spot.x, spot.y, FULL_PIECE_SIZE, 0);
     }
 
     // The same spot always gives the same text, so the text can be a key of a map
@@ -683,38 +782,33 @@ public class BoardPanel extends JPanel {
         return places;
     }
 
-    // Finds the middle of the place where the piece stands, in cell units
-    private Point2D.Double findSpotOfPiece(GamePiece piece) {
-        if (piece.isInCastle()) {
+    // Finds the middle of a place of this piece in cell units. The place is a route position, the
+    // castle or the finish, like in the picture of the board.
+    private Point2D.Double findSpot(GamePiece piece, int place) {
+        if (place == BoardChanges.IN_CASTLE) {
             return layout.getCastleSpot(piece.getOwnerColor(), piece.getPieceNumber());
         }
-        if (piece.isFinished()) {
+        if (place == BoardChanges.FINISHED) {
             return layout.getFinishSpot(piece.getOwnerColor());
         }
-        // A walking piece is shown on the square it has reached so far
-        int routePosition = piece.getRoutePosition();
-        PieceWalk walk = walkOf(piece);
-        if (walk != null) {
-            routePosition = walk.currentPosition();
-        }
-        Square square = board.getSquareOnRoute(piece.getOwnerColor(), routePosition);
-        Point cell;
-        if (square.isOnHomePath()) {
-            cell = layout.getHomePathCell(piece.getOwnerColor(), square.getIndexInPath());
-        } else {
-            cell = layout.getTrackCell(square);
-        }
+        Point cell = cellOf(board.getSquareOnRoute(piece.getOwnerColor(), place), piece.getOwnerColor());
         return new Point2D.Double(cell.x + 0.5, cell.y + 0.5);
     }
 
-    // Draws a piece that stands on its foot. The middle and the size are in cells, and they say which
-    // round place of the board the piece has. The foot fills this place from its left to its right side.
-    private void drawPiece(Graphics2D pen, GamePiece piece, double centerX, double centerY, double size) {
-        double width = cellSize * size;
-        double x = boardCorner.x + centerX * cellSize;
-        double footY = boardCorner.y + centerY * cellSize + width * FOOT_DOWN;
+    // Draws a piece that stands on its foot, or one that is in the air right now. The foot fills the
+    // place of the piece from its left to its right side.
+    private void drawPiece(Graphics2D pen, PieceToDraw place) {
+        GamePiece piece = place.piece;
+        double width = cellSize * place.size;
+        double x = boardCorner.x + place.right * cellSize;
+        double footY = boardCorner.y + place.down * cellSize + width * FOOT_DOWN;
+        double height = place.height * cellSize;
+        // The shadow stays on the board under the piece
+        new Pawn(piece.getOwnerColor(), x, footY, width).drawShadow(pen, height);
+        width = width * (1 + place.height * GROW);
+        // Even a high jump on the upper edge of the board stays inside the panel
+        footY = Math.max(footY - height * LIFT, width * Pawn.HEIGHT + 2);
         Pawn pawn = new Pawn(piece.getOwnerColor(), x, footY, width);
-        pawn.drawShadow(pen);
         if (highlightedPieces.contains(piece)) {
             // The ring shows which pieces may move now, dark on the light board and white on the dark one
             pawn.drawRing(pen, Look.colors().getRing());
@@ -829,11 +923,11 @@ public class BoardPanel extends JPanel {
 
     // The pale shields of the Double Blocks and the fading rings and crosses of the last change
     private void drawMarks(Graphics2D pen) {
-        for (Map.Entry<Square, PlayerColor> block : BoardMarks.findBlocks(board, players).entrySet()) {
+        for (Map.Entry<Square, PlayerColor> block : (walks.isEmpty() ? blocks : oldBlocks).entrySet()) {
             drawShield(pen, layout.getTrackCell(block.getKey()), block.getValue());
         }
         int alpha = BoardMarks.alphaAt(System.currentTimeMillis() - eventMarksStart);
-        if (alpha == 0) {
+        if (alpha == 0 || !walks.isEmpty()) {
             return;
         }
         pen.setStroke(new BasicStroke(Math.max(2f, cellSize / 12f)));

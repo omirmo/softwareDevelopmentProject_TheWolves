@@ -1,5 +1,6 @@
 package View;
 
+import Model.AppSettings;
 import Model.Board;
 import Model.BoardFactory;
 import Model.DifficultyLevel;
@@ -8,6 +9,9 @@ import Model.Player;
 import Model.PlayerColor;
 import org.junit.jupiter.api.Test;
 
+import java.awt.Graphics2D;
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -20,10 +24,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Unit tests of the walk of a piece square by square, and of finding which pieces walked.
+ * Unit tests of the walk of a piece that jumps square by square, and of finding which pieces walked.
  *
- * The tests move real pieces of the model and run the frames of a walk by hand, so they never
- * wait for the timer and no window is opened. How the walk looks was checked by hand.
+ * The tests move real pieces of the model and ask the walk where the piece is after some time, so they
+ * never wait for the timer and no window is opened. How the walk looks was checked by hand.
  * Every test method checks one thing only.
  */
 public class WalkAnimationTest {
@@ -31,53 +35,62 @@ public class WalkAnimationTest {
     private final Player red = new Player("Dana", PlayerColor.RED);
     private final GamePiece redPiece = red.getPieces().get(0);
 
-    // The route positions a walk shows, frame after frame, without the same position twice in a row
-    private static List<Integer> positionsShown(PieceWalk walk) {
-        List<Integer> shown = new ArrayList<>();
-        shown.add(walk.currentPosition());
-        while (walk.nextFrame()) {
-            if (walk.currentPosition() != shown.get(shown.size() - 1)) {
-                shown.add(walk.currentPosition());
-            }
-        }
-        return shown;
+    // The finish of a board that is longer than every walk of these tests
+    private static final int FAR_FINISH = 100;
+
+    private PieceWalk walk(int from, int to) {
+        return new PieceWalk(new BoardChanges.Walk(redPiece, from, to), FAR_FINISH, 0);
     }
 
-    // WK01. A walk forward passes every square after the start, up to the new square
+    // The highest point of the piece in its first jump, counted in squares
+    private static double highestPoint(PieceWalk walk) {
+        double highest = 0;
+        for (int millis = 0; millis < walk.getEndMillis(); millis++) {
+            highest = Math.max(highest, walk.momentAt(millis).height);
+        }
+        return highest;
+    }
+
+    // WK01. A walk forward passes every square up to the new one
     @Test
     void forwardSteps() {
-        assertEquals(List.of(4, 5, 6), PieceWalk.stepsBetween(3, 6));
+        assertEquals(List.of(3, 4, 5, 6), PieceWalk.stopsBetween(3, 6, FAR_FINISH));
     }
 
     // WK02. A walk back passes the squares going down
     @Test
     void backwardSteps() {
-        assertEquals(List.of(5, 4, 3), PieceWalk.stepsBetween(6, 3));
+        assertEquals(List.of(6, 5, 4, 3), PieceWalk.stopsBetween(6, 3, FAR_FINISH));
     }
 
-    // WK03. A piece that did not move has no steps
+    // WK03. A walk into the finish passes the last squares of the home path and ends in the finish
     @Test
-    void noStepsWithoutMove() {
-        assertTrue(PieceWalk.stepsBetween(4, 4).isEmpty());
+    void stepsIntoTheFinish() {
+        assertEquals(List.of(97, 98, 99, BoardChanges.FINISHED),
+                PieceWalk.stopsBetween(97, BoardChanges.FINISHED, FAR_FINISH));
     }
 
-    // WK04. The walk shows every square in order and ends on the new square
+    // WK04. The piece stands on every square in order and ends on the new square
     @Test
-    void walkShowsEverySquareInOrder() {
-        assertEquals(List.of(11, 12, 13, 14), positionsShown(new PieceWalk(redPiece, 10, 14)));
+    void walkTouchesEverySquareInOrder() {
+        PieceWalk walk = walk(10, 14);
+        List<Integer> touched = new ArrayList<>();
+        for (int jump = 0; jump < 4; jump++) {
+            PieceWalk.Moment moment = walk.momentAt(jump * PieceWalk.JUMP_MILLIS);
+            assertEquals(0, moment.height);
+            touched.add(walk.getStops().get(moment.stop));
+        }
+        PieceWalk.Moment end = walk.momentAt(walk.getEndMillis());
+        touched.add(walk.getStops().get(end.stop + 1));
+
+        assertEquals(List.of(10, 11, 12, 13, 14), touched);
+        assertEquals(1, end.part);
     }
 
-    // WK05. Even the longest walk of the Hard board, 30 squares, ends within the most frames
+    // WK05. Even the longest walk of the Hard board, 30 squares, ends in time
     @Test
     void longWalkStaysShort() {
-        PieceWalk walk = new PieceWalk(redPiece, 0, 30);
-        int frames = 1;
-        while (walk.nextFrame()) {
-            frames++;
-        }
-
-        assertTrue(frames <= PieceWalk.MOST_FRAMES, "the walk took " + frames + " frames");
-        assertEquals(30, walk.currentPosition());
+        assertTrue(walk(0, 30).getEndMillis() <= PieceWalk.MOST_MILLIS);
     }
 
     // WK06. A walk across rings on the Medium board passes squares of both rings
@@ -89,7 +102,7 @@ public class WalkAnimationTest {
             lastOuter++;
         }
         Set<Integer> ringsPassed = new HashSet<>();
-        for (int position : positionsShown(new PieceWalk(redPiece, lastOuter - 2, lastOuter + 3))) {
+        for (int position : PieceWalk.stopsBetween(lastOuter - 2, lastOuter + 3, board.getFinishPosition())) {
             ringsPassed.add(board.getSquareOnRoute(PlayerColor.RED, position).getRingNumber());
         }
 
@@ -111,24 +124,27 @@ public class WalkAnimationTest {
         assertEquals(11, walks.get(0).to);
     }
 
-    // WK08. A piece that leaves the castle does not walk, it shows on its start square at once
+    // WK08. A piece that leaves the castle makes one long jump to its start square
     @Test
-    void leavingTheCastleIsNoWalk() {
+    void leavingTheCastleIsOneJump() {
         Map<GamePiece, Integer> before = BoardChanges.picture(List.of(red));
         redPiece.moveFromCastleToStartTile();
+        BoardChanges.Walk change = BoardChanges.walksBetween(before, BoardChanges.picture(List.of(red))).get(0);
 
-        assertTrue(BoardChanges.walksBetween(before, BoardChanges.picture(List.of(red))).isEmpty());
+        assertEquals(List.of(BoardChanges.IN_CASTLE, 0), new PieceWalk(change, FAR_FINISH, 0).getStops());
     }
 
-    // WK09. A captured piece goes back to its castle at once, without a walk
+    // WK09. A captured piece makes one long jump back to its castle
     @Test
-    void captureIsNoWalk() {
+    void captureIsOneJump() {
         redPiece.moveFromCastleToStartTile();
         redPiece.moveForwardOnRoute(5);
         Map<GamePiece, Integer> before = BoardChanges.picture(List.of(red));
         redPiece.sendBackToCastle();
+        BoardChanges.Walk change = BoardChanges.walksBetween(before, BoardChanges.picture(List.of(red))).get(0);
 
-        assertTrue(BoardChanges.walksBetween(before, BoardChanges.picture(List.of(red))).isEmpty());
+        assertTrue(change.isSentHome());
+        assertEquals(List.of(5, BoardChanges.IN_CASTLE), new PieceWalk(change, FAR_FINISH, 0).getStops());
     }
 
     // WK10. A piece moved back after a wrong answer walks back
@@ -151,5 +167,113 @@ public class WalkAnimationTest {
         Map<GamePiece, Integer> before = BoardChanges.picture(List.of(red));
 
         assertFalse(BoardChanges.anyChange(before, BoardChanges.picture(List.of(red))));
+    }
+
+    // WK12. In the middle of a jump the piece is high above the board
+    @Test
+    void pieceJumpsHigh() {
+        assertTrue(highestPoint(walk(10, 14)) > 0.9);
+    }
+
+    // WK13. The jump out of the castle is much higher than a jump to the next square
+    @Test
+    void longJumpIsHigher() {
+        assertTrue(highestPoint(walk(BoardChanges.IN_CASTLE, 0)) > 2 * highestPoint(walk(10, 14)));
+    }
+
+    // WK14. A gift that brings a piece far to the finish is one jump, and not a very long walk
+    @Test
+    void farGiftIsOneJump() {
+        assertEquals(List.of(20, BoardChanges.FINISHED), walk(20, BoardChanges.FINISHED).getStops());
+    }
+
+    // A board in memory with a red piece on the square 5 of its way and a blue one
+    private BoardPanel boardWith(Board board, Player blue) {
+        redPiece.moveFromCastleToStartTile();
+        redPiece.moveForwardOnRoute(5);
+        BoardPanel panel = new BoardPanel();
+        panel.setSize(600, 600);
+        panel.showBoard(board, List.of(red, blue));
+        return panel;
+    }
+
+    private static void paint(BoardPanel panel) {
+        BufferedImage picture = new BufferedImage(600, 600, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D pen = picture.createGraphics();
+        panel.paint(pen);
+        pen.dispose();
+    }
+
+    // WK15. The captured piece waits until the other piece arrives, and only then it jumps home
+    @Test
+    void capturedPieceWaits() {
+        Board board = BoardFactory.createBoard(DifficultyLevel.EASY, new Random(1));
+        Player blue = new Player("Omer", PlayerColor.BLUE);
+        blue.getPieces().get(0).moveFromCastleToStartTile();
+        BoardPanel panel = boardWith(board, blue);
+        redPiece.moveForwardOnRoute(3);
+        blue.getPieces().get(0).sendBackToCastle();
+        panel.showBoard(board, List.of(red, blue));
+
+        List<PieceWalk> walks = panel.getWalks();
+        assertEquals(redPiece, walks.get(0).getPiece());
+        assertTrue(walks.get(1).isWaiting(walks.get(0).getEndMillis() - 1));
+        assertFalse(walks.get(1).isWaiting(walks.get(0).getEndMillis()));
+        panel.finishWalks();
+    }
+
+    // WK16. The walk starts at the old place of the piece, and after it the piece stands at the new one
+    @Test
+    void walkGoesFromTheOldPlaceToTheNew() {
+        Board board = BoardFactory.createBoard(DifficultyLevel.EASY, new Random(1));
+        Player blue = new Player("Omer", PlayerColor.BLUE);
+        BoardPanel panel = boardWith(board, blue);
+        paint(panel);
+        Rectangle old = panel.areaOf(redPiece);
+        redPiece.moveForwardOnRoute(6);
+        panel.showBoard(board, List.of(red, blue));
+        assertTrue(panel.isMoving());
+        panel.finishWalks();
+        assertFalse(panel.isMoving());
+        paint(panel);
+
+        assertFalse(old.intersects(panel.areaOf(redPiece)));
+    }
+
+    // WK17. With the animations off the piece stands on its new square at once
+    @Test
+    void withoutAnimationsNothingWalks() {
+        BoardOptions.setAnimations(new AppSettings(null), false);
+        try {
+            Board board = BoardFactory.createBoard(DifficultyLevel.EASY, new Random(1));
+            Player blue = new Player("Omer", PlayerColor.BLUE);
+            BoardPanel panel = boardWith(board, blue);
+            redPiece.moveForwardOnRoute(6);
+            panel.showBoard(board, List.of(red, blue));
+
+            assertFalse(panel.isMoving());
+        } finally {
+            BoardOptions.setAnimations(new AppSettings(null), true);
+        }
+    }
+
+    // WK18. Even the highest jump on the upper edge of the board stays inside the panel
+    @Test
+    void highJumpStaysInsideThePanel() {
+        Board board = BoardFactory.createBoard(DifficultyLevel.HARD, new Random(1));
+        Player green = new Player("Noa", PlayerColor.GREEN);
+        BoardPanel panel = new BoardPanel();
+        panel.setSize(600, 600);
+        panel.showBoard(board, List.of(green));
+        paint(panel);
+        green.getPieces().get(0).moveFromCastleToStartTile();
+        panel.showBoard(board, List.of(green));
+        PieceWalk walk = panel.getWalks().get(0);
+        for (int millis = 0; millis <= walk.getEndMillis(); millis += 50) {
+            panel.setWalkMillis(millis);
+            paint(panel);
+            assertTrue(panel.areaOf(green.getPieces().get(0)).y >= 0, "after " + millis);
+        }
+        panel.finishWalks();
     }
 }

@@ -12,9 +12,8 @@ import java.util.Map;
  * Finds what changed on the board between two pictures of it.
  *
  * The board only gets the players again after every action, it is never told what happened.
- * So it keeps a picture of where every piece stood, and compares it with the new one. A piece that
- * was on the board before and after, on another square, walked along its route. A piece that
- * left the castle or reached the finish did not walk, it is simply shown at its new place.
+ * So it keeps a picture of where every piece stood, and compares it with the new one. Every piece
+ * that stands somewhere else now has walked there, also from the castle, back to it or to the finish.
  */
 final class BoardChanges {
 
@@ -23,7 +22,7 @@ final class BoardChanges {
     static final int FINISHED = Integer.MAX_VALUE;
 
     /**
-     * One piece that walked from one route position to another, forward or back.
+     * One piece that went from one place to another, forward or back.
      */
     static final class Walk {
         final GamePiece piece;
@@ -34,6 +33,13 @@ final class BoardChanges {
             this.piece = piece;
             this.from = from;
             this.to = to;
+        }
+
+        /**
+         * True when the piece was sent back to its castle.
+         */
+        boolean isSentHome() {
+            return to == IN_CASTLE;
         }
     }
 
@@ -54,7 +60,7 @@ final class BoardChanges {
         return places;
     }
 
-    private static int placeOf(GamePiece piece) {
+    static int placeOf(GamePiece piece) {
         if (piece.isInCastle()) {
             return IN_CASTLE;
         }
@@ -72,24 +78,17 @@ final class BoardChanges {
     }
 
     /**
-     * The pieces that walked along their route between the two pictures.
+     * All the pieces that went to another place between the two pictures.
      */
     static List<Walk> walksBetween(Map<GamePiece, Integer> before, Map<GamePiece, Integer> after) {
         List<Walk> walks = new ArrayList<>();
         for (Map.Entry<GamePiece, Integer> entry : after.entrySet()) {
             Integer from = before.get(entry.getKey());
             int to = entry.getValue();
-            if (from == null || from == to) {
-                continue;
-            }
-            if (isOnBoard(from) && isOnBoard(to)) {
+            if (from != null && from != to) {
                 walks.add(new Walk(entry.getKey(), from, to));
             }
         }
         return walks;
-    }
-
-    private static boolean isOnBoard(int place) {
-        return place != IN_CASTLE && place != FINISHED;
     }
 }
