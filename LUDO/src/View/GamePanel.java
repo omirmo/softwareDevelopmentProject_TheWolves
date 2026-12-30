@@ -17,16 +17,15 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
-import javax.swing.JTextArea;
 import javax.swing.KeyStroke;
 import javax.swing.Scrollable;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Dimension;
-import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
@@ -39,6 +38,10 @@ import java.awt.event.ActionListener;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.awt.event.KeyEvent;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
 import java.util.function.IntConsumer;
 
 /**
@@ -54,8 +57,6 @@ import java.util.function.IntConsumer;
  */
 public class GamePanel extends JPanel implements GameEventListener {
 
-    // Old messages are dropped after this many, so a long game does not fill the memory
-    private static final int MAX_MESSAGE_LINES = 200;
     // How long the roll button rests after a roll that passed the turn to the next player
     public static final int ROLL_REST_MILLIS = 600;
     // The name of the action of the Space key in the action map of the panel
@@ -65,7 +66,7 @@ public class GamePanel extends JPanel implements GameEventListener {
     // The widths of the side card and of the texts in it, in a window of the normal size
     private static final int SIDE_WIDTH = 366;
     private static final int ACTION_WIDTH = 180;
-    private static final int DICE_TEXT_WIDTH = 186;
+    private static final int DICE_TEXT_WIDTH = 176;
     // The names of the two cards in the box of the dice
     private static final String NOT_ROLLED_CARD = "notRolled";
     private static final String ROLLED_CARD = "rolled";
@@ -79,8 +80,10 @@ public class GamePanel extends JPanel implements GameEventListener {
     // The box of the dice shows one of two cards, the text before the first roll or the dice of the last roll
     private final CardLayout diceCards = new CardLayout();
     private final JPanel diceArea = new JPanel(diceCards);
-    // The dice drawn with their dots, they roll for a moment after every roll
+    // The dice of the last roll as cubes. They leave this place while they are thrown onto the board.
     private final DicePanel dicePanel = new DicePanel();
+    // The last roll that was shown, null before the first roll of a game
+    private DiceRollResult shownRoll;
     private final NoteText diceText = new NoteText(" ", Shade.TEXT, DICE_TEXT_WIDTH);
     private final NoteText stepsText = new NoteText(" ", Shade.MUTED, DICE_TEXT_WIDTH);
     private final JButton rollDiceButton = ButtonLook.style(new JButton(Texts.get("gp.roll")),
@@ -89,16 +92,24 @@ public class GamePanel extends JPanel implements GameEventListener {
     private final JLabel keysHintLabel = new ShadeLabel(Texts.get("board.keysHint"), Shade.MUTED);
     // Hears the number of the piece the player chose with a key
     private IntConsumer pieceKeyListener;
-    private final JTextArea messageArea = createMessageArea();
-    private final JScrollPane messageScroll = new ClearScroll(messageArea, false);
+    // The messages of the game, every kind in its own color
+    private final MessageList messageList = new MessageList();
+    private final JScrollPane messageScroll = new ClearScroll(messageList, false);
     private final PlayersList playersList = new PlayersList();
     private final JButton exitGameButton = ButtonLook.style(new JButton(Texts.get("gp.exit")),
             ButtonLook.Kind.DANGER, LineIcon.Sign.EXIT);
     private final JButton settingsButton = ButtonLook.style(new JButton(Texts.get("settings.button")),
             ButtonLook.Kind.NORMAL, LineIcon.Sign.GEAR);
+    // Opens the rules in the middle of the game, next to the list of the squares
+    private final JButton rulesButton = ButtonLook.style(new JButton(Texts.get("gp.rules")),
+            ButtonLook.Kind.NORMAL, LineIcon.Sign.QUESTION);
     private final ThemeSwitch themeSwitch = new ThemeSwitch();
     // Silences the music and the sounds with one click, see MuteButton
     private final MuteButton muteButton = new MuteButton();
+    // What has to happen when the dice and the pieces stand still, in this order, see whenStill
+    private final Deque<Runnable> waitingSteps = new ArrayDeque<>();
+    // Events of the game whose messages wait for the end of the movement, so they do not tell the result too early
+    private final List<GameEvent> waitingEvents = new ArrayList<>();
     // True when the game shown now waits for a roll
     private boolean waitingForRoll = false;
     // Gives the roll button back when the short rest is over
@@ -108,6 +119,7 @@ public class GamePanel extends JPanel implements GameEventListener {
         super(new BorderLayout(0, 0));
         // The rest happens once after each passed turn and does not repeat by itself
         rollRestTimer.setRepeats(false);
+        boardPanel.setStillListener(this::continueAfterMovement);
         setBorder(new Padding(2, 4, 2, 4));
         add(boardPanel, BorderLayout.CENTER);
         add(createSideCard(), BorderLayout.LINE_END);
@@ -148,6 +160,7 @@ public class GamePanel extends JPanel implements GameEventListener {
         settingsButton.setFocusable(false);
         muteButton.setFocusable(false);
         exitGameButton.setFocusable(false);
+        rulesButton.setFocusable(false);
         themeSwitch.setFocusable(false);
         // The button that opened the game is hidden now and lost the focus, so the game screen
         // takes it as soon as it shows, and the very first Space of the game works too
@@ -160,17 +173,17 @@ public class GamePanel extends JPanel implements GameEventListener {
     }
 
     // The key works only when the button would work, so the short rest after a passed turn holds
-    // the key too, and it waits while a piece still walks on the board
+    // the key too, and it waits while the dice or a piece still move
     void rollByKey() {
-        if (rollDiceButton.isEnabled() && !boardPanel.isWalking()) {
+        if (rollDiceButton.isEnabled() && !isBusy()) {
             rollDiceButton.doClick(0);
         }
     }
 
     // The controller decides if the piece may move, the same way as for a click. The key only waits
-    // while a piece still walks on the board.
+    // while the dice or a piece still move on the board.
     void chooseByKey(int pieceNumber) {
-        if (pieceKeyListener != null && !boardPanel.isWalking()) {
+        if (pieceKeyListener != null && !isBusy()) {
             pieceKeyListener.accept(pieceNumber);
         }
     }
@@ -232,15 +245,19 @@ public class GamePanel extends JPanel implements GameEventListener {
         texts.setLayout(new BoxLayout(texts, BoxLayout.Y_AXIS));
         diceText.setFont(diceText.getFont().deriveFont(Font.BOLD, 12f));
         stepsText.setFont(stepsText.getFont().deriveFont(12f));
+        // The glue above and under the words keeps them in the middle of the height
+        texts.add(Box.createVerticalGlue());
         texts.add(leading(diceText));
         texts.add(leading(stepsText));
-        JPanel rolled = new JPanel(new FlowLayout(FlowLayout.LEADING, 0, 0));
-        rolled.add(dicePanel);
-        rolled.add(Box.createHorizontalStrut(10));
-        rolled.add(texts);
+        texts.add(Box.createVerticalGlue());
+        // The words get all the room that is left beside the dice, so they never move under them, where
+        // the button would hide them. A long line goes on in the next line.
+        JPanel rolled = new JPanel(new BorderLayout(10, 0));
+        rolled.add(dicePanel, BorderLayout.LINE_START);
+        rolled.add(texts, BorderLayout.CENTER);
         JLabel notRolled = new ShadeLabel(Texts.get("gp.notRolled"), Shade.TEXT);
         notRolled.setHorizontalAlignment(JLabel.CENTER);
-        diceArea.setPreferredSize(new Dimension(280, 62));
+        diceArea.setPreferredSize(new Dimension(280, 70));
         diceArea.add(notRolled, NOT_ROLLED_CARD);
         diceArea.add(rolled, ROLLED_CARD);
 
@@ -273,7 +290,13 @@ public class GamePanel extends JPanel implements GameEventListener {
         messages.add(messageScroll, BorderLayout.CENTER);
         // The legend helps players who do not know the special squares yet, see FR UI 4
         JPanel squares = new JPanel(new BorderLayout());
-        squares.add(title("gp.squares"), BorderLayout.NORTH);
+        rulesButton.setBorder(new Padding(3, 9, 3, 9));
+        rulesButton.setFont(rulesButton.getFont().deriveFont(Font.BOLD, 12f));
+        rulesButton.setIconTextGap(5);
+        JPanel squaresTop = new JPanel(new BorderLayout());
+        squaresTop.add(title("gp.squares"), BorderLayout.LINE_START);
+        squaresTop.add(rulesButton, BorderLayout.LINE_END);
+        squares.add(squaresTop, BorderLayout.NORTH);
         squares.add(new SquaresLegend(), BorderLayout.CENTER);
         JPanel players = new JPanel(new BorderLayout());
         players.add(title("gp.players"), BorderLayout.NORTH);
@@ -361,27 +384,6 @@ public class GamePanel extends JPanel implements GameEventListener {
         return holder;
     }
 
-    // A JLabel cannot wrap long text onto a second line, so the messages are a read only text area
-    private static JTextArea createMessageArea() {
-        JTextArea textArea = new JTextArea() {
-            private static final long serialVersionUID = 1L;
-
-            // The color is asked at every paint, so it follows a change between light and dark
-            @Override
-            public Color getForeground() {
-                return Shade.MUTED.get();
-            }
-        };
-        textArea.setEditable(false);
-        textArea.setLineWrap(true);
-        textArea.setWrapStyleWord(true);
-        textArea.setFocusable(false);
-        textArea.setOpaque(false);
-        textArea.setBorder(new Padding(0, 0, NoteText.UNDER_LAST_LINE, 0));
-        textArea.setFont(textArea.getFont().deriveFont(12f));
-        return textArea;
-    }
-
     // BoxLayout lines components up by their alignment value, so every item gets the same one.
     // In Hebrew and Arabic the items start on the right side of the card instead.
     private static JComponent leading(JComponent component) {
@@ -439,10 +441,64 @@ public class GamePanel extends JPanel implements GameEventListener {
     }
 
     /**
+     * Shows only the movement of the last action. The dice are thrown and the pieces walk, and
+     * everything else on the card stays as it was, so it is still the turn of the same player. The
+     * controller calls showGameState when the movement is over, and only then the turn passes.
+     */
+    public void showMovement(GameSession game) {
+        rollDiceButton.setEnabled(false);
+        boardPanel.clearLandingPreview();
+        boardPanel.setHighlightedPieces(List.of());
+        if (game.getLastRoll() != null) {
+            showRoll(game.getLastRoll());
+        }
+        boardPanel.showBoard(game.getBoard(), game.getPlayers());
+    }
+
+    /**
+     * Does this step when the dice and the pieces stand still. When nothing moves, for example when the
+     * animations are off, it happens at once. Steps that wait are done in the order they came.
+     */
+    public void whenStill(Runnable step) {
+        if (isBusy()) {
+            waitingSteps.add(step);
+        } else {
+            step.run();
+        }
+    }
+
+    /**
+     * True while something moves on the board or a step still waits for the end of the movement.
+     * The players cannot roll or choose a piece in this time.
+     */
+    public boolean isBusy() {
+        return boardPanel.isMoving() || !waitingSteps.isEmpty();
+    }
+
+    // Everything on the board stands still. The result of the dice shows on the card, and the waiting
+    // steps go on. They run after the timer finished its own work, because a step can open a popup, and
+    // a timer that waits for a popup could not move the next piece.
+    private void continueAfterMovement() {
+        showDiceResult();
+        if (!waitingSteps.isEmpty()) {
+            SwingUtilities.invokeLater(this::doWaitingSteps);
+        }
+    }
+
+    // A step can start a new movement, for example a wrong answer that moves a piece back. Then the
+    // steps that are left wait again until this movement is over too.
+    void doWaitingSteps() {
+        while (!waitingSteps.isEmpty() && !boardPanel.isMoving()) {
+            waitingSteps.remove().run();
+        }
+    }
+
+    /**
      * Shows the current state of the game. The view only reads from the game here,
      * it never changes it.
      */
     public void showGameState(GameSession game) {
+        showWaitingMessages();
         Player currentPlayer = game.getCurrentPlayer();
         turnLabel.setText(Texts.get("gp.turn", currentPlayer.getNickname()));
         turnAvatar.showAvatar(currentPlayer.getAvatarNumber());
@@ -483,18 +539,38 @@ public class GamePanel extends JPanel implements GameEventListener {
         requestFocusInWindow();
     }
 
-    // Shows every die of the roll and the steps it gives, as FR DICE 10 asks
+    // A new roll throws the dice onto the board, and its result shows on the card when they stop.
+    // The screen shows the same roll again after every click, and that changes nothing.
     private void showRoll(DiceRollResult roll) {
-        dicePanel.showRoll(roll);
-        if (roll.hasMultiplierDice()) {
-            diceText.setText(Texts.get("gp.stepMulti", roll.getStepDiceValue(),
-                    roll.getMultiplierDiceType().orElseThrow().getDisplayName(), roll.getMultiplierDiceValue()));
-            stepsText.setText(Texts.get("gp.stepsMulti", roll.getStepsForPieceOnBoard(), roll.getStepDiceValue()));
-        } else {
-            diceText.setText(Texts.get("gp.step", roll.getStepDiceValue()));
-            stepsText.setText(Texts.get("gp.steps", roll.getStepDiceValue()));
+        if (roll == shownRoll) {
+            return;
         }
+        shownRoll = roll;
+        boardPanel.throwDice(roll);
         diceCards.show(diceArea, ROLLED_CARD);
+        if (boardPanel.isMoving()) {
+            dicePanel.clear();
+            diceText.setText(" ");
+            stepsText.setText(" ");
+        } else {
+            showDiceResult();
+        }
+    }
+
+    // Shows every die of the last roll and the steps it gives, as FR DICE 10 asks
+    private void showDiceResult() {
+        if (shownRoll == null) {
+            return;
+        }
+        dicePanel.showRoll(shownRoll);
+        if (shownRoll.hasMultiplierDice()) {
+            diceText.setText(Texts.get("gp.stepMulti", shownRoll.getStepDiceValue(),
+                    shownRoll.getMultiplierDiceType().orElseThrow().getDisplayName(), shownRoll.getMultiplierDiceValue()));
+            stepsText.setText(Texts.get("gp.stepsMulti", shownRoll.getStepsForPieceOnBoard(), shownRoll.getStepDiceValue()));
+        } else {
+            diceText.setText(Texts.get("gp.step", shownRoll.getStepDiceValue()));
+            stepsText.setText(Texts.get("gp.steps", shownRoll.getStepDiceValue()));
+        }
     }
 
     public void showClock(String elapsedTime) {
@@ -502,25 +578,33 @@ public class GamePanel extends JPanel implements GameEventListener {
     }
 
     /**
-     * Adds a message at the bottom of the message list and scrolls down to it.
+     * Adds a quiet message at the bottom of the message list.
      */
     public void showMessage(String message) {
-        if (messageArea.getLineCount() > MAX_MESSAGE_LINES) {
-            messageArea.setText("");
-        }
-        if (!messageArea.getText().isEmpty()) {
-            messageArea.append("\n");
-        }
-        messageArea.append(message);
-        messageArea.setCaretPosition(messageArea.getDocument().getLength());
+        messageList.addMessage(message, MessageTone.QUIET);
     }
 
     /**
-     * Called by the game for every event. The view only writes the message, it changes nothing in the game.
+     * Adds a message that explains why the player cannot do something now, in the color of a warning.
+     */
+    public void showWarning(String message) {
+        messageList.addMessage(message, MessageTone.BAD);
+    }
+
+    /**
+     * Called by the game for every event. The view only keeps the event, it changes nothing in the
+     * game. Its message shows together with the new state, after the dice and the pieces stopped.
      */
     @Override
     public void onGameEvent(GameEvent event) {
-        showMessage(event.getMessage());
+        waitingEvents.add(event);
+    }
+
+    private void showWaitingMessages() {
+        for (GameEvent event : waitingEvents) {
+            messageList.addMessage(event.getMessage(), MessageTone.of(event.getType()));
+        }
+        waitingEvents.clear();
     }
 
     /**
@@ -539,9 +623,13 @@ public class GamePanel extends JPanel implements GameEventListener {
     public void clearForNewGame() {
         // A rest left from the last game must not keep the button off in the new game
         rollRestTimer.stop();
+        shownRoll = null;
+        waitingSteps.clear();
+        waitingEvents.clear();
+        boardPanel.stopDice();
         dicePanel.clear();
         diceCards.show(diceArea, NOT_ROLLED_CARD);
-        messageArea.setText("");
+        messageList.clear();
         clockLabel.setText("00:00:00");
     }
 
@@ -549,11 +637,17 @@ public class GamePanel extends JPanel implements GameEventListener {
         rollDiceButton.addActionListener(listener);
     }
 
+    // The settings window and the question before leaving open only when nothing moves, so a popup of
+    // the game never opens on top of them
     public void addSettingsListener(ActionListener listener) {
-        settingsButton.addActionListener(listener);
+        settingsButton.addActionListener(event -> whenStill(() -> listener.actionPerformed(event)));
+    }
+
+    public void addRulesListener(ActionListener listener) {
+        rulesButton.addActionListener(event -> whenStill(() -> listener.actionPerformed(event)));
     }
 
     public void addExitGameListener(ActionListener listener) {
-        exitGameButton.addActionListener(listener);
+        exitGameButton.addActionListener(event -> whenStill(() -> listener.actionPerformed(event)));
     }
 }
