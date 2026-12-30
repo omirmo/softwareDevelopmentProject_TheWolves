@@ -11,6 +11,8 @@ import Model.Player;
 import Model.Question;
 import Model.Texts;
 import Model.TurnPhase;
+import View.BoardOptions;
+import View.EffectPlayer;
 import View.GamePanel;
 import View.GameSounds;
 import View.MainWindow;
@@ -41,7 +43,7 @@ public class GameController implements GameEventListener {
     private final GamePanel gamePanel;
     private final Timer clockTimer;
     // Plays a sound for the events of the game and for every answer
-    private final GameSounds gameSounds = new GameSounds(SoundPlayer.shared());
+    private final GameSounds gameSounds;
     // Null while no game is running, for example while the main menu is shown
     private GameSession currentGame;
     // Messages that wait to be shown in a popup, in the order the events happened
@@ -56,7 +58,13 @@ public class GameController implements GameEventListener {
     private boolean resultsShown;
 
     public GameController(MainWindow mainWindow) {
+        this(mainWindow, SoundPlayer.shared());
+    }
+
+    // The tests give a player that only writes down the sounds
+    GameController(MainWindow mainWindow, EffectPlayer effectPlayer) {
         this.mainWindow = mainWindow;
+        this.gameSounds = new GameSounds(effectPlayer);
         this.gamePanel = mainWindow.getGamePanel();
         this.clockTimer = new Timer(CLOCK_REFRESH_MILLIS, event -> refreshClock());
 
@@ -64,6 +72,7 @@ public class GameController implements GameEventListener {
         gamePanel.addExitGameListener(event -> askToLeaveGame());
         gamePanel.getBoardPanel().addPieceClickListener(this::moveChosenPiece);
         gamePanel.getBoardPanel().addPieceHoverListener(this::previewLanding);
+        gamePanel.getBoardPanel().setStepListener(gameSounds::playStep);
         gamePanel.addPieceKeyListener(this::choosePieceByNumber);
         // The X of the window waits for the end of a movement too, like the Exit game button
         mainWindow.setCloseRequest(() -> gamePanel.whenStill(this::askToCloseWindow));
@@ -211,10 +220,15 @@ public class GameController implements GameEventListener {
         }
     }
 
-    // The sound of the dice and of a move starts together with the movement. Every other sound, like a
-    // capture or a surprise, tells what happened at the end of it, so it waits for the end.
+    // The sound of the dice starts together with the throw. A piece that jumps is heard on every square,
+    // see playStep, so its event needs a sound only when the animations are off. Every other sound, like
+    // a capture or a surprise, tells what happened at the end of the movement, so it waits for the end.
     private void playOrKeepSound(GameEvent event) {
-        if (event.getType() == GameEventType.DICE_ROLLED || event.getType() == GameEventType.PIECE_MOVED) {
+        if (event.getType() == GameEventType.PIECE_MOVED) {
+            if (!BoardOptions.isAnimations()) {
+                gameSounds.onGameEvent(event);
+            }
+        } else if (event.getType() == GameEventType.DICE_ROLLED) {
             gameSounds.onGameEvent(event);
         } else {
             waitingSoundEvents.add(event);
