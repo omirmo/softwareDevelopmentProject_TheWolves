@@ -60,6 +60,13 @@ public class SegmentedChoice<T> extends JPanel {
     }
 
     /**
+     * Explains one value when the mouse rests on its button.
+     */
+    public void setHelp(T value, String help) {
+        buttons.get(values.indexOf(value)).setToolTipText(HoverHelp.of(help));
+    }
+
+    /**
      * Calls this listener after the player chose, with the mouse or with the keyboard.
      */
     public void addChoiceListener(Runnable listener) {

@@ -29,6 +29,7 @@ import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * The game setup screen, screen S2 of the SRS and of our prototype.
@@ -73,9 +74,22 @@ public class GameSetupPanel extends JPanel {
         add(new ScreenHeader(Texts.get("setup.title")), BorderLayout.NORTH);
         add(createCardArea(), BorderLayout.CENTER);
 
+        // The mouse on a level explains what this level adds to the game
+        for (DifficultyLevel level : DifficultyLevel.values()) {
+            difficultyLevelChoice.setHelp(level, helpFor(level));
+        }
         // Whenever the player count changes we turn the matching rows on or off
         playerCountChoice.addChoiceListener(this::updatePlayerRowsForSelectedCount);
         updatePlayerRowsForSelectedCount();
+    }
+
+    // The numbers come from the model, so the explanation is always true. Easy tells the size of its only
+    // ring, and the other levels tell how many rings they have.
+    static String helpFor(DifficultyLevel level) {
+        List<Integer> rings = level.getTrackTileCounts();
+        int first = rings.size() == 1 ? rings.get(0) : rings.size();
+        return Texts.get("setup.levelHelp." + level.name().toLowerCase(Locale.ROOT), first,
+                level.getQuestionTileCount(), level.getSurpriseTileCount());
     }
 
     private static List<Integer> allowedPlayerCounts() {
@@ -200,6 +214,8 @@ public class GameSetupPanel extends JPanel {
             for (JComponent part : List.of(nicknameField, colorBox, avatarBox)) {
                 part.setFont(part.getFont().deriveFont(ROW_FONT));
             }
+            nicknameField.setToolTipText(HoverHelp.of(Texts.get("setup.nicknameRule", Player.MAX_NICKNAME_LENGTH)));
+            colorBox.setToolTipText(HoverHelp.of(Texts.get("setup.colorHelp")));
 
             // The fields have no words of their own, so a screen reader gets the name of their row
             nicknameField.getAccessibleContext().setAccessibleName(rowLabel.getText());

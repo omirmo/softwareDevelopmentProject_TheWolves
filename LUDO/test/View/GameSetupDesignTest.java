@@ -194,6 +194,21 @@ public class GameSetupDesignTest {
         }
     }
 
+    // SG12. The mouse on every level explains it, with the numbers of the real board
+    @Test
+    void levelsAreExplained() {
+        GameSetupPanel setup = new GameSetupPanel();
+        for (DifficultyLevel level : DifficultyLevel.values()) {
+            for (JToggleButton button : partsOf(setup, JToggleButton.class)) {
+                if (button.getText().equals(level.toString())) {
+                    assertTrue(button.getToolTipText().contains(GameSetupPanel.helpFor(level)));
+                }
+            }
+        }
+        assertTrue(GameSetupPanel.helpFor(DifficultyLevel.HARD)
+                .contains(String.valueOf(DifficultyLevel.HARD.getQuestionTileCount())));
+    }
+
     // SG13. The fault from a full screen window in Hebrew. The window was first small and then big, and the
     // card has to stand in the middle and not at the side.
     @Test
