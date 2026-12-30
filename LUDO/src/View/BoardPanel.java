@@ -932,7 +932,7 @@ public class BoardPanel extends JPanel {
     }
 
     // White shows well on the dark colors, the bright yellow of the colorblind mode needs dark gray
-    private static Color markLineColor(PlayerColor color) {
+    static Color markLineColor(PlayerColor color) {
         if (color == PlayerColor.YELLOW) {
             return Color.DARK_GRAY;
         }
