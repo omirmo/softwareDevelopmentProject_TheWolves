@@ -84,11 +84,8 @@ public class GameSetupPanel extends JPanel {
     private JScrollPane createCardArea() {
         CardPanel card = new CardPanel(new BorderLayout(), 20);
         card.add(createForm());
-        // GridBagLayout with a single child keeps that child centered
-        JPanel middle = new JPanel(new GridBagLayout());
-        middle.add(card);
         // The background of the game shows around the card
-        return new ClearScroll(middle, true);
+        return new ClearScroll(new CardInTheMiddle(card), true);
     }
 
     // Puts all the parts of the card under each other

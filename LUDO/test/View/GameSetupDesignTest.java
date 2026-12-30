@@ -1,7 +1,10 @@
 package View;
 
 import Model.DifficultyLevel;
+import Model.Language;
 import Model.PlayerColor;
+import Model.Texts;
+
 import org.junit.jupiter.api.Test;
 
 import javax.swing.JComboBox;
@@ -10,8 +13,11 @@ import javax.swing.JList;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
+import javax.swing.SwingUtilities;
+
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -126,6 +132,21 @@ public class GameSetupDesignTest {
         throw new AssertionError("The screen has no list of colors.");
     }
 
+    // The place of a part inside the screen, after every panel placed its parts
+    private static Rectangle placeOf(GameSetupPanel setup, Component part) {
+        return SwingUtilities.convertRectangle(part.getParent(), part.getBounds(), setup);
+    }
+
+    // Without a window nobody asks the panels to place their parts, so the test does it
+    private static void layOut(Container container) {
+        container.doLayout();
+        for (Component part : container.getComponents()) {
+            if (part instanceof Container) {
+                layOut((Container) part);
+            }
+        }
+    }
+
     // SG09. In the smallest window the whole card fits without scrolling
     @Test
     void cardFitsInTheSmallestWindow() {
@@ -136,5 +157,27 @@ public class GameSetupDesignTest {
         assertTrue(scroller.getViewport().getView().getPreferredSize().height + header + 18 <= 561,
                 "the card needs " + scroller.getViewport().getView().getPreferredSize());
         assertTrue(scroller.getViewport().getView().getPreferredSize().width + 40 <= 884);
+    }
+
+    // SG13. The fault from a full screen window in Hebrew. The window was first small and then big, and the
+    // card has to stand in the middle and not at the side.
+    @Test
+    void cardStandsInTheMiddleInHebrew() {
+        Texts.setLanguage(Language.HEBREW);
+        try {
+            GameSetupPanel setup = new GameSetupPanel();
+            TextDirection.applyTo(setup);
+            for (int width : new int[] {700, 1900}) {
+                setup.setSize(width, 960);
+                layOut(setup);
+                layOut(setup);
+            }
+            Rectangle card = placeOf(setup, partsOf(setup, CardPanel.class).get(0));
+            assertEquals(setup.getWidth() / 2.0, card.getCenterX(), 2);
+            Rectangle rows = placeOf(setup, partsOf(setup, JScrollPane.class).get(0).getViewport().getView());
+            assertEquals(setup.getWidth() / 2.0, rows.getCenterX(), 12);
+        } finally {
+            Texts.setLanguage(Language.ENGLISH);
+        }
     }
 }
