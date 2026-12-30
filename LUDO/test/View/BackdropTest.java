@@ -96,9 +96,9 @@ public class BackdropTest {
         assertEquals(6, Backdrop.values().length);
     }
 
-    // BG02. The game starts with Classic Wood, the background of our design
+    // BG02. The game starts with the game pieces, the background of our design
     @Test
-    void classicWoodAtTheStart() {
+    void gamePiecesAtTheStart() {
         assertEquals(Backdrop.WOOD, Backdrop.current());
     }
 

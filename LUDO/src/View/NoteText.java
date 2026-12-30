@@ -1,6 +1,7 @@
 package View;
 
 import javax.swing.JTextArea;
+import javax.swing.text.DefaultCaret;
 import java.awt.Color;
 import java.awt.Dimension;
 
@@ -33,6 +34,8 @@ public class NoteText extends JTextArea {
         setFocusable(false);
         setOpaque(false);
         setBorder(new Padding(0, 0, UNDER_LAST_LINE, 0));
+        // A note never scrolls the screen to itself, so a long screen always opens at its top
+        ((DefaultCaret) getCaret()).setUpdatePolicy(DefaultCaret.NEVER_UPDATE);
     }
 
     // The color is asked at every paint, so the note follows a change between light and dark at once

@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Unit tests of the drawing of the board of our design, the card under it, the castles and the
- * pieces with their pale ring.
+ * pieces that stand in them.
  *
  * The tests paint into a picture in memory, no window is opened. Every test method checks one thing
  * only, and every test goes back to the light look at its end.
@@ -72,15 +72,15 @@ public class BoardDesignTest {
         }
     }
 
-    // BD03. A piece has a pale ring around its colored middle
+    // BD03. A piece in the castle stands there in the color of its player
     @Test
-    void pieceHasAPaleRing() {
+    void pieceHasTheColorOfItsPlayer() {
         BufferedImage picture = painted();
         Rectangle area = boardPanel.areaOf(game.getPlayers().get(0).getPieces().get(0));
-        Color ring = new Color(picture.getRGB(area.x + 2, area.y + area.height / 2));
-        Color middle = new Color(picture.getRGB(area.x + area.width / 4, area.y + area.height * 3 / 4));
-        assertTrue(ring.getRed() > middle.getRed() + 60);
-        assertEquals(ColorPalette.colorFor(PlayerColor.GREEN), middle);
+        Color body = new Color(picture.getRGB((int) area.getCenterX(), (int) area.getCenterY() + area.height / 8));
+        Color green = ColorPalette.colorFor(PlayerColor.GREEN);
+        assertTrue(Math.abs(body.getGreen() - green.getGreen()) < 30);
+        assertTrue(body.getGreen() > body.getRed() + 60);
     }
 
     // BD04. The board changes to the dark look at once, without a new game

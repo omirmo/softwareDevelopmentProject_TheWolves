@@ -9,7 +9,8 @@ import Model.Texts;
  * Players who see less well can make all the text of the game bigger. Every size has a number,
  * and the text of every screen and popup is multiplied by it, on top of the growth with the
  * window that UiScale already does. The buttons, tables and boxes grow with their text, so
- * nothing is cut. Normal is the size the game always had.
+ * nothing is cut. The player sees them as small, medium and large. The small one is the size the
+ * game always had, and in the code and in the saved choices it is still called normal.
  */
 public enum TextSize {
     NORMAL("normal", 1f),

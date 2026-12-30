@@ -1,17 +1,25 @@
 package View;
 
 import Model.DifficultyLevel;
+import Model.Language;
 import Model.PlayerColor;
+import Model.Texts;
+
 import org.junit.jupiter.api.Test;
 
+import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JScrollPane;
 import javax.swing.JTextField;
 import javax.swing.JToggleButton;
+import javax.swing.SwingUtilities;
+
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Dimension;
+import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -126,15 +134,100 @@ public class GameSetupDesignTest {
         throw new AssertionError("The screen has no list of colors.");
     }
 
-    // SG09. In the smallest window the whole card fits without scrolling
-    @Test
-    void cardFitsInTheSmallestWindow() {
+    // The place of a part inside the screen, after every panel placed its parts
+    private static Rectangle placeOf(GameSetupPanel setup, Component part) {
+        return SwingUtilities.convertRectangle(part.getParent(), part.getBounds(), setup);
+    }
+
+    private static GameSetupPanel screenOfSize(int width, int height) {
         GameSetupPanel setup = new GameSetupPanel();
+        setup.setSize(width, height);
+        // Some panels know their size only after the panels around them, so the layout runs two times
+        layOut(setup);
+        layOut(setup);
+        return setup;
+    }
+
+    // Without a window nobody asks the panels to place their parts, so the test does it
+    private static void layOut(Container container) {
+        container.doLayout();
+        for (Component part : container.getComponents()) {
+            if (part instanceof Container) {
+                layOut((Container) part);
+            }
+        }
+    }
+
+    private static JButton startButton(GameSetupPanel setup) {
+        for (JButton button : partsOf(setup, JButton.class)) {
+            if (Texts.get("setup.start").equals(button.getText())) {
+                return button;
+            }
+        }
+        throw new AssertionError("The screen has no Start button.");
+    }
+
+    // SG09. In the smallest window, 900 by 600 and about 884 by 561 without its frame, the Start button is in sight
+    @Test
+    void startButtonIsInSightInTheSmallestWindow() {
+        GameSetupPanel setup = screenOfSize(884, 561);
+        assertTrue(new Rectangle(0, 0, 884, 561).contains(placeOf(setup, startButton(setup))));
+    }
+
+    // SG10. In the window the game starts with, about 1184 by 641 without its frame, nothing has to scroll
+    @Test
+    void nothingScrollsInTheStartWindow() {
+        GameSetupPanel setup = screenOfSize(1184, 641);
         JScrollPane scroller = partsOf(setup, JScrollPane.class).get(0);
-        int header = setup.getComponent(0).getPreferredSize().height;
-        // The smallest window is 900 by 600, about 884 by 561 without its frame
-        assertTrue(scroller.getViewport().getView().getPreferredSize().height + header + 18 <= 561,
-                "the card needs " + scroller.getViewport().getView().getPreferredSize());
-        assertTrue(scroller.getViewport().getView().getPreferredSize().width + 40 <= 884);
+        Dimension needed = scroller.getViewport().getView().getPreferredSize();
+        assertTrue(scroller.getViewport().getHeight() >= needed.height, needed + " in " + scroller.getViewport().getSize());
+        assertTrue(scroller.getViewport().getWidth() >= needed.width);
+    }
+
+    // SG11. The avatars of the list are big, and they fit in the row
+    @Test
+    void avatarsAreBig() {
+        GameSetupPanel setup = screenOfSize(1184, 641);
+        assertTrue(Avatars.CHOICE_SIZE >= 44);
+        for (JComboBox<?> box : partsOf(setup, JComboBox.class)) {
+            assertTrue(box.getHeight() >= Avatars.CHOICE_SIZE + 6);
+        }
+    }
+
+    // SG12. The mouse on every level explains it, with the numbers of the real board
+    @Test
+    void levelsAreExplained() {
+        GameSetupPanel setup = new GameSetupPanel();
+        for (DifficultyLevel level : DifficultyLevel.values()) {
+            for (JToggleButton button : partsOf(setup, JToggleButton.class)) {
+                if (button.getText().equals(level.toString())) {
+                    assertTrue(button.getToolTipText().contains(GameSetupPanel.helpFor(level)));
+                }
+            }
+        }
+        assertTrue(GameSetupPanel.helpFor(DifficultyLevel.HARD)
+                .contains(String.valueOf(DifficultyLevel.HARD.getQuestionTileCount())));
+    }
+
+    // SG13. The fault from a full screen window in Hebrew. The window was first small and then big, and the
+    // card has to stand in the middle and not at the side.
+    @Test
+    void cardStandsInTheMiddleInHebrew() {
+        Texts.setLanguage(Language.HEBREW);
+        try {
+            GameSetupPanel setup = new GameSetupPanel();
+            TextDirection.applyTo(setup);
+            for (int width : new int[] {700, 1900}) {
+                setup.setSize(width, 960);
+                layOut(setup);
+                layOut(setup);
+            }
+            Rectangle card = placeOf(setup, partsOf(setup, CardPanel.class).get(0));
+            assertEquals(setup.getWidth() / 2.0, card.getCenterX(), 2);
+            Rectangle rows = placeOf(setup, partsOf(setup, JScrollPane.class).get(0).getViewport().getView());
+            assertEquals(setup.getWidth() / 2.0, rows.getCenterX(), 12);
+        } finally {
+            Texts.setLanguage(Language.ENGLISH);
+        }
     }
 }

@@ -182,7 +182,12 @@ public final class Look {
         defaults.put("TableHeader.background", new ColorUIResource(Shade.FIELD.get()));
         defaults.put("TableHeader.foreground", new ColorUIResource(Shade.MUTED.get()));
         defaults.put("ComboBox.selectionBackground", new ColorUIResource(Shade.CHOSEN_ROW.get()));
-        defaults.put("ToolTip.background", new ColorUIResource(Shade.FIELD.get()));
+        // The explanations under the mouse are easy to read in both looks. Java has other colors for a
+        // part that is turned off, for example the row of a player who does not play, so we set them too.
+        for (String kind : new String[] {"", "Inactive"}) {
+            defaults.put("ToolTip.background" + kind, new ColorUIResource(Shade.FIELD.get()));
+            defaults.put("ToolTip.foreground" + kind, new ColorUIResource(Shade.TEXT.get()));
+        }
         defaults.put("OptionPane.questionIcon", new LineIcon(LineIcon.Sign.QUESTION, 34, Shade.ACCENT_TEXT.get()));
         defaults.put("OptionPane.informationIcon", new LineIcon(LineIcon.Sign.INFORMATION, 34, Shade.ACCENT_TEXT.get()));
         defaults.put("OptionPane.warningIcon", new LineIcon(LineIcon.Sign.WARNING, 34, Shade.GOLD.get()));

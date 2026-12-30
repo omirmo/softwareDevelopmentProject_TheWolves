@@ -217,12 +217,14 @@ public class TextSizeTest {
         assertThrows(IllegalArgumentException.class, () -> TextSize.setCurrent(null));
     }
 
-    // TS20. The sizes have names in Hebrew too, the name of the large size is the Hebrew word for large
+    // TS20. The sizes are called small, medium and large, in Hebrew too
     @Test
     void sizeNamesInHebrew() {
         Texts.setLanguage(Language.HEBREW);
         try {
-            assertEquals("\u05d2\u05d3\u05d5\u05dc", TextSize.LARGE.toString());
+            assertEquals("קטן", TextSize.NORMAL.toString());
+            assertEquals("בינוני", TextSize.LARGE.toString());
+            assertEquals("גדול", TextSize.LARGEST.toString());
         } finally {
             Texts.setLanguage(Language.ENGLISH);
         }

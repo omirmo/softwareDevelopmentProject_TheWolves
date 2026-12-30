@@ -6,74 +6,145 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * One piece that walks square by square along its route on the screen.
+ * One piece that jumps from square to square along its route on the screen.
  *
- * The game has already moved the piece, the walk only shows the way it went. The board paints
- * the piece at the current square of the walk, and its timer moves the walk on one frame at a time.
- * Every square is shown for a few frames, but a long walk on the Hard board goes faster, so no walk
- * takes longer than about one and a half seconds and the game never feels slow.
+ * The game has already moved the piece, the walk only shows the way it went. In every jump the piece
+ * goes up toward the player who looks at the board and comes down on the next square. A long walk on
+ * the Hard board jumps faster and lower, so no walk takes longer than about two and a half seconds.
+ * A piece that leaves its castle, that is sent back to it, or that wins a free way to the finish makes
+ * one long and high jump.
+ *
+ * The walk does not count pictures, it only answers where the piece is after some time. So it takes
+ * the same time on a slow computer and on a fast one.
  */
 final class PieceWalk {
 
-    // The time of one frame of the board timer
-    static final int FRAME_MILLIS = 40;
-    // A short walk shows every square for this many frames
-    static final int FRAMES_PER_SQUARE = 3;
-    // No walk takes more frames than this, about one and a half seconds
-    static final int MOST_FRAMES = 38;
+    // The time of one jump to the next square in a short walk
+    static final int JUMP_MILLIS = 280;
+    // No walk takes longer than this
+    static final int MOST_MILLIS = 2400;
+    // The time of one long jump, for example from the castle to the start square
+    static final int LONG_JUMP_MILLIS = 750;
+    // The dice never move a piece more squares than this. A longer way is a gift, and it is one jump.
+    static final int MOST_STEPS = 30;
+
+    // How high the jumps are, counted in squares
+    private static final double HIGH = 1.4;
+    private static final double LOW = 0.5;
+    private static final double LONG_JUMP_HIGH = 3;
+    // The piece stands still for this part of every jump, half of it before and half of it after
+    private static final double REST = 0.2;
+
+    /**
+     * Where the piece is at one moment, somewhere between two places of its way.
+     */
+    static final class Moment {
+        // The number of the stop the piece jumps from, the next stop is the one it jumps to
+        final int stop;
+        // Which part of the way between the two stops is behind the piece, from 0 to 1
+        final double part;
+        // How high the piece is above the board, counted in squares
+        final double height;
+
+        Moment(int stop, double part, double height) {
+            this.stop = stop;
+            this.part = part;
+            this.height = height;
+        }
+    }
 
     private final GamePiece piece;
-    // The route positions the piece passes, the last one is where it stands now
-    private final List<Integer> positions;
-    private final int framesPerSquare;
-    private int frame = 0;
+    // The places on the way, the first is where the piece stood and the last is where it stands now
+    private final List<Integer> stops;
+    private final int startMillis;
+    private final int jumpMillis;
+    private final double jumpHeight;
 
-    PieceWalk(GamePiece piece, int from, int to) {
-        this.piece = piece;
-        this.positions = stepsBetween(from, to);
-        // A long walk gives every square fewer frames, but at least one
-        this.framesPerSquare = Math.max(1, Math.min(FRAMES_PER_SQUARE, MOST_FRAMES / Math.max(1, positions.size())));
+    /**
+     * A walk that starts after the given time, so a captured piece can wait for the piece that captures it.
+     * The finish is the route position of the finish of this board.
+     */
+    PieceWalk(BoardChanges.Walk walk, int finish, int startMillis) {
+        this.piece = walk.piece;
+        this.stops = stopsBetween(walk.from, walk.to, finish);
+        this.startMillis = startMillis;
+        int jumps = stops.size() - 1;
+        if (isLongJump(walk.from, walk.to, finish)) {
+            this.jumpMillis = LONG_JUMP_MILLIS;
+            this.jumpHeight = LONG_JUMP_HIGH;
+        } else {
+            this.jumpMillis = Math.min(JUMP_MILLIS, MOST_MILLIS / jumps);
+            this.jumpHeight = Math.max(LOW, HIGH * jumpMillis / JUMP_MILLIS);
+        }
+    }
+
+    // A way that starts or ends in the castle, and a way longer than the dice can give
+    private static boolean isLongJump(int from, int to, int finish) {
+        if (from == BoardChanges.IN_CASTLE || to == BoardChanges.IN_CASTLE || from == BoardChanges.FINISHED) {
+            return true;
+        }
+        return Math.abs(Math.min(to, finish) - from) > MOST_STEPS;
     }
 
     /**
-     * The route positions from one place to another, without the first and with the last.
-     * A walk back gives the positions going down.
+     * All the places of the way from one place to another, with the first and the last. A walk back
+     * gives the positions going down, and a long jump has only its two ends.
      */
-    static List<Integer> stepsBetween(int from, int to) {
-        List<Integer> steps = new ArrayList<>();
-        int direction = 1;
-        if (to < from) {
-            direction = -1;
+    static List<Integer> stopsBetween(int from, int to, int finish) {
+        List<Integer> stops = new ArrayList<>();
+        stops.add(from);
+        if (isLongJump(from, to, finish)) {
+            stops.add(to);
+            return stops;
         }
+        int direction = to < from ? -1 : 1;
         int position = from;
+        // The finish has its own place in the picture of the board, so the steps end right before it
         while (position != to) {
             position += direction;
-            steps.add(position);
+            if (position == finish) {
+                position = to;
+            }
+            stops.add(position);
         }
-        return steps;
+        return stops;
     }
 
     GamePiece getPiece() {
         return piece;
     }
 
-    /**
-     * The route position where the piece is shown now.
-     */
-    int currentPosition() {
-        int index = Math.min(frame / framesPerSquare, positions.size() - 1);
-        return positions.get(index);
+    List<Integer> getStops() {
+        return stops;
     }
 
     /**
-     * Moves the walk on by one frame. Returns false when the piece has arrived.
+     * The time at which the piece has arrived, counted from the start of the whole movement.
      */
-    boolean nextFrame() {
-        frame++;
-        return frame < positions.size() * framesPerSquare;
+    int getEndMillis() {
+        return startMillis + jumpMillis * (stops.size() - 1);
     }
 
-    boolean isDone() {
-        return positions.isEmpty() || frame >= positions.size() * framesPerSquare;
+    /**
+     * True while the piece still waits for its turn to move.
+     */
+    boolean isWaiting(double millis) {
+        return millis < startMillis;
+    }
+
+    /**
+     * Where the piece is after this time. Before the walk it is at the first stop, after it at the last.
+     */
+    Moment momentAt(double millis) {
+        double jumps = Math.max(0, (millis - startMillis) / jumpMillis);
+        int last = stops.size() - 2;
+        if (jumps >= last + 1) {
+            return new Moment(last, 1, 0);
+        }
+        int stop = (int) jumps;
+        double inside = jumps - stop;
+        // The piece touches the square for a short time before it jumps and after it comes down
+        double part = Math.max(0, Math.min(1, (inside - REST / 2) / (1 - REST)));
+        return new Moment(stop, part, jumpHeight * 4 * part * (1 - part));
     }
 }

@@ -14,7 +14,6 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
-import java.awt.GridBagLayout;
 import java.awt.RenderingHints;
 import java.awt.event.ActionListener;
 import java.util.List;
@@ -62,10 +61,7 @@ public class ResultsPanel extends JPanel {
         bottom.add(buttons, BorderLayout.CENTER);
         card.add(bottom, BorderLayout.SOUTH);
 
-        // GridBagLayout with one child keeps the card in the middle of the screen
-        JPanel middle = new JPanel(new GridBagLayout());
-        middle.add(card);
-        add(new ClearScroll(middle, true), BorderLayout.CENTER);
+        add(new ClearScroll(new CardInTheMiddle(card), true), BorderLayout.CENTER);
     }
 
     public void addNewGameListener(ActionListener listener) {

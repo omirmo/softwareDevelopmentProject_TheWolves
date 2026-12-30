@@ -4,6 +4,7 @@ import javax.swing.JComponent;
 import javax.swing.plaf.ComponentUI;
 import javax.swing.plaf.basic.BasicPasswordFieldUI;
 import javax.swing.plaf.basic.BasicTextFieldUI;
+import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Graphics;
@@ -13,7 +14,7 @@ import java.awt.geom.RoundRectangle2D;
 
 /**
  * Draws the text fields like in our design, a soft box with round corners. The field in which
- * the player types now has a blue frame. The lists use the same box, see ListLook.
+ * the player types now has a blue frame, and a field that was left empty has a red one. The lists use the same box, see ListLook.
  */
 public class FieldLook extends BasicTextFieldUI {
 
@@ -38,6 +39,16 @@ public class FieldLook extends BasicTextFieldUI {
         pen.setColor(ButtonLook.withAlpha(Shade.FIELD.get(), alpha));
         pen.fill(box);
         Color frame = chosen ? Shade.ACCENT_TEXT.get() : Shade.FIELD_BORDER.get();
+        if (MissingMark.isOn(component)) {
+            // A field that was left empty has a red and thicker frame, also while the player types in it
+            frame = Shade.DANGER.get();
+            float line = Math.max(2f, UiScale.px(2));
+            // Without this hint Java moves the line by half a point, and the edge of the frame gets pale
+            pen.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+            pen.setStroke(new BasicStroke(line));
+            box = new RoundRectangle2D.Double(line / 2, line / 2, component.getWidth() - line,
+                    component.getHeight() - line, corner, corner);
+        }
         pen.setColor(ButtonLook.withAlpha(frame, alpha));
         pen.draw(box);
         pen.dispose();

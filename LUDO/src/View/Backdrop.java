@@ -18,6 +18,8 @@ import java.awt.image.BufferedImage;
  */
 public enum Backdrop {
     PLAIN("plain"),
+    // The picture shows game pieces and dice, so the player sees the name Game Pieces. The short name
+    // stays wood, because the saved choices of the players already use it.
     WOOD("wood"),
     MOUNTAIN("mountain"),
     SEA("sea"),
