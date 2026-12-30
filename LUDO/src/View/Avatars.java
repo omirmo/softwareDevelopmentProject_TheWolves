@@ -36,7 +36,7 @@ public final class Avatars {
     // The size of the avatars in the ranking at the end of the game
     public static final int RESULT_SIZE = 36;
     // The size of the avatars in the list of the setup screen
-    static final int CHOICE_SIZE = 28;
+    static final int CHOICE_SIZE = 48;
 
     // The fur of each avatar, the first color belongs to avatar 1
     private static final Color[] FUR = {

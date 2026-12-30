@@ -7,6 +7,7 @@ import Model.Texts;
 
 import org.junit.jupiter.api.Test;
 
+import javax.swing.JButton;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JList;
@@ -17,6 +18,7 @@ import javax.swing.SwingUtilities;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Dimension;
 import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.List;
@@ -137,6 +139,15 @@ public class GameSetupDesignTest {
         return SwingUtilities.convertRectangle(part.getParent(), part.getBounds(), setup);
     }
 
+    private static GameSetupPanel screenOfSize(int width, int height) {
+        GameSetupPanel setup = new GameSetupPanel();
+        setup.setSize(width, height);
+        // Some panels know their size only after the panels around them, so the layout runs two times
+        layOut(setup);
+        layOut(setup);
+        return setup;
+    }
+
     // Without a window nobody asks the panels to place their parts, so the test does it
     private static void layOut(Container container) {
         container.doLayout();
@@ -147,16 +158,40 @@ public class GameSetupDesignTest {
         }
     }
 
-    // SG09. In the smallest window the whole card fits without scrolling
+    private static JButton startButton(GameSetupPanel setup) {
+        for (JButton button : partsOf(setup, JButton.class)) {
+            if (Texts.get("setup.start").equals(button.getText())) {
+                return button;
+            }
+        }
+        throw new AssertionError("The screen has no Start button.");
+    }
+
+    // SG09. In the smallest window, 900 by 600 and about 884 by 561 without its frame, the Start button is in sight
     @Test
-    void cardFitsInTheSmallestWindow() {
-        GameSetupPanel setup = new GameSetupPanel();
+    void startButtonIsInSightInTheSmallestWindow() {
+        GameSetupPanel setup = screenOfSize(884, 561);
+        assertTrue(new Rectangle(0, 0, 884, 561).contains(placeOf(setup, startButton(setup))));
+    }
+
+    // SG10. In the window the game starts with, about 1184 by 641 without its frame, nothing has to scroll
+    @Test
+    void nothingScrollsInTheStartWindow() {
+        GameSetupPanel setup = screenOfSize(1184, 641);
         JScrollPane scroller = partsOf(setup, JScrollPane.class).get(0);
-        int header = setup.getComponent(0).getPreferredSize().height;
-        // The smallest window is 900 by 600, about 884 by 561 without its frame
-        assertTrue(scroller.getViewport().getView().getPreferredSize().height + header + 18 <= 561,
-                "the card needs " + scroller.getViewport().getView().getPreferredSize());
-        assertTrue(scroller.getViewport().getView().getPreferredSize().width + 40 <= 884);
+        Dimension needed = scroller.getViewport().getView().getPreferredSize();
+        assertTrue(scroller.getViewport().getHeight() >= needed.height, needed + " in " + scroller.getViewport().getSize());
+        assertTrue(scroller.getViewport().getWidth() >= needed.width);
+    }
+
+    // SG11. The avatars of the list are big, and they fit in the row
+    @Test
+    void avatarsAreBig() {
+        GameSetupPanel setup = screenOfSize(1184, 641);
+        assertTrue(Avatars.CHOICE_SIZE >= 44);
+        for (JComboBox<?> box : partsOf(setup, JComboBox.class)) {
+            assertTrue(box.getHeight() >= Avatars.CHOICE_SIZE + 6);
+        }
     }
 
     // SG13. The fault from a full screen window in Hebrew. The window was first small and then big, and the

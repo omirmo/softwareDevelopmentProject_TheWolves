@@ -15,8 +15,8 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JList;
 import javax.swing.JPanel;
-import javax.swing.JScrollPane;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Dimension;
@@ -25,6 +25,8 @@ import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.event.ActionListener;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -39,13 +41,17 @@ import java.util.List;
 public class GameSetupPanel extends JPanel {
 
     // The width of the content of the card, and of the parts of one player row
-    private static final int CONTENT_WIDTH = 690;
-    private static final int LABEL_WIDTH = 92;
-    private static final int NICKNAME_WIDTH = 240;
-    private static final int COLOR_WIDTH = 142;
-    private static final int AVATAR_WIDTH = 192;
-    private static final int ROW_HEIGHT = 40;
+    private static final int CONTENT_WIDTH = 764;
+    private static final int LABEL_WIDTH = 104;
+    private static final int NICKNAME_WIDTH = 238;
+    private static final int COLOR_WIDTH = 160;
+    private static final int AVATAR_WIDTH = 238;
+    // The rows are high, so the avatars in them are big and easy to see
+    private static final int ROW_HEIGHT = 58;
     private static final int GAP = 12;
+    private static final int SCROLL_BAR_ROOM = 18;
+    // The size of the words in the rows
+    private static final float ROW_FONT = 16f;
 
     // We read the allowed range and the levels from the model so the screen and the rules never disagree
     private final SegmentedChoice<Integer> playerCountChoice = new SegmentedChoice<>(allowedPlayerCounts());
@@ -80,12 +86,58 @@ public class GameSetupPanel extends JPanel {
         return counts;
     }
 
-    // The card stands in the middle. In a small window with the largest text it can be scrolled.
-    private JScrollPane createCardArea() {
+    // The card stands in the middle. In a small window or with large text the choices can be scrolled,
+    // and the two buttons under them always stay in sight.
+    private JPanel createCardArea() {
+        ClearScroll choices = new ClearScroll(new CardInTheMiddle(createForm()), true);
+        // A text field asks to be seen when its size changes, and that scrolls the screen down to the last
+        // player. So every time the screen opens it goes back to its top, after the fields are done.
+        addComponentListener(new ComponentAdapter() {
+            @Override
+            public void componentShown(ComponentEvent event) {
+                SwingUtilities.invokeLater(() -> choices.getVerticalScrollBar().setValue(0));
+            }
+        });
+        JPanel bottom = new JPanel(new BorderLayout());
+        bottom.add(CardPanel.newLine(), BorderLayout.NORTH);
+        bottom.add(withSpace(createButtonArea(), 12, 0), BorderLayout.CENTER);
         CardPanel card = new CardPanel(new BorderLayout(), 20);
-        card.add(createForm());
-        // The background of the game shows around the card
-        return new ClearScroll(new CardInTheMiddle(card), true);
+        card.add(choices, BorderLayout.CENTER);
+        card.add(bottom, BorderLayout.SOUTH);
+        return new CardPlace(card);
+    }
+
+    /**
+     * Puts the card in the middle at its full size, and makes it smaller only when the window is smaller.
+     */
+    private static final class CardPlace extends JPanel {
+
+        private static final long serialVersionUID = 1L;
+        private final JComponent card;
+
+        CardPlace(JComponent card) {
+            super(null);
+            this.card = card;
+            add(card);
+        }
+
+        @Override
+        public Dimension getPreferredSize() {
+            return card.getPreferredSize();
+        }
+
+        @Override
+        public void doLayout() {
+            Dimension wanted = card.getPreferredSize();
+            int height = Math.min(getHeight(), wanted.height);
+            int width = wanted.width;
+            // A little wider when the rows must scroll, so the scroll bar does not cover them
+            if (height < wanted.height) {
+                width += UiScale.px(SCROLL_BAR_ROOM);
+            }
+            width = Math.min(getWidth(), width);
+            card.setBounds((getWidth() - width) / 2, (getHeight() - height) / 2, width, height);
+        }
     }
 
     // Puts all the parts of the card under each other
@@ -101,8 +153,6 @@ public class GameSetupPanel extends JPanel {
         form.add(withSpace(createPlayerRows(), 10, 0), line);
         form.add(withSpace(new NoteText(Texts.get("setup.nicknameRule", Player.MAX_NICKNAME_LENGTH), Shade.MUTED,
                 CONTENT_WIDTH), 8, 10), line);
-        form.add(CardPanel.newLine(), line);
-        form.add(withSpace(createButtonArea(), 12, 0), line);
         return form;
     }
 
@@ -145,6 +195,11 @@ public class GameSetupPanel extends JPanel {
             colorBox.setSelectedIndex(playerIndex % allColors.length);
             // Each row also starts with a different avatar, so every player has one without choosing
             JComboBox<Integer> avatarBox = Avatars.newChoiceBox(Avatars.defaultFor(playerIndex));
+
+            rowLabel.setFont(rowLabel.getFont().deriveFont(Font.BOLD, ROW_FONT));
+            for (JComponent part : List.of(nicknameField, colorBox, avatarBox)) {
+                part.setFont(part.getFont().deriveFont(ROW_FONT));
+            }
 
             // The fields have no words of their own, so a screen reader gets the name of their row
             nicknameField.getAccessibleContext().setAccessibleName(rowLabel.getText());
@@ -209,7 +264,7 @@ public class GameSetupPanel extends JPanel {
                 boolean cellHasFocus) {
             JLabel line = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
             if (value instanceof PlayerColor) {
-                ColorDot dot = new ColorDot((PlayerColor) value, 11);
+                ColorDot dot = new ColorDot((PlayerColor) value, 14);
                 line.setIcon(dot);
                 line.setDisabledIcon(dot);
                 line.setIconTextGap(UiScale.px(8));
