@@ -309,4 +309,54 @@ public class WalkAnimationTest {
 
         assertEquals(0, late.countLandings(1000));
     }
+
+    // Moves the red piece on the board of these tests and writes down every step the board tells about
+    private List<Boolean> stepsOfAWalk(int squares, int millisBetweenPictures) {
+        Board board = BoardFactory.createBoard(DifficultyLevel.EASY, new Random(1));
+        Player blue = new Player("Omer", PlayerColor.BLUE);
+        BoardPanel panel = boardWith(board, blue);
+        List<Boolean> steps = new ArrayList<>();
+        panel.setStepListener(steps::add);
+        redPiece.moveForwardOnRoute(squares);
+        panel.showBoard(board, List.of(red, blue));
+        int end = panel.getWalks().get(0).getEndMillis();
+        for (int millis = 0; millis < end; millis += millisBetweenPictures) {
+            panel.reportLandings(millis);
+        }
+        panel.reportLandings(end);
+        panel.finishWalks();
+        return steps;
+    }
+
+    // WK22. The board tells about every square of the walk, and only the last one is the last square
+    @Test
+    void boardTellsEveryStep() {
+        assertEquals(List.of(false, false, false, true), stepsOfAWalk(4, 16));
+    }
+
+    // WK23. On a very slow computer the landings that passed together are told one time
+    @Test
+    void slowComputerTellsOnce() {
+        assertEquals(List.of(true), stepsOfAWalk(4, 100000));
+    }
+
+    // WK24. A captured piece that jumps home is heard too, after the piece that captured it
+    @Test
+    void capturedPieceIsHeardToo() {
+        Board board = BoardFactory.createBoard(DifficultyLevel.EASY, new Random(1));
+        Player blue = new Player("Omer", PlayerColor.BLUE);
+        blue.getPieces().get(0).moveFromCastleToStartTile();
+        BoardPanel panel = boardWith(board, blue);
+        List<Boolean> steps = new ArrayList<>();
+        panel.setStepListener(steps::add);
+        redPiece.moveForwardOnRoute(2);
+        blue.getPieces().get(0).sendBackToCastle();
+        panel.showBoard(board, List.of(red, blue));
+        for (int millis = 0; millis <= panel.getWalks().get(1).getEndMillis(); millis += 10) {
+            panel.reportLandings(millis);
+        }
+        panel.finishWalks();
+
+        assertEquals(List.of(false, false, true), steps);
+    }
 }
