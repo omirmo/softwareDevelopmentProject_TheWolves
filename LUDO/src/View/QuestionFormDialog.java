@@ -14,6 +14,8 @@ import javax.swing.JPanel;
 import javax.swing.JRadioButton;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+import javax.swing.text.JTextComponent;
 import java.awt.BorderLayout;
 import java.awt.ComponentOrientation;
 import java.awt.FlowLayout;
@@ -29,16 +31,21 @@ import java.util.List;
  * It has the question text, four answers, a round button that marks the correct answer and the level.
  * The window only collects what the administrator typed. The rules of a complete question are
  * checked by the model, and when they fail, the controller shows the message and opens this
- * window again with everything that was typed, so nothing has to be typed twice.
+ * window again with everything that was typed, so nothing has to be typed twice. The fields that
+ * were left empty have a red frame then, so the administrator sees at once what is missing.
  */
 public class QuestionFormDialog extends JDialog {
 
     private final JTextArea questionTextArea = new JTextArea(3, 40);
+    // The box around the question text, it gets the red frame when the text is missing
+    private final TextBox questionBox = new TextBox(questionTextArea);
     private final JTextField[] answerFields = new JTextField[Question.OPTION_COUNT];
     private final JRadioButton[] correctButtons = new JRadioButton[Question.OPTION_COUNT];
     private final JComboBox<QuestionDifficulty> levelChoice = new JComboBox<>(QuestionDifficulty.values());
     // True only when the window was closed with the Save button
     private boolean saved;
+    // The first field that was empty when Save was pressed, null when nothing was missing
+    private JTextComponent firstMissing;
 
     /**
      * Creates the window. The question is null for a new question, or the question to edit.
@@ -57,7 +64,8 @@ public class QuestionFormDialog extends JDialog {
         place.gridx = 1;
         questionTextArea.setLineWrap(true);
         questionTextArea.setWrapStyleWord(true);
-        form.add(new TextBox(questionTextArea), place);
+        form.add(questionBox, place);
+        MissingMark.clearWhenTyping(questionTextArea, questionBox);
 
         // One round button for every answer, and the group lets only one of them be chosen
         ButtonGroup correctGroup = new ButtonGroup();
@@ -65,6 +73,8 @@ public class QuestionFormDialog extends JDialog {
             answerFields[answer] = new JTextField(40);
             correctButtons[answer] = new JRadioButton(Texts.get("form.correct"));
             correctGroup.add(correctButtons[answer]);
+            MissingMark.clearWhenTyping(answerFields[answer], answerFields[answer]);
+            correctButtons[answer].addActionListener(event -> colorCorrectButtons(false));
             JPanel answerRow = new JPanel(new BorderLayout(6, 0));
             answerRow.add(answerFields[answer], BorderLayout.CENTER);
             answerRow.add(correctButtons[answer], BorderLayout.LINE_END);
@@ -91,6 +101,7 @@ public class QuestionFormDialog extends JDialog {
         JButton cancelButton = new JButton(Texts.get("common.cancel"));
         saveButton.addActionListener(event -> {
             saved = true;
+            markMissing();
             setVisible(false);
         });
         cancelButton.addActionListener(event -> setVisible(false));
@@ -127,12 +138,37 @@ public class QuestionFormDialog extends JDialog {
         levelChoice.setSelectedItem(question.getDifficulty());
     }
 
+    // Gives every empty field a red frame. The next time the window opens the player can type in the
+    // first of them at once. When no answer is marked as correct the words next to the buttons are red.
+    private void markMissing() {
+        firstMissing = null;
+        if (MissingMark.update(questionTextArea, questionBox)) {
+            firstMissing = questionTextArea;
+        }
+        for (JTextField field : answerFields) {
+            if (MissingMark.update(field, field) && firstMissing == null) {
+                firstMissing = field;
+            }
+        }
+        colorCorrectButtons(getCorrectAnswerIndex() < 0);
+    }
+
+    private void colorCorrectButtons(boolean missing) {
+        for (JRadioButton button : correctButtons) {
+            button.setForeground(missing ? Shade.DANGER.get() : Shade.TEXT.get());
+        }
+    }
+
     /**
      * Opens the window and waits. Returns true when Save was pressed and false for Cancel.
      * The window keeps what was typed, so it can be opened again after a problem.
      */
     public boolean askToSave() {
         saved = false;
+        if (firstMissing != null) {
+            // This runs only after the window is on the screen
+            SwingUtilities.invokeLater(firstMissing::requestFocusInWindow);
+        }
         setVisible(true);
         return saved;
     }
