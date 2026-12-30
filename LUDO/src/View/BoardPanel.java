@@ -17,7 +17,6 @@ import java.awt.Color;
 import java.awt.Dimension;
 import java.awt.Font;
 import java.awt.FontMetrics;
-import java.awt.GradientPaint;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
@@ -32,6 +31,7 @@ import java.awt.geom.Point2D;
 import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -54,7 +54,7 @@ public class BoardPanel extends JPanel {
     private static class PieceOnScreen {
         private final GamePiece piece;
         private final Rectangle area;
-        // The outline of the piece, a circle or in the colorblind mode the shape of its color
+        // The outline of the piece from its foot to its head
         private final Shape outline;
 
         PieceOnScreen(GamePiece piece, Rectangle area, Shape outline) {
@@ -66,6 +66,21 @@ public class BoardPanel extends JPanel {
         // Only a click on the piece itself counts, not one on the corners of the box around it
         boolean isHitBy(Point clickPoint) {
             return outline.contains(clickPoint);
+        }
+    }
+
+    // One piece with the place and the size it gets on the board, all counted in cells
+    private static class PieceToDraw {
+        private final GamePiece piece;
+        private final double right;
+        private final double down;
+        private final double size;
+
+        PieceToDraw(GamePiece piece, double right, double down, double size) {
+            this.piece = piece;
+            this.right = right;
+            this.down = down;
+            this.size = size;
         }
     }
 
@@ -83,6 +98,8 @@ public class BoardPanel extends JPanel {
     private static final int THROW_FRAME_MILLIS = 16;
     // How big a thrown die is, as a part of the board
     private static final double THROWN_DIE_SIZE = 0.085;
+    // A piece stands a little under the middle of its place, so there is room for its head above
+    private static final double FOOT_DOWN = 0.28;
     // A piece that shares its square fills this part of its cell of the grid, the rest is a gap
     private static final double GRID_PIECE_PART = 0.9;
 
@@ -609,7 +626,8 @@ public class BoardPanel extends JPanel {
                 piecesPerSpot.merge(spotKey(findSpotOfPiece(piece)), 1, Integer::sum);
             }
         }
-        // Then every piece is drawn in its own place of its spot
+        // Then every piece gets its own place in its spot
+        List<PieceToDraw> toDraw = new ArrayList<>();
         Map<String, Integer> piecesDrawn = new HashMap<>();
         for (Player player : players) {
             for (GamePiece piece : player.getPieces()) {
@@ -620,8 +638,14 @@ public class BoardPanel extends JPanel {
                 PiecePlace place = placesInSquare(piecesPerSpot.get(key)).get(index);
                 // A castle has more room than a square, so its waiting pieces are bigger
                 double size = piece.isInCastle() ? CASTLE_PIECE_SIZE : place.size;
-                drawPiece(pen, piece, spot.x + place.right, spot.y + place.down, size);
+                toDraw.add(new PieceToDraw(piece, spot.x + place.right, spot.y + place.down, size));
             }
+        }
+        // A piece is higher than its square. So we draw from the top of the board to the bottom, and a
+        // piece that stands in front covers a little of the piece behind it, like on a real table.
+        toDraw.sort(Comparator.comparingDouble(piece -> piece.down));
+        for (PieceToDraw next : toDraw) {
+            drawPiece(pen, next.piece, next.right, next.down, next.size);
         }
     }
 
@@ -683,49 +707,20 @@ public class BoardPanel extends JPanel {
         return new Point2D.Double(cell.x + 0.5, cell.y + 0.5);
     }
 
+    // Draws a piece that stands on its foot. The middle and the size are in cells, and they say which
+    // round place of the board the piece has. The foot fills this place from its left to its right side.
     private void drawPiece(Graphics2D pen, GamePiece piece, double centerX, double centerY, double size) {
-        int diameter = (int) (cellSize * size);
-        int left = boardCorner.x + (int) (centerX * cellSize) - diameter / 2;
-        int top = boardCorner.y + (int) (centerY * cellSize) - diameter / 2;
-        Rectangle area = new Rectangle(left, top, diameter, diameter);
-
+        double width = cellSize * size;
+        double x = boardCorner.x + centerX * cellSize;
+        double footY = boardCorner.y + centerY * cellSize + width * FOOT_DOWN;
+        Pawn pawn = new Pawn(piece.getOwnerColor(), x, footY, width);
+        pawn.drawShadow(pen);
         if (highlightedPieces.contains(piece)) {
-            // A thick ring shows the player which pieces may move now, dark on the light board and white on the dark one
-            pen.setColor(Look.colors().getRing());
-            pen.setStroke(new BasicStroke(4));
-            pen.drawOval(left - 4, top - 4, diameter + 8, diameter + 8);
+            // The ring shows which pieces may move now, dark on the light board and white on the dark one
+            pawn.drawRing(pen, Look.colors().getRing());
         }
-        // A piece is round, and in the colorblind mode it has the shape of its color
-        Shape outline = new Ellipse2D.Double(left, top, diameter, diameter);
-        if (BoardOptions.isColorblind()) {
-            outline = ColorMarks.shapeFor(piece.getOwnerColor(), left + diameter / 2.0, top + diameter / 2.0, diameter);
-        }
-        Color color = ColorPalette.colorFor(piece.getOwnerColor());
-        // A soft shadow under the piece, then its pale ring, then the colored middle that shines at its top
-        Graphics2D shadowPen = (Graphics2D) pen.create();
-        shadowPen.translate(0, Math.max(1.0, diameter * 0.05));
-        shadowPen.setColor(new Color(0, 0, 0, 70));
-        shadowPen.fill(outline);
-        shadowPen.dispose();
-        pen.setColor(mix(color, Color.WHITE, 0.62));
-        pen.fill(outline);
-        // A thin line in a darker shade of the color, so the pale ring also shows on a white square
-        pen.setColor(mix(color, Color.BLACK, 0.35));
-        pen.setStroke(new BasicStroke(1f));
-        pen.draw(outline);
-        double inner = diameter * 0.84;
-        double inset = (diameter - inner) / 2;
-        Shape middle = new Ellipse2D.Double(left + inset, top + inset, inner, inner);
-        if (BoardOptions.isColorblind()) {
-            middle = ColorMarks.shapeFor(piece.getOwnerColor(), left + diameter / 2.0, top + diameter / 2.0, inner);
-        }
-        pen.setPaint(new GradientPaint(0, top, mix(color, Color.WHITE, 0.25), 0, top + diameter * 0.7f, color));
-        pen.fill(middle);
-        // Yellow needs a dark number to stay easy to read, the other colors a white one
-        Color numberColor = markLineColor(piece.getOwnerColor());
-        drawCenteredText(pen, String.valueOf(piece.getPieceNumber()), area, numberColor);
-
-        piecesOnScreen.add(new PieceOnScreen(piece, area, outline));
+        pawn.draw(pen, piece.getPieceNumber());
+        piecesOnScreen.add(new PieceOnScreen(piece, pawn.getOutline().getBounds(), pawn.getOutline()));
     }
 
     private void fillCell(Graphics2D pen, Point cell, Color fillColor) {
