@@ -276,4 +276,37 @@ public class WalkAnimationTest {
         }
         panel.finishWalks();
     }
+
+    // WK19. In every jump the piece comes down one time, so a walk of 4 squares has 4 landings in order
+    @Test
+    void everyJumpHasOneLanding() {
+        PieceWalk walk = walk(10, 14);
+        List<Integer> landings = new ArrayList<>();
+        for (int jump = 0; jump <= 4; jump++) {
+            landings.add(walk.countLandings(jump * PieceWalk.JUMP_MILLIS));
+        }
+
+        assertEquals(List.of(0, 1, 2, 3, 4), landings);
+    }
+
+    // WK20. The landing counts when the piece touches the square, and not while it is still in the air
+    @Test
+    void landingCountsOnTheGround() {
+        PieceWalk walk = walk(10, 14);
+        int millis = 0;
+        while (walk.countLandings(millis) == 0) {
+            millis++;
+        }
+
+        assertEquals(0, walk.momentAt(millis).height, 0.001);
+        assertTrue(walk.momentAt(millis - 5).height > 0);
+    }
+
+    // WK21. A piece that still waits for its turn has no landing yet
+    @Test
+    void waitingPieceHasNoLanding() {
+        PieceWalk late = new PieceWalk(new BoardChanges.Walk(redPiece, 10, 14), FAR_FINISH, 1000);
+
+        assertEquals(0, late.countLandings(1000));
+    }
 }

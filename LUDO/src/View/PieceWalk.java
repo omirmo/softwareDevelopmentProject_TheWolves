@@ -133,6 +133,16 @@ final class PieceWalk {
     }
 
     /**
+     * How many times the piece already came down on a square after this time, from 0 to the number of
+     * its jumps. The board asks it in every picture, so every step can be heard.
+     */
+    int countLandings(double millis) {
+        // The piece is down again a little before the end of every jump, because then it rests
+        double jumps = (millis - startMillis) / jumpMillis + REST / 2;
+        return (int) Math.max(0, Math.min(stops.size() - 1, Math.floor(jumps)));
+    }
+
+    /**
      * Where the piece is after this time. Before the walk it is at the first stop, after it at the last.
      */
     Moment momentAt(double millis) {
