@@ -67,6 +67,14 @@ public class GameSounds implements GameEventListener {
     }
 
     /**
+     * Plays the sound of one step of a piece. The squares on the way have a light sound, and the
+     * last square has the full sound of a piece that is put down.
+     */
+    public void playStep(boolean lastSquare) {
+        player.play(lastSquare ? SoundEffect.MOVE : SoundEffect.STEP);
+    }
+
+    /**
      * Plays the sound of a right or a wrong answer.
      */
     public void playAnswer(boolean correct) {

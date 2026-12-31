@@ -129,4 +129,20 @@ public class GameSoundsTest {
     void answerEventHasNoSoundOfItsOwn() {
         assertNull(GameSounds.effectFor(GameEventType.QUESTION_ANSWERED));
     }
+
+    // SN14. A square on the way plays the light tap of a step
+    @Test
+    void squareOnTheWayPlaysTheStep() {
+        sounds.playStep(false);
+
+        assertEquals(List.of(SoundEffect.STEP), played);
+    }
+
+    // SN15. The last square plays the sound of a piece put down
+    @Test
+    void lastSquarePlaysTheMoveSound() {
+        sounds.playStep(true);
+
+        assertEquals(List.of(SoundEffect.MOVE), played);
+    }
 }

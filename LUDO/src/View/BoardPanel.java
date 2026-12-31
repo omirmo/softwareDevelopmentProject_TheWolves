@@ -152,6 +152,10 @@ public class BoardPanel extends JPanel {
     private final List<PieceWalk> walks = new ArrayList<>();
     private long walkStart = 0;
     private final Timer walkTimer = new Timer(FRAME_MILLIS, event -> nextWalkFrame());
+    // Hears every time a walking piece comes down on a square. It gets true when it was the last square.
+    private Consumer<Boolean> stepListener;
+    // How many landings of the walks of now the listener already heard about
+    private int reportedLandings = 0;
     // The place of every piece when nothing moves. While pieces walk, the old places are kept too,
     // because everything else on the board stays as it was until they arrive.
     private Map<GamePiece, PieceToDraw> places = Map.of();
@@ -286,6 +290,7 @@ public class BoardPanel extends JPanel {
             }
         }
         walkStart = System.currentTimeMillis();
+        reportedLandings = 0;
     }
 
     // The time until the last piece has arrived, 0 when no piece walks
@@ -316,10 +321,37 @@ public class BoardPanel extends JPanel {
 
     // One picture of the walks. After the last one all the pieces stand on their real squares.
     private void nextWalkFrame() {
-        if (System.currentTimeMillis() - walkStart >= walkMillis()) {
+        long millis = System.currentTimeMillis() - walkStart;
+        reportLandings(millis);
+        if (millis >= walkMillis()) {
             finishWalks();
         }
         repaint();
+    }
+
+    // Tells the listener that a piece came down on a square since the last picture. When the computer
+    // was slow and more than one landing passed, it is told only once, so the sounds never pile up.
+    void reportLandings(double millis) {
+        int landings = 0;
+        int all = 0;
+        for (PieceWalk walk : walks) {
+            landings += walk.countLandings(millis);
+            all += walk.getStops().size() - 1;
+        }
+        if (landings > reportedLandings) {
+            reportedLandings = landings;
+            if (stepListener != null) {
+                stepListener.accept(landings == all);
+            }
+        }
+    }
+
+    /**
+     * Sets who hears every step of a walking piece, for example to play a sound. The listener gets true
+     * when the piece came down on its last square, and false for every square on the way.
+     */
+    public void setStepListener(Consumer<Boolean> stepListener) {
+        this.stepListener = stepListener;
     }
 
     /**

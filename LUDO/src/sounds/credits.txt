@@ -5,8 +5,10 @@ Sound effects
 All sound effects are by Kenney Vleugels, kenney.nl, under the Creative Commons Zero license CC0 1.0,
 https://creativecommons.org/publicdomain/zero/1.0/ . CC0 means anyone may use them, also without credit.
 We changed them only to one channel, 22050 Hz, 16 bit WAV, because Java plays WAV without libraries.
+step.wav is also cut to a short and quiet tap, because it plays on every square of a walk.
 
 dice.wav          dice-throw-1          Casino Audio      https://kenney.nl/assets/casino-audio
+step.wav          impactWood_light_001  Impact Sounds     https://kenney.nl/assets/impact-sounds
 move.wav          chip-lay-2            Casino Audio      https://kenney.nl/assets/casino-audio
 capture.wav       impactPunch_medium_000 Impact Sounds    https://kenney.nl/assets/impact-sounds
 block.wav         impactMetal_light_000 Impact Sounds     https://kenney.nl/assets/impact-sounds
